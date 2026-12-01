@@ -2,7 +2,7 @@
 
 A standalone, offline squash scorekeeper for Wear OS. Current watch release: **v0.13.0**, Android version code **14**. No account is required; scores and saved history live on the watch.
 
-[Download the watch app](https://squash-tap-andrew.endruuu.chatgpt.site/) · [GitHub source](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
+[**Keep Score website and watch app download**](https://squash-tap-andrew.endruuu.chatgpt.site/) · [GitHub source](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
 
 ## Features
 
