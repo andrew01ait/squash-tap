@@ -19,6 +19,10 @@ FinishedMatchReview ties the last user interaction and the closed marker to the 
 
 The transient menu path records the actual caller, stable screen key and title. Tapping the title shows the path and announces it to the screen reader. Results renders the first matching card before its adaptive Filter and Options controls and restores the prior reading position on return from details. Returning to the player directory restores that visit’s search and page. Player recency is derived from match dates and role assignments and uses the same identities as the directory. No per-player timestamps are stored.
 
+## Phone journal transfer
+
+The standard journal QR contains a 201-byte HTTPS link with the session ID, phone access token and decryption key. The watch sends the gzip-compressed, AES-GCM-encrypted snapshot to the relay, and the phone retrieves and decrypts it after scanning. The snapshot can be up to 4 MiB before compression and 1 MiB compressed. Complete backup transfers allow up to 24 MiB before compression and 4 MiB compressed. The watch can hold up to 10,000 saved matches. The history that fits in one journal transfer depends on match details, names and notes.
+
 ## Diagnostic QR
 
 The watch keeps twelve timestamped events with up to 160 characters each. Recording a new event also trims logs from earlier installations. The export reserves space for the app version, time and newest event. When only routine activity events follow an NFC sharing entry, that NFC entry gets priority. Device information is included when space permits. It adds a crash summary and older events as space allows, then checks whether other status details fit. The size check covers the complete URL after gzip and base64url encoding. Its 318-byte limit fits a version 11-L QR with a four-module quiet zone. A separate field in the same URL fragment holds the battery, match score and device flags. The phone expands these into the watch language. Links from earlier watches still open directly. The watch’s Copy details action includes the stored crash stack and system exit descriptions.
@@ -35,6 +39,6 @@ The browser computes journal statistics from the decrypted matches and their eve
 
 The watch import review reads from the validated transfer plan. It lists each new or edited match and its note changes by ID, and keeps player changes and import notices separately navigable. Viewing a page or opening a detail does not apply the transfer. Final confirmation still verifies the source snapshot and expiry before saving both books.
 
-The head-to-head charts use the recorded playing day and any active Statistics filters. The recent comparison uses equal, adjacent groups of completed meetings. Point shares use known point scores. When viewing all sports together, the circles show match wins and losses.
+The head-to-head charts use the recorded playing day and any active Statistics filters. The recent comparison uses equal, adjacent groups of completed meetings. Point shares use known point scores. The all-sports Statistics view shows match wins and losses in a circle. The Players comparison shows the same balance as a horizontal bar. The browser renders the head-to-head PNG from the same aggregates and monthly records. The card includes the date range of the matching results and up to six played months, with an indicator for an active event filter. Its input contains player names, scope labels and aggregates.
 
 The core, native UI and web test suites exercise scoring rules, navigation and interoperability. The native suite renders round, square and rectangular displays at multiple sizes and text scales. See [watch menus](FLOW.md), [sport rules](RULES.md) and [test coverage](TESTING.md).

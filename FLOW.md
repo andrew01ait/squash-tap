@@ -218,9 +218,13 @@ The note action has its own area on each saved result. Use **Stage match notes**
 
 Open **Statistics**, choose an **Event** and set **Period** to **Last 30 days** to combine both filters. The period includes today and the preceding 29 calendar days. Sport and mode select which matches appear in the record and monthly chart. The sport comparison uses the same event, period and mode across sports.
 
+When a sport shows Matches, Games and Points, their rings sit side by side in the overall record and opponent comparisons, including on phones.
+
 Under **Month by month**, switch between matches, wins, losses, win rate, recorded playing time and average duration. Older and Newer page through long histories. **Total squash playing time** always covers the whole journal opened by the link. It shows how many squash matches contribute and how many durations were excluded as outliers. Use a full results link for the entire saved history.
 
-Open **Against each opponent** for win/loss, set or game and recorded point shares within the selected filters. After four meetings, the trend compares up to the latest five with the same number immediately before them. The monthly rows show both results and win rate. In the **Players** tab, **Head-to-head** uses opponent matches from the whole open journal.
+Open **Against each opponent** for win/loss, set or game and recorded point shares within the selected filters. After four meetings, the trend compares up to the latest five with the same number immediately before them. The monthly rows show both results and win rate. In the **Players** tab, **Head-to-head** uses opponent matches from the whole open journal. Open it for a full-width win–loss bar with match and outcome counts and the win rate.
+
+Choose **Download head-to-head card** inside either comparison. The PNG includes the players, played date range, win–loss record, available score metrics, recent trend and up to six months with meetings. A Statistics export uses the active filters. A Players export uses every meeting against that player in the journal.
 
 Time statistics use elapsed time between the recorded start and finish. The duration limit is four hours for squash, badminton, padel, pickleball and table tennis, and eight hours for tennis. Short matches played across midnight count normally. Matches above the limit still contribute their scores and outcomes. The journal and exported result cards show recorded durations and flag outliers.
 

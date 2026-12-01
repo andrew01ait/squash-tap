@@ -144,6 +144,7 @@ button.journal-discard { background: #3a2934; border-color: #744956; color: var(
 .pagination { justify-content: space-between; font-size: 14px; color: var(--muted); }
 .section-foot { margin-top: 14px; }
 .metric-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(140px,45%),1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: clip; margin: 16px 0; }
+.metric-grid:has(> .balance-metric:nth-child(3):last-child) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .metric { min-width: 0; overflow-wrap: anywhere; }
 .metric-grid .metric { padding: clamp(12px,2vw,22px); box-shadow: inset 1px 0 var(--line), inset 0 1px var(--line); }
 .metric h4 { color: var(--muted); font-size: 13px; font-weight: 550; line-height: 1.25; }
@@ -151,7 +152,7 @@ button.journal-discard { background: #3a2934; border-color: #744956; color: var(
 .metric p { color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 4px; }
 .balance-metric { --balance-win: #93dfbc; --balance-loss: #f48da4; text-align: center; }
 .metric-grid .balance-metric { padding: 12px 8px; }
-.balance-ring { display: grid; place-items: stretch; width: clamp(54px,9vw,82px); aspect-ratio: 1; margin: 8px auto; padding: 6px; border-radius: 50%; background: var(--line); }
+.balance-ring { display: grid; place-items: stretch; width: clamp(54px,9vw,82px); max-width: 100%; aspect-ratio: 1; margin: 8px auto; padding: 6px; border-radius: 50%; background: var(--line); }
 .balance-ring.has-balance { background: conic-gradient(var(--balance-win) 0% var(--share),var(--balance-loss) var(--share) 100%); }
 .balance-ring > strong { display: grid; place-items: center; margin: 0; border-radius: 50%; background: var(--surface); font-size: clamp(14px,2.1vw,22px); letter-spacing: -.025em; }
 .balance-metric .balance-counts { color: var(--ink); }
@@ -201,6 +202,11 @@ button.journal-discard { background: #3a2934; border-color: #744956; color: var(
 .person-head-to-head { grid-column: 2/-1; min-width: 0; }
 .person-head-to-head > summary { padding-inline: 0; }
 .person-head-to-head > summary::after { content: "⌄"; color: var(--muted); }
+.person-head-to-head .head-to-head-match-count { display: none; }
+.person-head-to-head[open] > summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 7px 10px; }
+.person-head-to-head[open] > summary .head-to-head-match-count { display: inline; }
+.person-head-to-head[open] > summary .record-value { display: contents; }
+.person-head-to-head[open] > summary .win-loss-bar { grid-area: 2/1/3/-1; height: 8px; border-radius: 4px; }
 .person-head-to-head[open] > summary::after { content: "⌃"; }
 .sport-mark, .avatar { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 7px; color: var(--blue); background: #20384b; }
 .roster-editor { padding: 15px; }

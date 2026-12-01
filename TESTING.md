@@ -2,6 +2,18 @@
 
 Current watch release: **v0.23.15 / code 54**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
+## Phone journal statistics layout · 2026-12-01
+
+The synthetic journal showed Matches, Games and Points in one row at 320 and 393 CSS pixels. The three rings also stayed on one row inside a Squash opponent comparison at 320 pixels. In Players, opening Head-to-head expanded the win–loss bar to the full panel width and showed the total match count. The comparison still showed the monthly record and the download control at both phone widths.
+
+`node --test web-test/*.test.mjs` passed 121 web and relay tests.
+
+## Phone journal scorecards · 2026-12-01
+
+The browser downloaded and rendered head-to-head PNGs from Statistics and Players with synthetic data. Coverage includes a single tennis match with unknown points, a squash record across nine playing months with a rising win rate, and the same opponent with sport, singles, period and event filters applied. The card reflects the selected counts and uses a generic filter label. The download control fits a simulated 320 CSS pixel phone viewport.
+
+All 121 web and relay checks and 302 direct watch UI checks passed. The native UI rerun includes the small round Home and player-profile layouts. Physical watch fit still needs a device check.
+
 ## Direct v0.23.15 · 2026-12-01
 
 The direct build passed 354 core, 302 native watch UI and 121 web and relay tests. The separate Play-source UI run passed 318 tests using its compiled resources.

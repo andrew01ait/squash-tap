@@ -2,7 +2,7 @@
 
 A standalone, offline racket-sport scorekeeper for Wear OS. Current watch release: **v0.23.15**, Android version code **54**. No account is required; scores and saved history live on the watch.
 
-[Download the watch app](https://squash-tap-andrew.endruuu.chatgpt.site/) · [Source for this release](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip) · [GitHub](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
+[**Keep Score website and watch app download**](https://squash-tap-andrew.endruuu.chatgpt.site/) · [Source for this release](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip) · [GitHub](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
 
 A separate **0.17.0-play.1/code 23** candidate prepares Google Play distribution with API 35, AAB output and Play-managed updates. It is not the public watch release or a Play Store launch. See [Google Play preparation and remaining gates](PLAY_RELEASE.md).
 
@@ -98,7 +98,9 @@ In the phone journal, open **Statistics** to combine an event with the last 30 d
 
 Open an opponent’s record in **Statistics** for circular charts, the recent change in win rate and the results by month. The recent comparison uses up to five meetings on each side of the comparison and becomes available after four meetings. **Players** also offers the overall comparison across all matches included in the link.
 
-Each transfer has independent random secrets. The QR carries the decryption key in its URL fragment; the relay stores encrypted payloads and hashed access capabilities. Anyone holding the complete active link can open that transfer, so keep it private. There is no public history listing or permanent account-based cloud history.
+Use **Download head-to-head card** from either comparison to save a PNG with the win–loss record, recent trend and up to six months with meetings. A card from Statistics follows the filters on that page.
+
+The QR carries a short link with a session ID, a phone access token and a decryption key. Your watch uploads the compressed, encrypted journal. Your phone downloads and decrypts it after scanning the link. A journal transfer allows up to 4 MiB before compression and 1 MiB after gzip. Anyone holding the complete active link can open that transfer, so keep it private.
 
 Private journal links expire after one hour. Other phone transfer links expire after ten minutes. Ending or applying a transfer requests deletion immediately, and unused expired ciphertext is physically cleaned during later API traffic, not at a guaranteed scheduled erasure time. Downloaded CSV files remain on the phone until their owner removes them. CSV schemas 1/2 remain readable as squash; schema 3 preserves sport, rules, team identities, seven-game histories and known point/tie-break details. Older watches must update before importing schema 3. CSV is a completed-results interchange, not a complete backup of active rallies, Undo or unused names. See [ARCHITECTURE.md](ARCHITECTURE.md) for limits and the data flow.
 

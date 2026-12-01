@@ -1,5 +1,15 @@
 # Releases
 
+## Phone journal statistics layout · 2026-12-01
+
+- Show the Matches, Games and Points rings side by side on phones, including in sport-specific head-to-head comparisons.
+- Expand the win–loss bar in a player's head-to-head view and show the total matches, wins, losses and win rate above it.
+
+## Phone journal scorecards · 2026-12-01
+
+- Download a head-to-head PNG from an opponent’s record in Statistics or Players. The card includes wins, losses, win rate, the recent trend and up to six months with meetings.
+- Statistics cards follow the current sport, mode, period and event filters. Players cards cover the history against that opponent across sports in the open journal.
+
 ## v0.23.15 · 2026-12-01 · direct APK code 54
 
 - Centre the five Home tiles and greeting on round watches. Give the scoreboard header more room inside the curve.

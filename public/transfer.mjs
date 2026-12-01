@@ -6,8 +6,8 @@ import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=9';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=10';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=12';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=12';
+import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=13';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -19,6 +19,7 @@ const pageTitles={
 let link=null, snapshot=null, expiry=0, tabId='results', resultPage=0, catalog=[], directory=new Map(), sportsIndex=new Map(), rows=[];
 let importCsv='', importRows=[], restoreBackup='', restoreDate=null, sent=false, sending=false;
 let myName='', invalidOwnName=false, current='', changeCurrent=false, editPerson=null, editValue='';
+const ownerName=()=>myName||tx('Me');
 let notice=['On your watch, open Results → Options → View results on phone, or Players → Edit names on phone. Scan the QR code.'], error=false;
 const originals=new Map(),pendingResults=new Map();
 let originalNotes=new Map(),noteMatchId=null;
@@ -201,7 +202,7 @@ function renderResults(reset=true) {
       list.append(node('h3',heading,'ledger-period'),group);
       groupKey=key;
     }
-    const r=exportNames(row),card=resultCard(r,r[5]||tx('Opponent'),myName||tx('Me'));
+    const r=exportNames(row),card=resultCard(r,r[5]||tx('Opponent'),ownerName());
     const actions=card.querySelector('.result-actions'),id=row[1];
     if(!sent&&!sending&&(snapshot.supportsResultEdits||!originals.has(id))){
       const edits=node('div',undefined,'actions result-edits');
@@ -242,11 +243,13 @@ function renderStats(){
   $('stats-event-field').hidden=snapshot.matchNotes===undefined;
   fillEventSelect($('stats-event'),rows);
   const sport=$('sport-select').value,mode=$('mode-select').value;
-  const period=$('stats-period').value==='recent'?last30Days():{};
-  const rowsBySport=filteredRows(inScope(rows,'all',mode),{...period,event:selectedEvent('stats-event'),eventFor});
+  const recentOnly=$('stats-period').value==='recent',event=selectedEvent('stats-event');
+  const period=recentOnly?last30Days():{};
+  const rowsBySport=filteredRows(inScope(rows,'all',mode),{...period,event,eventFor});
   const selected=inScope(rowsBySport,sport,'all');
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
+    comparisonOptions:{ownerName,mode,recentOnly,eventFiltered:event!==null},
     onPlayer:(id,role)=>showMatches(id,role),onMatch:id=>showMatches('*','all',id),onSport:sport=>{$('sport-select').value=sport;monthPage=0;renderResults();renderStats();$('stats-title').scrollIntoView({block:'start'});}
   });
   const squash=inScope(rows,'squash','all');
@@ -335,8 +338,11 @@ function renderPeople() {
     });
     row.append(avatar,title,control);
     const balance=opponentIndex.get(e.id);
-    if(balance&&editPerson!==e.id)
-      row.append(playerHeadToHead(balance,()=>rows.filter(match=>matchesPerson(match,e.id,'opponent'))));
+    if(balance&&editPerson!==e.id) {
+      const partial=originals.size<snapshot.totalResults;
+      row.append(playerHeadToHead(balance,()=>rows.filter(match=>matchesPerson(match,e.id,'opponent')),
+        {ownerName,opponent:e.name,partial}));
+    }
     if(editPerson===e.id&&!e.archived) {
       control.hidden=true;
       const form=node('form',undefined,'rename');
