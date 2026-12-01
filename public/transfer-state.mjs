@@ -153,6 +153,16 @@ export function newest(rows) {
     .sort((a,b)=>b.day.localeCompare(a.day)||b.start-a.start||Number(b.row[3])-Number(a.row[3]))
     .map(item=>item.row);
 }
+export function opponentTrend(rows) {
+  const size=Math.min(5,Math.floor(rows.length/2));
+  if(size<2) return null;
+  const ordered=newest(rows);
+  return {
+    size,
+    previous:statistics(ordered.slice(size,2*size)),
+    recent:statistics(ordered.slice(0,size)),
+  };
+}
 function eventOrder(locale) {
   const collator=new Intl.Collator(locale);
   return (a,b)=>a===b?0:!a?1:!b?-1:collator.compare(a,b)||(a<b?-1:1);

@@ -1,4 +1,4 @@
-# Navigation and match flows — v0.23.14
+# Navigation and match flows — v0.23.15
 
 The separate Play preparation candidate retains these scoring/navigation flows. Its Settings → Check for updates opens a Google Play explanation, Open Google Play and Back to Settings. All website update/download/install/setup entry points route there in that build; a missing Store produces an actionable message and keeps the match. The public direct-APK release keeps its existing updater. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
 
@@ -21,6 +21,8 @@ Results and Statistics use the chosen sport. Eligible sports offer All modes / S
 New match opens explicit, ticked lists for mode, scoring system, deuce, deciding set and match length. Opening a picker, Cancel, hardware Back and swipe leave the draft unchanged. Selecting one option returns to the previous setup scroll position. Choices appear before help text, and selecting the current choice preserves serving data. New match stages sport-specific rules, length, optional opponent/partner/opponent-2 and optional first-server choices. Padel stays doubles; squash stays singles. Duplicate people in different slots are rejected. Tennis/padel games advance automatically; NEXT remains explicit between sets. Rules are locked to the match; changing new-match defaults does not reinterpret old results. [RULES.md](RULES.md) lists formats and service choices.
 
 Players shows small vector sport badges only for associated saved results as partner or opponent. No-result players have no badges. Delete/Undo, import and role reassignment are reflected on the next render. Search, Last 30 days and Sort share a control group above Saved players. Player rows have a person icon and a tinted surface. Add player, Your name and Edit names on phone are grouped under Manage names. Names remain optional. Removing a player archives selection, and renaming follows their stable ID across sports.
+
+On a round watch, the Home greeting and tiles are centred within the available space. Tile rows follow the curve and can stack and scroll for larger text. The scoreboard keeps its menu label and score summary inside the top curve.
 
 ## Watch menus by match stage
 
@@ -128,6 +130,8 @@ Current match → Cancel match → Discard match removes only the unfinished cur
 
 Player lists filter names before pagination. The Last 30 days checkbox intersects name search with saved match participants from today and the previous 29 local days. Its state follows the current list visit, and a fresh visit starts with all players. A–Z, Z–A and recent activity share one watch preference. Returning from a profile restores that visit’s search and page. The phone directory remembers its own sort selection. Players centrally adds/renames/removes catalog entries. Remove from opponent list archives future selection while past results retain identity/filterability. Match options and result details open optional saved-name selection. Picker cancellation/save returns to its actual caller, including the current result page. NEW stages selection for the new UUID only. Phone catalog additions/restorations never automatically assign a match opponent; reassignment requires the existing separate explicit opt-in and review.
 
+Open a saved player for up to three recent scorecards. **View all results** opens their history across sports, including matches played as partners. The roster count and the fixed profile border use opposing-side matches across sports. Green shows the share won and red the share lost. The profile also gives the counts as text.
+
 ## Match notes
 
 Open **Match details** in the current match or open a saved result to edit its note and event. A note has up to 600 characters and an event name up to 80. Choose an event from existing matches or create one. The results filter accepts an event, and event sorting groups matches alphabetically with the newest first within each event. Complete backups include notes and events.
@@ -215,6 +219,8 @@ The note action has its own area on each saved result. Use **Stage match notes**
 Open **Statistics**, choose an **Event** and set **Period** to **Last 30 days** to combine both filters. The period includes today and the preceding 29 calendar days. Sport and mode select which matches appear in the record and monthly chart. The sport comparison uses the same event, period and mode across sports.
 
 Under **Month by month**, switch between matches, wins, losses, win rate, recorded playing time and average duration. Older and Newer page through long histories. **Total squash playing time** always covers the whole journal opened by the link. It shows how many squash matches contribute and how many durations were excluded as outliers. Use a full results link for the entire saved history.
+
+Open **Against each opponent** for win/loss, set or game and recorded point shares within the selected filters. After four meetings, the trend compares up to the latest five with the same number immediately before them. The monthly rows show both results and win rate. In the **Players** tab, **Head-to-head** uses opponent matches from the whole open journal.
 
 Time statistics use elapsed time between the recorded start and finish. The duration limit is four hours for squash, badminton, padel, pickleball and table tennis, and eight hours for tennis. Short matches played across midnight count normally. Matches above the limit still contribute their scores and outcomes. The journal and exported result cards show recorded durations and flag outliers.
 

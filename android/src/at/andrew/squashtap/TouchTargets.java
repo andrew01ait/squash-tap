@@ -12,7 +12,7 @@ public final class TouchTargets {
     }
     public static float[] area(int target,float widthDp,float heightDp,boolean round){
         float side=Math.min(widthDp,heightDp);
-        float menuBottom=Math.max(48f,side*(round?.225f:.205f))/heightDp;
+        float menuBottom=(round?Math.max(52f,side*.245f):Math.max(48f,side*.205f))/heightDp;
         float cardTop=menuBottom+Math.max(2f,side*.012f)/heightDp;
         float footerHeight=Math.max(48f,side*.19f)/heightDp;
         float footerBottom=round?.956f:1f-6f/heightDp;
@@ -27,6 +27,11 @@ public final class TouchTargets {
         if(target==UNDO)return new float[]{footerEdge,footerTop,.5f-halfGap,footerBottom};
         if(target==NEW)return new float[]{.5f+halfGap,footerTop,1f-footerEdge,footerBottom};
         return new float[]{0,0,0,0};
+    }
+    static float roundWidthAt(float width,float height,float y,float inset){
+        double radius=Math.max(0,Math.min(width,height)/2.0-inset);
+        double offset=y-height/2.0;
+        return (float)(2*Math.sqrt(Math.max(0,radius*radius-offset*offset)));
     }
     public static int hit(float x,float y,float widthDp,float heightDp){
         return hit(x,y,widthDp,heightDp,true);

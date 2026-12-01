@@ -399,7 +399,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             navigationButton(menu,tr("New match"),()->showNewMatch(this::showMatchControls));
         }else{
             primaryNavigationButton(menu,tr("New match"),()->showNewMatch(this::showMatchControls));
-            if(saved)navigationButton(menu,tr("View result"),()->showResult(match.id(),resultsPage,this::showMatchControls,"Back to Current match"));
+            if(saved)navigationButton(menu,tr("View result"),()->showResult(match.id(),this::showMatchControls,"Back to Current match"));
             if(reviewing()&&match.id().equals(FinishedMatchReview.result(preferences,book).id))secondaryButton(menu,tr("Mark match as done"),()->markMatchDone(match.id()));
         }
 
@@ -889,7 +889,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         paragraph(content,tr("Started")+"\n"+ui.scoreTerms(book.currentStartedText()));
         if(match.retired())paragraph(content,match.retiredPlayer()==0?tr("Me retired · Opponent won"):tr("Opponent retired · You won"));
         if(match.nextReady())primaryButton(content,tr("Next set"),()->{book.nextGame();if(afterMatchChange())closePanel();});
-        MatchResult result=book.result(match.id());if(result!=null)navigationButton(content,tr("View result"),()->showResult(result.id,resultsPage,this::showCurrentMatch,"Back to Match details"));
+        MatchResult result=book.result(match.id());if(result!=null)navigationButton(content,tr("View result"),()->showResult(result.id,this::showCurrentMatch,"Back to Match details"));
         if(match.complete()&&result==null&&!book.currentDeleted())primaryButton(content,tr("Save match result"),this::saveCurrentResult);
         if(match.complete()&&book.currentDeleted())paragraph(content,tr("This result was deleted."));
         if(book.canAnnotate(match.id()))matchNotesButton(content,match.id(),this::showCurrentMatch,"Back to Match details");
@@ -1036,11 +1036,11 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         showResult(id,0);
     }
     private void showResult(String id,int page){
-        showResult(id,page,()->showResults(page),"Back to Results");
+        showResult(id,()->showResults(page),"Back to Results");
     }
-    private void showResult(String id,int page,Runnable back,String backLabel){
-        MatchResult result=book.result(id);if(result==null){showResults(page);return;}
-        Runnable again=()->showResult(id,page,back,backLabel);
+    private void showResult(String id,Runnable back,String backLabel){
+        MatchResult result=book.result(id);if(result==null){back.run();return;}
+        Runnable again=()->showResult(id,back,backLabel);
         boolean locallyControlled=rooms==null || !rooms.readOnly();
         boolean canStart=locallyControlled && !sportLocked() && !unsavedFinish();
         String resultTitle=tr("Match result");
@@ -1061,7 +1061,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         matchNotesButton(content,id,again,"Back to Result");
         matchPlayerButton(content,id,result.format.doubles,again);
         if(current)secondaryButton(content,result.retired()?tr("Undo retirement"):book.current().undoEnteredSet()?tr("Undo entered set"):tr("Undo last point"),()->undoPoint(again));
-        navigationButton(content,tr("Delete this result"),()->confirmDelete(id,page,again));
+        navigationButton(content,tr("Delete this result"),()->confirmDelete(id,again,back,backLabel));
         backButton(content,backLabel,back);
     }
     private void matchNotesButton(LinearLayout content,String id,Runnable back,String backLabel){
@@ -1164,22 +1164,22 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         field.setText(value);
         return field;
     }
-    private void confirmDelete(String id,int page,Runnable back){
-        MatchResult result=book.result(id);if(result==null){showResults(page);return;}
+    private void confirmDelete(String id,Runnable cancel,Runnable back,String backLabel){
+        MatchResult result=book.result(id);if(result==null){back.run();return;}
         LinearLayout content=panel("Delete result?");paragraph(content,ui.scoreTerms(result.title())+"\n"+ui.scoreTerms(result.summary())+tr("\n\nThis cannot be undone. Other results and your active match are kept."));
         deleteButton(content,tr("Delete result"),()->{
             String before=book.encode();book.delete(id);
-            if(persistScore())showResults(page);else{book=MatchBook.decode(before);showDeleteFailure(page);}
-        });backButton(content,tr("Cancel"),back);
+            if(persistScore())back.run();else{book=MatchBook.decode(before);showDeleteFailure(back,backLabel);}
+        });backButton(content,tr("Cancel"),cancel);
     }
     private void confirmDeleteAll(int page){
         LinearLayout content=panel("Delete all results?");paragraph(content,tr("Delete ")+sportResults(-1).size()+" "+tr(MatchFormat.name(selectedSport))+tr(" saved results? This cannot be undone. Your active scoreboard is kept, and match numbers will not be reused."));
         deleteButton(content,tr("Delete all"),()->{
             String before=book.encode();for(MatchResult result:sportResults(-1))book.delete(result.id);
-            if(persistScore())showResults(0);else{book=MatchBook.decode(before);showDeleteFailure(page);}
+            if(persistScore())showResults(0);else{book=MatchBook.decode(before);showDeleteFailure(()->showResults(page),"Back to results");}
         });backButton(content,tr("Cancel"),this::showResultOptions);
     }
-    private void showDeleteFailure(int page){counter.match(book.current());LinearLayout content=panel("Delete was not saved");paragraph(content,tr("The watch could not save the deletion. Your results have been kept. Free storage and retry."));backButton(content,"Back to results",()->showResults(page));}
+    private void showDeleteFailure(Runnable back,String backLabel){counter.match(book.current());LinearLayout content=panel("Delete was not saved");paragraph(content,tr("The watch could not save the deletion. Your results have been kept. Free storage and retry."));backButton(content,backLabel,back);}
     private void showHome(){
         if(sportLocked()||unsavedFinish()||rooms!=null&&rooms.readOnly()){openStart();return;}
         sharedArea=true;scoreMenu=false;
@@ -1197,24 +1197,55 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         LinearLayout second=ManualEntryUi.row(content);
         Button players=homeTile(second,MenuSection.PLAYERS,tr("Players"),()->openPlayers(this::showHome,"Back to Home"));
         Button sports=homeTile(second,MenuSection.SPORTS,tr("Sports"),this::showSports);
-        int width=roundControlWidth();
+        int width=menuWidth();
         if(roundMenu()){
-            heading.measure(View.MeasureSpec.makeMeasureSpec(menuWidth(),View.MeasureSpec.EXACTLY),
+            heading.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-            // The two initial tile rows sit between the brand and the lower curve.
-            int lastTileEdge=heading.getMeasuredHeight()+dp(2*48+4);
-            width=Math.min(menuWidth(),Math.max(width,roundWidthAt(lastTileEdge)));
         }
         for(Button tile:new Button[]{start,results,players,sports})centerHomeAction(tile,3);
         fitMenuPair(first,start,results,width,true);
         fitMenuPair(second,players,sports,width,true);
         Button settings=homeTile(content,MenuSection.SETTINGS,tr("Settings"),()->openSettings(this::showHome,"Back to Home"));
+        settings.setIncludeFontPadding(false);
         centerHomeAction(settings,8);
         int settingsWidth=fitMenuButton(settings,roundControlWidth());
-        if(roundMenu()&&first.getOrientation()==LinearLayout.HORIZONTAL&&second.getOrientation()==LinearLayout.HORIZONTAL)
-            fitHomeSettings(settings,settingsWidth,heading.getMeasuredHeight()+measureMenuRow(first)+measureMenuRow(second));
-        reserveRoundEnd(settingsWidth);
+        if(roundMenu())layoutRoundHome(content,heading,first,second,settings,settingsWidth);
         bindBack(this::finish);
+    }
+
+    private void layoutRoundHome(LinearLayout content,LinearLayout heading,LinearLayout first,LinearLayout second,
+                                 Button settings,int settingsWidth){
+        int bottomInset=roundInsetForWidth(settingsWidth);
+        panelScroll.setPadding(panelScroll.getPaddingLeft(),0,panelScroll.getPaddingRight(),bottomInset+dp(3));
+        if(first.getOrientation()!=LinearLayout.HORIZONTAL||second.getOrientation()!=LinearLayout.HORIZONTAL)return;
+
+        int height=getResources().getDisplayMetrics().heightPixels;
+        int headerHeight=heading.getMeasuredHeight();
+        int settingsTop=headerHeight+measureMenuRow(first)+measureMenuRow(second);
+        int brandTop=heading.getChildAt(0).getPaddingTop();
+        settings.measure(View.MeasureSpec.makeMeasureSpec(settingsWidth,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        // Center the visible group. On a smaller face preserve room for a readable Settings tile.
+        int centerOffset=Math.round((height-brandTop-settingsTop-settings.getMeasuredHeight())/2f);
+        int bottomLimit=height-bottomInset;
+        android.graphics.Paint.FontMetricsInt font=settings.getPaint().getFontMetricsInt();
+        int labelHeight=font.descent-font.ascent+dp(4);
+        int offset=Math.max(0,Math.min(Math.max(dp(4),centerOffset),bottomLimit-settingsTop-labelHeight));
+        content.setPadding(0,offset,0,0);
+
+        int top=headerHeight+offset;
+        fitRoundHomeRow(first,top);
+        top+=measureMenuRow(first);
+        fitRoundHomeRow(second,top);
+        fitHomeSettings(settings,bottomLimit-top-measureMenuRow(second),labelHeight);
+    }
+
+    private void fitRoundHomeRow(LinearLayout row,int top){
+        int bottom=top+measureMenuRow(row)-dp(4);
+        int width=Math.min(menuWidth(),Math.min(roundWidthAt(top),roundWidthAt(bottom)));
+        Button left=(Button)row.getChildAt(0),right=(Button)row.getChildAt(1);
+        // Keep the measured row if the curve would force these labels to stack.
+        if(width>=menuPairLabelWidth(left,right,true))fitMenuPair(row,left,right,width,true);
     }
 
     private void centerHomeAction(Button button,int sidePadding){
@@ -1231,17 +1262,14 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         return row.getMeasuredHeight();
     }
 
-    private void fitHomeSettings(Button settings,int width,int top){
-        int height=getResources().getDisplayMetrics().heightPixels;
-        int available=height-roundInsetForWidth(width)-top;
-        android.graphics.Paint.FontMetricsInt font=settings.getPaint().getFontMetricsInt();
-        int line=font.bottom-font.top;
-        if(available>=dp(48)||available<line)return;
+    private void fitHomeSettings(Button settings,int available,int labelHeight){
+        int height=settings.getMeasuredHeight();
+        if(available>=height||available<labelHeight)return;
         // Fit the visible pill to the lower curve and keep a 48 dp touch target.
-        int inset=dp(48)-Math.min(dp(40),available+dp(3));
+        int inset=height-available;
         int left=settings.getPaddingLeft(),right=settings.getPaddingRight();
         settings.setBackground(new android.graphics.drawable.InsetDrawable(settings.getBackground(),0,0,0,inset));
-        settings.setPadding(left,0,right,inset);
+        settings.setPadding(left,dp(2),right,inset+dp(2));
     }
 
     private boolean roundMenu(){return getResources().getConfiguration().isScreenRound();}
@@ -1261,9 +1289,8 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
 
     private int roundWidthAt(int y){
-        double radius=safeScreenRadius();
-        double offset=y-getResources().getDisplayMetrics().heightPixels/2.0;
-        return (int)(2*Math.sqrt(Math.max(0,radius*radius-offset*offset)));
+        android.util.DisplayMetrics screen=getResources().getDisplayMetrics();
+        return (int)TouchTargets.roundWidthAt(screen.widthPixels,screen.heightPixels,y,dp(2));
     }
 
     private int roundInsetForWidth(float width){
@@ -1295,14 +1322,24 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         return width;
     }
 
+    private int menuPairLabelWidth(Button left,Button right,boolean allowWrap){
+        return dp(6)+2*Math.max(buttonLabelWidth(left,allowWrap),buttonLabelWidth(right,allowWrap));
+    }
+
     private void fitMenuPair(LinearLayout row,Button left,Button right,int width,boolean allowWrap){
         LinearLayout.LayoutParams position=(LinearLayout.LayoutParams)row.getLayoutParams();
         position.width=width;
         position.gravity=Gravity.CENTER_HORIZONTAL;
         row.setLayoutParams(position);
-        int required=Math.max(buttonLabelWidth(left,allowWrap),buttonLabelWidth(right,allowWrap));
-        if((width-dp(6))/2<required){
+        if(width<menuPairLabelWidth(left,right,allowWrap)){
             row.setOrientation(LinearLayout.VERTICAL);
+            for(Button button:new Button[]{left,right}){
+                LinearLayout.LayoutParams tile=(LinearLayout.LayoutParams)button.getLayoutParams();
+                tile.width=ViewGroup.LayoutParams.MATCH_PARENT;
+                tile.weight=0;
+                tile.rightMargin=0;
+                button.setLayoutParams(tile);
+            }
             return;
         }
         ManualEntryUi.equal(left,right);
@@ -1441,7 +1478,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private void pickPlayer(String title,String selected,java.util.function.Consumer<String> choose,Runnable back){
         LinearLayout content=panel(title,"role-player:"+title,MenuSection.PLAYERS);
         playerChoice(content,tr("No name"),selected.isEmpty(),()->choose.accept(""));
-        if(playerList(content,false,(rows,entry)->markChoice(playerButton(rows,entry,ButtonKind.PLAYER_CHOICE,()->choose.accept(entry.id)),entry.id.equals(selected))))section(content,"Manage names");
+        if(playerList(content,false,(rows,entry)->markChoice(playerButton(rows,entry,ButtonKind.PLAYER_CHOICE,null,()->choose.accept(entry.id)),entry.id.equals(selected))))section(content,"Manage names");
         navigationButton(content,tr("Add player"),()->showNameEditor(null,null,back,choose));backButton(content,tr("Cancel"),back);
     }
     private void showTeam(String id,Runnable back){
@@ -1472,10 +1509,56 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         },again));
     }
     private String sportsText(String id){java.util.Set<String> sports=opponents.sportsFor(id,book.newestFirst());java.util.List<String> names=new java.util.ArrayList<>();for(String sport:ui.sortedSports())if(sports.contains(sport))names.add(tr(MatchFormat.name(sport)));return names.isEmpty()?tr("No saved results yet"):tr("Results: ")+android.text.TextUtils.join(", ",names);}
-    private Button playerButton(LinearLayout content,OpponentDirectory.Entry entry,ButtonKind kind,Runnable action){
-        java.util.Set<String> sports=opponents.sportsFor(entry.id,book.newestFirst());StringBuilder label=new StringBuilder(entry.name);if(!sports.isEmpty()){label.append('\n');for(String sport:ui.sortedSports())if(sports.contains(sport))label.append("◦ ");}
-        android.text.SpannableString text=new android.text.SpannableString(label);int start=entry.name.length()+1;for(String sport:ui.sortedSports())if(sports.contains(sport)){SportIcons icon=new SportIcons(sport,dp(18));icon.setBounds(0,0,dp(18),dp(18));text.setSpan(new android.text.style.ImageSpan(icon,android.text.style.ImageSpan.ALIGN_BASELINE),start,start+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);start+=2;}
-        Button button=styledButton(content,entry.name,action,kind);button.setText(text);button.setContentDescription(entry.name+". "+sportsText(entry.id));return button;
+    private Button playerButton(LinearLayout content,OpponentDirectory.Entry entry,ButtonKind kind,PlayerBalance balance,Runnable action){
+        java.util.Set<String> sports=opponents.sportsFor(entry.id,book.newestFirst());
+        android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder(entry.name);
+        if(balance!=null||!sports.isEmpty()){
+            label.append('\n');
+            if(balance!=null){
+                if(balance.played()){
+                    appendColor(label,Integer.toString(balance.won),PlayerBalanceBorder.WON);
+                    label.append('–');
+                    appendColor(label,Integer.toString(balance.lost),PlayerBalanceBorder.LOST);
+                }else label.append('—');
+                if(!sports.isEmpty())label.append("   ");
+            }
+            for(String sport:ui.sortedSports())if(sports.contains(sport)){
+                SportIcons icon=new SportIcons(sport,dp(18));
+                icon.setBounds(0,0,dp(18),dp(18));
+                int start=label.length();
+                label.append("◦ ");
+                label.setSpan(new android.text.style.ImageSpan(icon,android.text.style.ImageSpan.ALIGN_BASELINE),
+                    start,start+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        Button button=styledButton(content,entry.name,action,kind);
+        button.setText(label);
+        button.setContentDescription(entry.name+". "+sportsText(entry.id)+(balance==null?"":". "+balanceText(balance)));
+        return button;
+    }
+    private static void appendColor(android.text.SpannableStringBuilder label,String value,int color){
+        int start=label.length();
+        label.append(value);
+        label.setSpan(new android.text.style.ForegroundColorSpan(color),start,label.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    private static final class PlayerBalance {
+        int won,lost;
+        void record(MatchResult result){if(result.winner()==0)won++;else lost++;}
+        boolean played(){return won+lost>0;}
+    }
+    private String balanceText(PlayerBalance balance){
+        return balance.played()?ui.fill(tr("Against this player · Won {0}, lost {1}"),balance.won,balance.lost)
+            :tr("No matches against this player");
+    }
+    private Map<String,PlayerBalance> playerBalances(){
+        Map<String,PlayerBalance> balances=new HashMap<>();
+        for(MatchResult match:book.newestFirst()){
+            for(int role:new int[]{0,2}){
+                String opponent=opponents.roleId(match.id,role);
+                if(!opponent.isEmpty())balances.computeIfAbsent(opponent,id->new PlayerBalance()).record(match);
+            }
+        }
+        return balances;
     }
     private void choosePastFormat(){
         if(selectedSport.equals("squash")){manualMatch=new ManualMatchEntry(LocalDate.now());showManualMatch();return;}
@@ -1510,8 +1593,12 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private void showOpponents(){
         LinearLayout content=panel("Players","opponents",MenuSection.PLAYERS);
         Runnable again=this::showOpponents;
-        if(playerList(content,false,(rows,entry)->playerButton(rows,entry,ButtonKind.PLAYER_LINK,()->showOpponent(entry.id)))){
-            TextView legend=paragraph(content,tr("Icons show sports in saved results."));legend.setTextSize(11);
+        Map<String,PlayerBalance> balances=playerBalances();
+        PlayerBalance empty=new PlayerBalance();
+        if(playerList(content,false,(rows,entry)->playerButton(rows,entry,ButtonKind.PLAYER_LINK,
+                balances.getOrDefault(entry.id,empty),()->showOpponent(entry.id)))){
+            TextView legend=paragraph(content,tr("Icons show sports in saved results.")+" "+tr("The balance shows wins and losses against the player."));
+            legend.setTextSize(11);
         }else paragraph(content,tr("No names saved. Names are optional; you can keep playing without one."));
         section(content,"Manage names");
         primaryNavigationButton(content,tr("Add player"),()->showNameEditor(null,null,again));
@@ -1528,10 +1615,50 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         return true;
     }
     private void showOpponent(String id){
-        OpponentDirectory.Entry entry=opponents.get(id);if(entry==null){showOpponents();return;}LinearLayout content=panel(entry.name,"player:"+id,PanelTitle.PLAYER_NAME,MenuSection.PLAYERS);paragraph(content,sportsText(entry.id));
+        OpponentDirectory.Entry entry=opponents.get(id);
+        if(entry==null){showOpponents();return;}
+        LinearLayout content=panel(entry.name,"player:"+id,PanelTitle.PLAYER_NAME,MenuSection.PLAYERS);
+        List<MatchResult> matches=ResultFilter.select(book,opponents,id,null,null);
+        Runnable profile=()->showOpponent(id);
+        if(matches.isEmpty()){
+            paragraph(content,tr("No saved results yet"));
+        }else{
+            PlayerBalance balance=new PlayerBalance();
+            for(MatchResult match:matches){
+                if(id.equals(opponents.opponentId(match.id))||id.equals(opponents.roleId(match.id,2)))balance.record(match);
+            }
+            if(balance.played()){
+                View frame=(View)panelScroll.getParent();
+                frame.setForeground(new PlayerBalanceBorder(roundMenu(),dp(4),dp(3),MENU_SURFACE,balance.won,balance.lost));
+                panelScroll.setVerticalScrollBarEnabled(false);
+                paragraph(content,ui.fill(tr("Won {0} · Lost {1}"),balance.won,balance.lost));
+            }else paragraph(content,balanceText(balance));
+            section(content,"Recent results");
+            playerResultCard(content,matches.get(0),profile,"Back to player");
+            primaryNavigationButton(content,tr("View all results"),()->showPlayerResults(id,0));
+            for(int i=1;i<Math.min(3,matches.size());i++)playerResultCard(content,matches.get(i),profile,"Back to player");
+        }
+        section(content,"Manage names");
         navigationButton(content,tr("Rename"),()->showNameEditor(id,null,()->showOpponent(id)));
         navigationButton(content,tr("Remove from player list"),()->{LinearLayout confirm=panel("Remove opponent?");paragraph(confirm,tr("Remove ")+entry.name+tr(" from future selection? Past match results keep this name and remain filterable."));deleteButton(confirm,tr("Remove name"),()->{String before=opponents.encode();opponents.archive(id);if(persistScore())showOpponents();else{opponents=OpponentDirectory.decode(before);message(tr("Save failed"),tr("The name was not removed."),()->showOpponent(id));}});backButton(confirm,tr("Cancel"),()->showOpponent(id));});
         backButton(content,"Back to Players",this::showOpponents);
+    }
+    private void showPlayerResults(String id,int requestedPage){
+        List<MatchResult> matches=ResultFilter.select(book,opponents,id,null,null);
+        int pageSize=10,lastPage=Math.max(0,(matches.size()-1)/pageSize);
+        int page=Math.max(0,Math.min(requestedPage,lastPage));
+        LinearLayout content=panel("Player results","player-results:"+id+":"+page,MenuSection.RESULTS);
+        paragraph(content,playerName(id));
+        if(matches.isEmpty())paragraph(content,tr("No saved results yet"));
+        Runnable back=()->showPlayerResults(id,page);
+        for(MatchResult match:matches.subList(page*pageSize,Math.min(matches.size(),(page+1)*pageSize)))
+            playerResultCard(content,match,back,"Back to Results");
+        if(page>0)secondaryButton(content,tr("Previous page"),()->showPlayerResults(id,page-1));
+        if(page<lastPage)secondaryButton(content,tr("Next page"),()->showPlayerResults(id,page+1));
+        backButton(content,"Back to player",()->showOpponent(id));
+    }
+    private void playerResultCard(LinearLayout content,MatchResult match,Runnable back,String backLabel){
+        historyCard(content,match,true,()->showResult(match.id,back,backLabel));
     }
     private void showNameEditor(String id,String matchId,Runnable back){
         showNameEditor(id,matchId,back,null);
@@ -1727,7 +1854,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     void openSavedRoomResult(String id,String sport){
         restoreLocalScore();selectedSport=sport;sharedArea=false;
         if(!sportLocked()&&!unsavedFinish()){FinishedMatchReview.openShared(preferences,book,id,System.currentTimeMillis());checkFinishedReview();}
-        showResult(id,0,this::showSports,rooms.text("Back to sports","Zur Sportauswahl","Retour aux sports","Volver a deportes"));
+        showResult(id,this::showSports,rooms.text("Back to sports","Zur Sportauswahl","Retour aux sports","Volver a deportes"));
     }
 
     private String liveState(LiveScoreClient.Session s){return s==null?"none":s.id+(s.ready?":ready":":creating");}
@@ -2235,6 +2362,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private LinearLayout panel(String title,String scrollKey,PanelTitle titleKind,MenuSection section){
         String route=scrollKey==null?"title:"+title:scrollKey;
         if(route.startsWith("results:"))route="results";
+        if(route.startsWith("player-results:"))route="player-results";
         if(route.startsWith("current-match:"))route="current-match";
         String pathTitle=title.equals("Menu")?MatchFormat.name(selectedSport):route.startsWith("result:")?"Match result":title;
         if(route.startsWith("set-points:"))pathTitle="Losing score";
@@ -2331,7 +2459,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
                 name.setPadding(0,0,0,0);
                 width=Math.min(labelWidth,menuWidth());
             }
-            brand.setPadding(0,roundInsetForWidth(width),0,0);
+            brand.setPadding(0,roundInsetForWidth(width)+dp(1),0,0);
             brand.measure(View.MeasureSpec.makeMeasureSpec(menuWidth(),View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
             hello.setLayoutParams(new LinearLayout.LayoutParams(
@@ -2570,6 +2698,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         return card;
     }
     private void historyCard(LinearLayout content,MatchResult result,int page){
+        historyCard(content,result,false,()->showResult(result.id,page));
+    }
+    private void historyCard(LinearLayout content,MatchResult result,boolean showSport,Runnable open){
         LinearLayout card=resultSurface(content,result,true);
         String tally=result.gamesWon(0)+"–"+result.gamesWon(1);
         String outcome=resultOutcome(result);
@@ -2578,6 +2709,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         standing.setSpan(new RelativeSizeSpan(.75f),tally.length()+2,standing.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         String players=result.format.doubles?teamName(result.id,0)+tr(" vs ")+teamName(result.id,1):tr("vs ")+opponentName(result.id);
         String reference=ui.date(ResultFilter.date(result));
+        if(showSport)reference=tr(result.format.name())+" · "+reference;
         if(result.startedAt>0)reference+=" · "+result.heading();
         if(result.retired())reference+=" · "+tr("Retirement");
         TextView score=paragraph(card,"");
@@ -2596,9 +2728,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         for(int i=0;i<card.getChildCount();i++)card.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         String decision=result.retired()?ui.scoreTerms(result.outcomeText()):outcome;
-        card.setContentDescription(ui.scoreTerms(result.title())+". "+tally+". "+decision+". "+players+(event.isEmpty()?"":". "+event)+tr(". Open match result."));
+        card.setContentDescription((showSport?tr(result.format.name())+". ":"")+ui.scoreTerms(result.title())+". "+tally+". "+decision+". "+players+(event.isEmpty()?"":". "+event)+tr(". Open match result."));
         card.setFocusable(true);
-        card.setOnClickListener(v->{reviewInteraction();showResult(result.id,page);});
+        card.setOnClickListener(v->{reviewInteraction();open.run();});
     }
     private void resultDetailCard(LinearLayout content,MatchResult result){
         LinearLayout card=resultSurface(content,result,false);

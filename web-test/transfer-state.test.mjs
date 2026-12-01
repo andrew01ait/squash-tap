@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {addName,incomingPayload,checkRetirementSupport,opponentStatistics,initialView,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,matchDuration,recordedTime,monthlyStatistics} from '../public/transfer-state.mjs';
+import {addName,incomingPayload,checkRetirementSupport,opponentStatistics,opponentTrend,initialView,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,matchDuration,recordedTime,monthlyStatistics} from '../public/transfer-state.mjs';
 import {statistics,rowWinner,rowOutcome,writeCsv,parseCsv,RETIREMENT_HEADER} from '../public/interchange.mjs';
 import {newest} from '../public/transfer-view.mjs';
 const snapshot={baseDirectory:'base',currentMatchId:'last-completed',currentOpponentId:'alice',opponents:[{id:'alice',name:'Alice',archived:false}]};
@@ -28,6 +28,18 @@ test('explicit match reassignment and explicit clearing remain supported',()=>{a
 test('retirement winner overrides set lead and partial sets are not counted',()=>{assert.equal(rowWinner(retired),1);assert.match(rowOutcome(retired),/You lost.*Me retired/);const s=statistics([normal,retired]);assert.deepEqual(s,{played:2,won:1,lost:1,setsFor:3,setsAgainst:0,pointsFor:39,pointsAgainst:22,gamesFor:0,gamesAgainst:0,unknownPointMatches:0,winRate:50,balance:0});});
 test('head-to-head groups by stable player identity including unnamed and removed names',()=>{const unnamed=[...normal];unnamed[1]='unnamed';unnamed[4]='';unnamed[5]='';const groups=opponentStatistics([normal,retired,unnamed]);assert.equal(groups.length,3);assert.equal(groups.find(g=>g.id==='bob').lost,1);assert.equal(groups.find(g=>g.id==='alice').won,1);assert.equal(groups.find(g=>g.id==='').won,1);});
 test('empty overall history has zero totals without a made-up win percentage',()=>{assert.equal(statistics([]).played,0);assert.equal(statistics([]).winRate,null);assert.deepEqual(opponentStatistics([]),[]);});
+test('opponent trends compare equally sized, non-overlapping groups of recent meetings',()=>{
+  const rows=Array.from({length:12},(_,i)=>Object.assign([...(i<7?retired:normal)],{1:'meeting-'+i,2:'2026-11-'+String(i+1).padStart(2,'0')}));
+  const newestFirst=[...rows].reverse();
+  const trend=opponentTrend(newestFirst);
+  assert.deepEqual([trend.size,trend.previous.winRate,trend.recent.winRate],[5,0,100]);
+  assert.deepEqual([trend.previous.played,trend.recent.played],[5,5]);
+  const shorter=opponentTrend(rows.slice(-4));
+  assert.equal(shorter.size,2);
+  assert.equal(shorter.previous.winRate,100);
+  assert.equal(opponentTrend(rows.slice(-3)),null);
+  assert.equal(newestFirst[0][1],'meeting-11');
+});
 test('retirement CSV is gated for older watches while ordinary CSV still works',()=>{assert.throws(()=>checkRetirementSupport({},[retired]),/v0.11.0/);assert.doesNotThrow(()=>checkRetirementSupport({},[normal]));assert.doesNotThrow(()=>checkRetirementSupport({supportsRetirement:true},[retired]));});
 test('schema-two retired history roundtrips and invalid partial set progression is rejected',()=>{const csv=writeCsv([normal,retired]);assert.ok(csv.startsWith('\ufeff'+RETIREMENT_HEADER));const rows=parseCsv(csv);assert.equal(rows[1][23],'me');assert.equal(rows[0][0],'2');const invalid=[...retired];invalid[13]='6';invalid[14]='5';assert.throws(()=>parseCsv(writeCsv([invalid])),/progression/);const impossible=[...retired];impossible[15]='12';impossible[16]='3';assert.throws(()=>parseCsv(writeCsv([impossible])),/set score/);});
 test('all-match history sorts newest first without mutating the underlying snapshot',()=>{const rows=[retired,normal];assert.deepEqual(newest(rows).map(r=>r[1]),['won','retired']);assert.equal(rows[0][1],'retired');});

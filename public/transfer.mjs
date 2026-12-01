@@ -5,9 +5,9 @@ import {mountLanguage,language} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
-import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics} from './transfer-state.mjs?v=8';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node} from './transfer-view.mjs?v=8';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=11';
+import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=9';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=10';
+import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=12';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -25,6 +25,7 @@ let originalNotes=new Map(),noteMatchId=null;
 const pendingNotes=new Map(),noteDialog=$('notes-editor');
 const noteText=$('notes-text'),noteEvent=$('notes-event'),eventName=$('notes-event-name');
 let recentRanks=new Map();
+let opponentIndex=new Map();
 let chartData=null, monthPage=0;
 const editor=mountResultEditor($('result-editor'),row=>{
   if(!link||!snapshot||Date.now()>=expiry||sent||sending)throw Error('This transfer has expired. Scan a new QR code on your watch.');
@@ -41,7 +42,12 @@ const editor=mountResultEditor($('result-editor'),row=>{
 function refreshEntries(){
   rows=[...originals.values()].map(row=>pendingResults.get(row[1])||row);
   for(const [id,row] of pendingResults)if(!originals.has(id))rows.push(row);
-  sportsIndex=sportsByPlayer(rows);recentRanks=recentPlayerRanks(rows);fillPlayers();renderResults(false);renderPeople();renderStats();renderDraft();
+  refreshPlayerIndexes();fillPlayers();renderResults(false);renderPeople();renderStats();renderDraft();
+}
+function refreshPlayerIndexes() {
+  sportsIndex=sportsByPlayer(rows);
+  recentRanks=recentPlayerRanks(rows);
+  opponentIndex=new Map(opponentStatistics(rows).map(record=>[record.id,record]));
 }
 function openEntry(row=null){
   if(!snapshot||sent||sending||row&&originals.has(row[1])&&!snapshot.supportsResultEdits)return;
@@ -328,6 +334,9 @@ function renderPeople() {
       editPerson=e.id;editValue=e.name;renderPeople();const field=$('edit-player-name');field.focus();field.select();
     });
     row.append(avatar,title,control);
+    const balance=opponentIndex.get(e.id);
+    if(balance&&editPerson!==e.id)
+      row.append(playerHeadToHead(balance,()=>rows.filter(match=>matchesPerson(match,e.id,'opponent'))));
     if(editPerson===e.id&&!e.archived) {
       control.hidden=true;
       const form=node('form',undefined,'rename');
@@ -398,7 +407,7 @@ async function api(path,options={}) {
   return response.json();
 }
 function expire(){
-  editor.close();originals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();restoreBackup='';restoreDate=null;
+  editor.close();originals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
   if(noteDialog.open) noteDialog.close();
   originalNotes.clear();pendingNotes.clear();noteMatchId=null;$('notes-form').reset();noteEvent.replaceChildren();
   chartData=null;monthPage=0;
@@ -547,7 +556,7 @@ async function initialize(){
     if(data.expiresAt<=Date.now()){expire();return;}
     originalNotes=notesFromSnapshot(incoming.matchNotes,new Set(matches.map(row=>row[1])));
     for(const row of matches)originals.set(row[1],row);
-    snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;sportsIndex=sportsByPlayer(rows);recentRanks=recentPlayerRanks(rows);current=snapshot.currentOpponentId||'';
+    snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;refreshPlayerIndexes();current=snapshot.currentOpponentId||'';
     myName=snapshot.myName||'';$('my-name').value=myName;$('my-initial').textContent=initials(myName)||'●';
     $('your-name-section').hidden=!snapshot.supportsYourName;$('backup-tab').hidden=!snapshot.supportsFullBackup;
     $('download-backup').disabled=!snapshot.fullBackup;$('workspace').hidden=false;$('expiry').hidden=false;

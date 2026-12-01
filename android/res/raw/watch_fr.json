@@ -1,4 +1,12 @@
 {
+  "Recent results": "Derniers résultats",
+  "Won {0} · Lost {1}": "{0} gagné(s) · {1} perdu(s)",
+  "View all results": "Voir tous les résultats",
+  "Player results": "Résultats du joueur",
+  "Back to player": "Retour au joueur",
+  "Against this player · Won {0}, lost {1}": "Contre ce joueur · {0} gagné(s), {1} perdu(s)",
+  "No matches against this player": "Aucun match contre ce joueur",
+  "The balance shows wins and losses against the player.": "Le bilan affiche les victoires et défaites contre le joueur.",
   "Event": "Événement",
   "Choose event": "Choisir un événement",
   "New event": "Nouvel événement",

@@ -122,7 +122,7 @@ public final class ScoreView extends View {
         RectF left=targetBounds(TouchTargets.BLUE),right=targetBounds(TouchTargets.RED);
         float headerHeight=targetBounds(TouchTargets.MENU).bottom;
         sportHeading(canvas,w,headerHeight,s);
-        periodPanel(canvas,w,headerHeight*.49f,headerHeight,s);
+        periodPanel(canvas,w,headerHeight*(round()?.54f:.49f),headerHeight,s);
         card(canvas,left.left,left.top,left.right,left.bottom,TouchTargets.BLUE,
             match.format().doubles?ownLabel+" & "+partnerLabel:ownLabel.toUpperCase(java.util.Locale.ROOT), tr(state.displayPoint(0)), palette.left, palette.leftPressed, s,server);
         card(canvas,right.left,right.top,right.right,right.bottom,TouchTargets.RED,
@@ -164,8 +164,10 @@ public final class ScoreView extends View {
     }
     private void sportHeading(Canvas c,float w,float headerHeight,float s){
         String label=tr(match.format().name()).toUpperCase(ui.locale)+tr(" · MENU")+(updateAvailable?" •":"");
-        float iconSize=s*.05f,gap=s*.014f,y=headerHeight*.31f;
-        float size=fittedPixels(label,s*.047f*fontScale(),w*(round()?.47f:.82f)-iconSize-gap,headerHeight*.30f,true);
+        float iconSize=s*.05f,gap=s*.014f,y=headerHeight*(round()?.37f:.31f);
+        float height=headerHeight*.30f;
+        float widthLimit=round()?TouchTargets.roundWidthAt(w,getHeight(),y-Math.max(iconSize,height)/2,dp(2)):w*.82f;
+        float size=fittedPixels(label,s*.047f*fontScale(),Math.max(1,widthLimit-iconSize-gap),height,true);
         paint.setTextSize(size);
         float width=paint.measureText(label),left=(w-width-iconSize-gap)/2;
         SportIcons icon=new SportIcons(match.format().sport,(int)iconSize);
@@ -174,7 +176,8 @@ public final class ScoreView extends View {
     }
     private void periodPanel(Canvas c, float w, float top, float bottom, float s) {
         float h=bottom-top, center=(top+bottom)/2;
-        float left=w*(round()?.145f:.04f), right=w-left, divider=w*.515f, pad=s*.021f;
+        float widthLimit=round()?Math.min(w*.71f,TouchTargets.roundWidthAt(w,getHeight(),top,dp(2))):w*.92f;
+        float left=(w-widthLimit)/2, right=w-left, divider=w*.515f, pad=s*.021f;
         int mainInk=ambient?0xffd6d6d6:Color.WHITE, secondaryInk=ambient?0xffbababa:palette.muted;
         paint.setStyle(Paint.Style.FILL);
         if(!ambient){

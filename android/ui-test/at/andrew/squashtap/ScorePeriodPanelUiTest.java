@@ -80,6 +80,8 @@ public class ScorePeriodPanelUiTest {
             ScoreView view=view(match,language[0]);Display d=render(view);
             Label unit=d.require(language[1]),tally=d.require("1–0"),game=d.require(language[2]),last=d.require(language[3]);
             Label heading=d.require("Squash".toUpperCase(java.util.Locale.ROOT)+WatchLanguage.get(view.getContext()).text(" · MENU"));
+            insideRoundFace(heading);
+            assertTrue("Menu heading too close to the top",heading.ink.top>=24);
             assertTrue("Set tally below 12sp on a small display",tally.size>=24);
             assertTrue(unit.bounds.right<tally.bounds.left);
             assertTrue(tally.bounds.right<Math.min(game.bounds.left,last.bounds.left));

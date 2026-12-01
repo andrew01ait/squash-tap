@@ -40,6 +40,60 @@ public class MenuRevisionUiTest {
         throw new AssertionError("No player search");
     }
     private MenuLocation location(){return ReflectionHelpers.getField(activity,"location");}
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void playerProfileShowsRecentAndPagedHistoryWithAnOppositionOnlyBalance() throws Exception {
+        close();
+        MatchBook history=book();
+        OpponentDirectory directory=OpponentDirectory.decode(preferences.getString("opponent_book",""));
+        String alice=directory.opponentId("current");
+        MatchFormat doubles=MatchFormat.defaults("padel");
+        MatchResult partnerMatch=new MatchResult("older-entry","2026-11-07",1,3,new int[][]{{6,2},{6,3}},0,0,"",-1,doubles,null);
+        MatchResult loss=new MatchResult("recent-loss","2026-11-08",1,3,new int[][]{{3,11},{8,11}});
+        history.importResult(partnerMatch);directory.assignTeam(partnerMatch.id,"",alice,"");
+        history.importResult(loss);directory.assign(loss.id,alice);
+        preferences.edit().putString("match_book",history.encode()).putString("opponent_book",directory.encode()).commit();
+        launch();root();click("Players");
+        Button aliceRow=button("Alice");
+        assertTrue(aliceRow.getText().toString().contains("12–1"));
+        assertTrue(aliceRow.getContentDescription().toString().contains("Won 12, lost 1"));
+        playerSearch().setText("Ali");
+        click("Alice");
+        layout();
+        assertTrue(has("Won 12 · Lost 1"));
+        View screen=dialog().getWindow().getDecorView();
+        int side=screen.getWidth(),center=side/2;
+        int[] pixels=captureRoundScreen(screen,side,"player-profile-round");
+        float radius=center-activity.dp(4)-activity.dp(3)/2f;
+        assertEquals(PlayerBalanceBorder.WON,pixels[Math.round(center-radius)*side+center+4]);
+        int lossX=Math.round(center-radius*.2164f),lossY=Math.round(center-radius*.9763f);
+        assertEquals(PlayerBalanceBorder.LOST,pixels[lossY*side+lossX]);
+        scroll().scrollTo(0,scroll().getChildAt(0).getHeight());
+        int[] scrolled=captureRoundScreen(screen,side,"player-profile-round-scrolled");
+        assertEquals(pixels[lossY*side+lossX],scrolled[lossY*side+lossX]);
+        assertEquals(3,historyCards().size());
+        assertTrue(historyCards().get(0).getContentDescription().toString().contains("Lost"));
+        assertTrue(historyCards().get(1).getContentDescription().toString().startsWith("Padel."));
+        openFirstResult();click("Back to player");click("View all results");
+        assertEquals(10,historyCards().size());
+        click("Next page");assertEquals(4,historyCards().size());
+        openFirstResult();back();assertEquals(4,historyCards().size());
+        click("Back to player");back();assertEquals("Ali",playerSearch().getText().toString());
+        assertEquals(history.current().encode(),book().current().encode());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void rectangularPlayerBorderUsesThePerimeter(){
+        PlayerBalanceBorder frame=new PlayerBalanceBorder(false,4,4,Color.BLACK,1,3);
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(300,360,android.graphics.Bitmap.Config.ARGB_8888);
+        frame.setBounds(0,0,image.getWidth(),image.getHeight());
+        frame.draw(new android.graphics.Canvas(image));
+        assertEquals(PlayerBalanceBorder.WON,image.getPixel(180,6));
+        assertEquals(PlayerBalanceBorder.WON,image.getPixel(294,100));
+        assertEquals(PlayerBalanceBorder.LOST,image.getPixel(294,250));
+        assertEquals(PlayerBalanceBorder.LOST,image.getPixel(100,6));
+        assertEquals(Color.TRANSPARENT,image.getPixel(150,180));
+    }
+
     @Test public void playerSearchFiltersAcrossPagesKeepsFocusAndRestoresAfterDetail(){
         close();OpponentDirectory d=OpponentDirectory.decode(preferences.getString("opponent_book",""));
         for(int i=0;i<14;i++)d.add("Player "+i);
@@ -261,6 +315,27 @@ public class MenuRevisionUiTest {
         click("Vorlage laden");
         assertTrue(has("Speichere im Menü Neue Partie eine Vorlage"));
         back();assertTrue(hasButton("Partie anlegen"));
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers="w233dp-h233dp-round-xhdpi")
+    public void homeGridIsBalancedOnACommonRoundViewport() throws Exception {
+        close();saveFixture(new MatchBook(new MatchState("balanced-home",3)));
+        preferences.edit().putString(WatchLanguage.PREFERENCE,"de").putString("my_name","Alex Weber").commit();
+        mainLaunch();layout();
+        View screen=dialog().getWindow().getDecorView();
+        assertBrandedHomeFits(screen);
+        assertHomeGreeting(screen,"Hi Alex");
+        for(String label:new String[]{"Neue Partie","Ergebnisse","Spieler","Sportarten","Einstellungen"})
+            assertInsideRound(screen,button(label));
+        View brand=all().stream().filter(v->v instanceof ImageView&&((ImageView)v).getDrawable()!=null).findFirst().get();
+        int[] logo=new int[2],settings=new int[2],window=new int[2];
+        brand.getLocationOnScreen(logo);
+        button("Einstellungen").getLocationOnScreen(settings);
+        screen.getLocationOnScreen(window);
+        int top=logo[1]-window[1];
+        int bottom=screen.getHeight()-(settings[1]-window[1]+button("Einstellungen").getHeight());
+        assertTrue("Round Home margins "+top+" and "+bottom,top>=activity.dp(15)&&Math.abs(top-bottom)<=activity.dp(4));
+        captureRoundScreen(screen,screen.getWidth(),"home-balanced-round-233-de");
     }
 
     private void assertInsideRound(View screen,Button button){

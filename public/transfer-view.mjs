@@ -2,8 +2,8 @@ import {downloadResultCard,shareResultCard} from './result-card.mjs?v=4';
 import {scoreValue} from './match-sheet.mjs?v=2';
 import {rowSport,rowMode,rowRules,scorePairs,finalScore,details,SPORTS,sportMarkup} from './sports.mjs?v=0.16.3';
 import {rowWinner,statistics} from './interchange.mjs?v=0.16.0';
-import {byPlayer,matchInsights,matchesPerson,newest,matchDuration} from './transfer-state.mjs?v=8';
-import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=11';
+import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=9';
+import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=12';
 import {language} from './locale.mjs';
 export {newest};
 const $=id=>document.getElementById(id);
@@ -26,10 +26,10 @@ function statRow(parent,label,value) {
 }
 export function pointSummary(rows,totals) {
   const hasPoints=rows.some(row=>details(row).some(([points])=>points>=0));
-  if(!hasPoints) return {value:'—',note:tx('Not recorded')};
+  if(!hasPoints) return {value:'—',note:tx('Not recorded'),known:false};
   const value=totals.pointsFor+' – '+totals.pointsAgainst;
   const note=totals.unknownPointMatches?tx('Unknown points omitted in {0} matches.',totals.unknownPointMatches):'';
-  return {value,note};
+  return {value,note,known:true};
 }
 function playerLine(name,score,side,won) {
   const line=node('span',undefined,'competitor '+side);
@@ -111,13 +111,113 @@ function metric(parent,title,value,note) {
   const article=node('article',undefined,'metric');
   article.append(node('h4',title),node('strong',value));if(note)article.append(node('p',note));parent.append(article);
 }
-function rateValue(rate) {
+function balanceRing(parent,title,own,opposing,counts,note='') {
+  const metric=node('article',undefined,'metric balance-metric');
+  const ring=node('div',undefined,'balance-ring');
+  const share=own+opposing>0?100*own/(own+opposing):null;
+  if(share!==null) {
+    ring.classList.add('has-balance');
+    ring.style.setProperty('--share',share+'%');
+  }
+  ring.append(node('strong',share===null?'—':Math.round(share)+'%'));
+  metric.append(node('h4',title),ring,node('p',counts,'balance-counts'));
+  if(note) metric.append(node('p',note));
+  parent.append(metric);
+}
+function scoreRings(parent,rows,totals,sport) {
+  balanceRing(parent,tx('{0} matches',totals.played),totals.won,totals.lost,record(totals));
+  if(sport==='all') return;
+  const scoreRing=(title,own,opposing)=>balanceRing(parent,tx(title),own,opposing,
+    own+' – '+opposing,tx('For · against'));
+  const nested=['tennis','padel'].includes(sport);
+  scoreRing(nested?'Sets':'Games',totals.setsFor,totals.setsAgainst);
+  if(nested) scoreRing('Games',totals.gamesFor,totals.gamesAgainst);
+  const points=pointSummary(rows,totals);
+  balanceRing(parent,tx('Points'),totals.pointsFor,totals.pointsAgainst,
+    points.known?points.value:points.note,points.known?(points.note||tx('For · against')):'');
+}
+function winLossBar({won,played}) {
+  const bar=node('progress',undefined,'win-loss-bar');
+  bar.max=played;
+  bar.value=won;
+  bar.setAttribute('aria-hidden','true');
+  return bar;
+}
+function rateValue(rate,balance=null) {
   const value=node('span',undefined,'record-value');
   value.append(node('b',rate===null?'—':rate+'%'));
-  if(rate!==null){
+  if(balance) value.append(winLossBar(balance));
+  else if(rate!==null){
     const bar=node('progress');bar.max=100;bar.value=rate;bar.setAttribute('aria-hidden','true');value.append(bar);
   }
   return value;
+}
+function comparisonRow(list,label,summary) {
+  const row=node('div',undefined,'record-row');
+  const title=node('span',undefined,'record-label');
+  title.append(node('strong',label),node('small',record(summary)));
+  row.append(title,rateValue(summary.winRate,summary));
+  list.append(row);
+}
+function monthLabel(month,format) {
+  const date=new Date(0);
+  date.setUTCFullYear(Math.floor(month/12),month%12,1);
+  return format.format(date);
+}
+function renderHeadToHead(meetings,totals,sport) {
+  const panel=node('div',undefined,'head-to-head');
+  const chart=node('div',undefined,'metric-grid');
+  scoreRings(chart,meetings,totals,sport);
+  panel.append(chart);
+  const trend=opponentTrend(meetings);
+  panel.append(node('h4',tx('Recent win rate')));
+  if(trend) {
+    const {size,previous,recent}=trend;
+    const delta=recent.winRate-previous.winRate;
+    panel.append(node('p',tx(delta>0?'Win rate up':delta<0?'Win rate down':'Win rate unchanged')
+      +' · '+previous.winRate+'% → '+recent.winRate+'%','trend-summary'));
+    comparisonRow(panel,tx('Previous {0} meetings',size),previous);
+    comparisonRow(panel,tx('Latest {0} meetings',size),recent);
+  } else panel.append(node('p',tx('Compare recent form after four meetings.'),'muted'));
+  panel.append(node('h4',tx('Month by month')));
+  const format=new Intl.DateTimeFormat(language(),{month:'short',year:'numeric',timeZone:'UTC'});
+  const months=[...monthlyStatistics(meetings).records].sort(([a],[b])=>b-a);
+  const list=node('div',undefined,'opponent-months');
+  panel.append(list);
+  const pages=Math.ceil(months.length/MONTHS_PER_PAGE);
+  let page=0, older, newer;
+  function showMonths() {
+    list.replaceChildren();
+    for(const [month,summary] of months.slice(page*MONTHS_PER_PAGE,(page+1)*MONTHS_PER_PAGE))
+      comparisonRow(list,monthLabel(month,format),summary);
+    if(older) {
+      older.disabled=page+1===pages;
+      newer.disabled=page===0;
+    }
+  }
+  if(pages>1) {
+    older=node('button',tx('Older'),'secondary');
+    newer=node('button',tx('Newer'),'secondary');
+    older.addEventListener('click',()=>{page++;showMonths();});
+    newer.addEventListener('click',()=>{page--;showMonths();});
+    const controls=node('div',undefined,'pagination');
+    list.after(controls);
+    controls.append(older,newer);
+  }
+  showMonths();
+  return panel;
+}
+export function playerHeadToHead(summary,loadMeetings) {
+  const disclosure=node('details',undefined,'person-head-to-head');
+  const heading=node('summary',undefined,'record-row');
+  const label=node('span',undefined,'record-label');
+  label.append(node('strong',tx('Head-to-head')),node('small',record(summary)));
+  heading.append(label,rateValue(summary.winRate,summary));
+  disclosure.append(heading);
+  disclosure.addEventListener('toggle',()=>{
+    if(disclosure.open&&disclosure.children.length===1) disclosure.append(renderHeadToHead(loadMeetings(),summary,'all'));
+  });
+  return disclosure;
 }
 function recordButton(parent,title,sub,rate,action,icon=null) {
   const b=node('button',undefined,'record-row');
@@ -136,7 +236,8 @@ function renderPlayers(rows,catalog,role,onPlayer,selectedSport) {
     const disclosure=node('details',undefined,'player-record'),summary=node('summary',undefined,'record-row');
     const label=node('span',undefined,'record-label');
     label.append(node('strong',display(g)),node('small',[record(g),score].filter(Boolean).join(' · ')));
-    summary.append(label,rateValue(g.winRate));
+    const direct=role==='opponent'&&Boolean(g.id);
+    summary.append(label,rateValue(g.winRate,direct?g:null));
     disclosure.append(summary);list.append(disclosure);
     disclosure.addEventListener('toggle',()=>{
       if(!disclosure.open||disclosure.children.length>1) return;
@@ -146,14 +247,16 @@ function renderPlayers(rows,catalog,role,onPlayer,selectedSport) {
       statRow(table,tx('Last meeting'),momentText(last)+' · '+outcomeText(last)+' · '+last[11]+'–'+last[12]);
       if(acrossSports) {
         for(const sport of orderedSports(new Set(meetings.map(rowSport)))) statRow(table,sportText(sport),record(statistics(meetings.filter(r=>rowSport(r)===sport))));
-      } else {
+      } else if(!direct) {
         const points=pointSummary(meetings,g);
         statRow(table,tx('Points'),[points.value,points.note].filter(Boolean).join(' · '));
       }
       statRow(table,tx('Current streak'),insights.current+' · '+tx(insights.last===0?'Consecutive wins':'Consecutive losses'));
       if(insights.timed)statRow(table,tx('Average duration'),durationText(insights.averageSeconds)+' · '+tx('{0} timed matches',insights.timed));
       const browse=node('button',tx('See match history'),'secondary');browse.addEventListener('click',()=>onPlayer(g.id,role));
-      detail.append(table,browse);disclosure.append(detail);
+      detail.append(table);
+      if(direct) detail.append(renderHeadToHead(meetings,g,selectedSport));
+      detail.append(browse);disclosure.append(detail);
     });
   }
   if(!groups.length) list.append(node('p',tx(role==='partner'?'No named partners in this selection.':'No matches in this selection.'),'muted'));
@@ -186,7 +289,6 @@ export function renderMonthChart({records,first,last},page) {
   const dateFormat=new Intl.DateTimeFormat(language(),{month:'short',year:'numeric',timeZone:'UTC'});
   const numberFormat=new Intl.NumberFormat(language(),metric==='winRate'?{style:'percent'}:{});
   for(let month=start;month<=end;month++) {
-    const date=new Date(0);date.setUTCFullYear(Math.floor(month/12),month%12,1);
     const row=node('div'),values=node('dd');
     const value=(records.get(month)||EMPTY_MONTH)[metric];
     const bar=node('progress');bar.max=max;bar.value=value??0;bar.setAttribute('aria-hidden','true');
@@ -198,7 +300,7 @@ export function renderMonthChart({records,first,last},page) {
       label.textContent=isDuration?durationText(value):numberFormat.format(metric==='winRate'?value/100:value);
     }
     values.append(bar,label);
-    row.append(node('dt',dateFormat.format(date)),values);chart.append(row);
+    row.append(node('dt',monthLabel(month,dateFormat)),values);chart.append(row);
   }
   $('month-page').textContent=tx('Page {0} of {1}',pages-page,pages);
   $('newer-months').disabled=page===0;
@@ -215,14 +317,7 @@ export function renderStatistics({rows,rowsBySport,catalog,selectedSport,scopeCo
     tx('{0} of {1} matches',rows.length,scopeCount)];
   if(Number.isInteger(totalResults)&&includedCount<totalResults) scope.push(tx('This transfer contains {0} of {1} saved matches. Open a full results link on the watch for your whole history.',includedCount,totalResults));
   $('statistics-scope').textContent=scope.join(' ');summary.replaceChildren();
-  metric(summary,tx('Matches'),overall.played,record(overall));
-  metric(summary,tx('Win rate'),overall.winRate===null?'—':overall.winRate+'%');
-  if(!acrossSports) {
-    metric(summary,tx(nested?'Sets':'Games'),overall.setsFor+' – '+overall.setsAgainst,tx('For · against'));
-    if(nested) metric(summary,tx('Games'),overall.gamesFor+' – '+overall.gamesAgainst,tx('For · against'));
-    const points=pointSummary(rows,overall);
-    metric(summary,tx('Points'),points.value,points.note||tx('For · against'));
-  }
+  scoreRings(summary,rows,overall,selectedSport);
 
   const recent=$('recent-form');recent.replaceChildren();
   for(const r of newest(rows).slice(0,12).reverse()) {

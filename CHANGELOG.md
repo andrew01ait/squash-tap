@@ -1,5 +1,11 @@
 # Releases
 
+## v0.23.15 · 2026-12-01 · direct APK code 54
+
+- Centre the five Home tiles and greeting on round watches. Give the scoreboard header more room inside the curve.
+- See wins and losses beside each player. Open a player for a display-shaped balance border, the latest three results and the full match history.
+- View circular charts for matches, sets or games, and points in the phone journal. Open a head-to-head record for the recent change in win rate and a month-by-month breakdown.
+
 ## Phone journal timing · 2026-11-27
 
 - Omit unusually long elapsed times from the squash total, averages and monthly time charts. Count these matches in the results and win rate.

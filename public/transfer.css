@@ -149,7 +149,12 @@ button.journal-discard { background: #3a2934; border-color: #744956; color: var(
 .metric h4 { color: var(--muted); font-size: 13px; font-weight: 550; line-height: 1.25; }
 .metric strong { display: block; font-size: clamp(25px,3.4vw,42px); font-weight: 720; letter-spacing: -.065em; line-height: 1.12; margin-top: 5px; }
 .metric p { color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 4px; }
-.metric-grid .metric:nth-child(2) strong { color: var(--lime); }
+.balance-metric { --balance-win: #93dfbc; --balance-loss: #f48da4; text-align: center; }
+.metric-grid .balance-metric { padding: 12px 8px; }
+.balance-ring { display: grid; place-items: stretch; width: clamp(54px,9vw,82px); aspect-ratio: 1; margin: 8px auto; padding: 6px; border-radius: 50%; background: var(--line); }
+.balance-ring.has-balance { background: conic-gradient(var(--balance-win) 0% var(--share),var(--balance-loss) var(--share) 100%); }
+.balance-ring > strong { display: grid; place-items: center; margin: 0; border-radius: 50%; background: var(--surface); font-size: clamp(14px,2.1vw,22px); letter-spacing: -.025em; }
+.balance-metric .balance-counts { color: var(--ink); }
 .stat-panel, .file-panel { padding: clamp(16px,2.4vw,26px); }
 .stat-panel > .muted { font-size: 14px; margin-top: 7px; }
 .squash-time-panel, .monthly-panel { margin-bottom: 18px; }
@@ -181,7 +186,22 @@ button.journal-discard { background: #3a2934; border-color: #744956; color: var(
 .record-value progress::-webkit-progress-bar { background: #2c3e50; }
 .record-value progress::-webkit-progress-value { background: var(--blue); }
 .record-value progress::-moz-progress-bar { background: var(--blue); }
+.record-value .win-loss-bar { height: 6px; background: #e692a6; accent-color: #93dfbc; }
+.record-value .win-loss-bar::-webkit-progress-bar { background: #e692a6; }
+.record-value .win-loss-bar::-webkit-progress-value { background: #93dfbc; }
+.record-value .win-loss-bar::-moz-progress-bar { background: #93dfbc; }
 .player-detail { padding: 6px 2px 14px; }
+.head-to-head { padding: 10px 0 14px; }
+.head-to-head .metric-grid { margin: 0 0 12px; }
+.head-to-head h4 { margin: 0 0 5px; font-size: 15px; color: var(--menu-statistics); }
+.head-to-head > h4:not(:first-child) { margin-top: 15px; }
+.head-to-head .balance-metric h4 { margin: 0; font-size: 13px; color: var(--muted); }
+.head-to-head .muted, .trend-summary { font-size: 14px; }
+.head-to-head .record-row { cursor: auto; }
+.person-head-to-head { grid-column: 2/-1; min-width: 0; }
+.person-head-to-head > summary { padding-inline: 0; }
+.person-head-to-head > summary::after { content: "⌄"; color: var(--muted); }
+.person-head-to-head[open] > summary::after { content: "⌃"; }
 .sport-mark, .avatar { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 7px; color: var(--blue); background: #20384b; }
 .roster-editor { padding: 15px; }
 .profile { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: end; gap: 5px 10px; padding-bottom: 16px; margin-bottom: 15px; border-bottom: 1px solid var(--line); }

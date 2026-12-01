@@ -1,6 +1,16 @@
 # Testing and verification
 
-Current watch release: **v0.23.14 / code 53**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.15 / code 54**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+
+## Direct v0.23.15 · 2026-12-01
+
+The direct build passed 354 core, 302 native watch UI and 121 web and relay tests. The separate Play-source UI run passed 318 tests using its compiled resources.
+
+The native suite checks the Home greeting and tiles at 192 and 233 dp, larger German text, and the space for the scoreboard header on round displays. It renders the win–loss border on a round profile while scrolling and checks the colour proportions on a rectangular viewport. It also checks recent scorecards, full history, paging and return to the roster.
+
+The phone preview used six synthetic Squash matches. At 320 CSS pixels it verified the match, game and point rings, a rise from 33% to 100%, the monthly history and the last-30-days filter. It also checked the neutral rings for an empty Tennis selection. Physical watch acceptance is pending.
+
+The release procedure verified the original signing certificate, watch package, version, minimum SDK, alignment and the checksums of the 50 earlier APKs.
 
 ## Phone journal timing · 2026-11-27
 
