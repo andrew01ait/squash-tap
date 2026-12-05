@@ -53,9 +53,11 @@ The v0.16.3/code 21 release adds alphabetical sport presentation, a bounded opti
 
 The v0.16.4/code 22 release changes result-filter presentation/reset only: player/date/mode clear together while sport and stored data remain intact. Phone statistics refresh after reset. No scoring, book, backup, CSV, relay or database migration changes accompany this patch; retain all prior APKs unchanged.
 
-## Play preparation candidate
+## Google Play edition
 
-The separate `play-release.json` reserves 0.17.0-play.1/code 23 for a preparation-only Play AAB targeting API 35/minimum API 30. The historical direct release at the time of that preparation was v0.16.4/code 22/API 34. This is a distribution profile, not a package rename or data/schema migration. Future official versions across both channels must use monotonically increasing codes; do not publish a different app under code 23 or overwrite an existing APK. Play App Signing must retain the original app certificate for existing installations. Physical APK-to-Play upgrade and Console review remain pending; see [PLAY_RELEASE.md](PLAY_RELEASE.md).
+`play-release.json` records **v0.23.15-play.2 / code 56** for the separate Play application ID `at.andrew.squashtap.play`. The two editions have independent Android version codes and separate signing identities. The common Git commit identifies the shared source for a pair of builds. Allocate a higher version code for each update within its channel and retain existing release files. Use the same backup schema across editions. See [Google Play distribution](PLAY_RELEASE.md).
+
+Code 23 was used for the earlier 0.17.0-play.1 preparation build, targeting API 35 with minimum API 30. The direct release at that time was v0.16.4/code 22/API 34.
 
 ## Linked matches release
 

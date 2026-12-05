@@ -2,7 +2,7 @@
 """Verify both distributions and their shared scoring without publishing a release."""
 from pathlib import Path
 import json, os, re, shutil
-from build_play import ROOT, PKG, run, generated_config, retained_state, build
+from build_play import ROOT, run, generated_config, retained_state, build
 from androidx_deps import prepare
 
 
@@ -47,7 +47,7 @@ def main():
     if classes.exists():
         shutil.rmtree(classes)
     classes.mkdir()
-    names = ('HeadToHead','ScorePalette','BackupArchive','MatchPresets','MatchReminders','PickleballGame',
+    names = ('SharedResult','HeadToHead','ScorePalette','BackupArchive','MatchPresets','MatchReminders','PickleballGame',
              'ServiceOrder','MatchFormat','ScoreState','TouchTargets','UpdatePolicy','VerifiedDownload',
              'MatchState','MatchResult','MatchNotes','MatchStatistics','ManualMatchEntry','MatchBook','MatchDisplayPolicy',
              'DiagnosticTransfer','OpponentDirectory','ResultFilter','MatchCsv','TransferCrypto')
@@ -58,8 +58,7 @@ def main():
     core_report = run(['java','-cp',str(classes)+os.pathsep+cp,'org.junit.runner.JUnitCore',
                        *('at.andrew.squashtap.' + p.stem for p in tests)])
     (work / 'play-core-test-results.txt').write_text(core_report)
-    web_report = run(['node','--test','--test-reporter=tap',*(ROOT / 'web-test' / (name + '.test.mjs') for name in
-        ('interchange','transfer-state','relay','multisport','backup','live'))])
+    web_report = run(['node','--test','--test-reporter=tap',*sorted((ROOT / 'web-test').glob('*.test.mjs'))])
     (work / 'play-web-test-results.txt').write_text(web_report)
     web_count = re.search(r'# pass (\d+)', web_report)
     if not web_count:
@@ -73,11 +72,9 @@ def main():
         'core': count_junit(core_report),
         'nativeDirect': count_junit((work / 'direct-regression/ui-test-results.txt').read_text()),
         'nativePlay': count_junit((candidate / 'ui-test-results.txt').read_text()),
-        'webRelay': int(web_count.group(1)),
-        'physicalWatchAcceptance': 'pending',
-        'playConsoleReview': 'not submitted'
+        'webRelay': int(web_count.group(1))
     }
-    if any((ROOT / 'public' / name).read_bytes() != data for name, data in before.items()):
+    if retained_state() != before:
         raise RuntimeError('Public release metadata changed during verification')
     output = work / 'play/verification.json'
     output.write_text(json.dumps(results, indent=2) + '\n')

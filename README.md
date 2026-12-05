@@ -4,7 +4,7 @@ A standalone, offline racket-sport scorekeeper for Wear OS. Current watch releas
 
 [**Keep Score website and watch app download**](https://squash-tap-andrew.endruuu.chatgpt.site/) · [Source for this release](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip) · [GitHub](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
 
-A separate **0.17.0-play.1/code 23** candidate prepares Google Play distribution with API 35, AAB output and Play-managed updates. It is not the public watch release or a Play Store launch. See [Google Play preparation and remaining gates](PLAY_RELEASE.md).
+The Google Play internal test uses **v0.23.15-play.2**, code **56**, with Play-managed updates. Both editions build from this repository. See [Google Play distribution](PLAY_RELEASE.md).
 
 ## Referee, spectator watches and phone results
 
