@@ -2,6 +2,12 @@
 
 Current watch release: **v0.23.15 / code 54**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
+## Play build source sync · 2026-12-05
+
+`python3 scripts/verify_play.py` passed 354 core, 302 Sideload UI, 320 Play UI and 121 web and relay tests. The Play UI tests check the Play Store package and the Settings privacy link on API 34 and 35.
+
+The rebuilt unsigned Play bundle matched the tested build 56 manifest and packaged resource paths. Validation checked the Play application ID, SDK, watch feature and removal of the website installer. The public Sideload APK checksum and signing certificate were verified separately.
+
 ## Phone journal statistics layout · 2026-12-01
 
 The synthetic journal showed Matches, Games and Points in one row at 320 and 393 CSS pixels. The three rings also stayed on one row inside a Squash opponent comparison at 320 pixels. In Players, opening Head-to-head expanded the win–loss bar to the full panel width and showed the total match count. The comparison still showed the monthly record and the download control at both phone widths.

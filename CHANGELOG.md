@@ -1,5 +1,10 @@
 # Releases
 
+## Play build configuration · 2026-12-05
+
+- Track the Google Play internal-test package and version 0.23.15-play.2/code 56. Build and verify the Play bundle from the same source as the Sideload edition.
+- Restore the internal-test Privacy policy action and its bilingual page draft from the Play release packet.
+
 ## Phone journal statistics layout · 2026-12-01
 
 - Show the Matches, Games and Points rings side by side on phones, including in sport-specific head-to-head comparisons.

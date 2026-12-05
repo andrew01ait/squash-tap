@@ -17,6 +17,8 @@ The aligned development APK is written to `build/0.23.15/aligned.apk`. For insta
 
 The native tests exercise Android views and scoring behavior. The web suite covers the phone interfaces, scoring interoperability and temporary sharing. See the [test guide](TESTING.md) for the commands and prerequisites appropriate to these suites.
 
+For the Play variant, follow [Google Play distribution](PLAY_RELEASE.md) to build the unsigned bundle and run regression tests for both editions from the same checkout.
+
 ## Source distribution
 
-The public repository and downloadable source contain the application, tests, dependency declarations, guides and third-party notices. Run `python3 scripts/check_docs.py` to check guide links and release identifiers. The watch download page provides the signed release for installation. See [versioning](VERSIONING.md) for the direct and Google Play preparation channels.
+The public repository and downloadable source contain the application, tests, dependency declarations, guides and third-party notices. Run `python3 scripts/check_docs.py` to check guide links and release identifiers. The watch download page provides the signed release for installation. See [versioning](VERSIONING.md) for both distribution channels.

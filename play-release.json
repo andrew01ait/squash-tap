@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "packageName": "at.andrew.squashtap",
-  "versionCode": 23,
-  "versionName": "0.17.0-play.1",
+  "packageName": "at.andrew.squashtap.play",
+  "versionCode": 56,
+  "versionName": "0.23.15-play.2",
   "minSdk": 30,
   "targetSdk": 35,
-  "status": "preparation-only"
+  "status": "internal-testing"
 }

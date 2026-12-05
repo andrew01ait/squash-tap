@@ -469,8 +469,17 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             secondaryButton(menu,tr("Enable match shortcut"),()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},71));
         section(menu,"App");
         navigationButton(menu,tr("About me"),this::showAboutMe);
+        if(BuildConfig.PLAY_DISTRIBUTION) navigationButton(menu,tr("Privacy policy"),this::openPrivacyPolicy);
         navigationButton(menu,tr("Check for updates"),()->{showUpdates();checkUpdates();});
         navigationButton(menu,tr("Diagnostics"),this::showDiagnostics);backButton(menu,settingsReturnLabel,settingsReturn);
+    }
+    private void openPrivacyPolicy(){
+        String url=BuildConfig.SITE_URL+"/privacy.html"+("de".equals(ui.code)?"#de":"");
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+        }catch(android.content.ActivityNotFoundException missing){
+            showQr(url,"Scan with your phone",this::showSettings,"Back to Settings");
+        }
     }
     private void showAboutMe(){
         LinearLayout content=panel("About me","about-me",MenuSection.SETTINGS);

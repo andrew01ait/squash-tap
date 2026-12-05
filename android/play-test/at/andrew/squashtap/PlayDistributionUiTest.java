@@ -81,12 +81,21 @@ public class PlayDistributionUiTest {
             ReflectionHelpers.callInstanceMethod(activity,method);assertNotNull(find(root(),"Open Google Play"));unchanged();
         }
     }
-    @Test public void playStoreIntentUsesSamePackageAndKeepsCurrentMatch(){
-        Intent expected=new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id=at.andrew.squashtap")).setPackage("com.android.vending");
+    @Test public void playStoreIntentUsesPlayPackageAndKeepsCurrentMatch(){
+        assertEquals("at.andrew.squashtap.play",activity.getPackageName());
+        Intent expected=new Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id=at.andrew.squashtap.play")).setPackage("com.android.vending");
         ResolveInfo info=new ResolveInfo();info.activityInfo=new ActivityInfo();info.activityInfo.packageName="com.android.vending";info.activityInfo.name="Store";
         shadowOf(activity.getPackageManager()).addResolveInfoForIntent(expected,info);
         updates();click("Open Google Play");Intent actual=shadowOf(activity).getNextStartedActivity();assertNotNull(actual);
         assertEquals(Intent.ACTION_VIEW,actual.getAction());assertEquals(expected.getData(),actual.getData());assertEquals("com.android.vending",actual.getPackage());unchanged();
+    }
+    @Test public void privacyPolicyOpensFromSettingsWithoutChangingMatch(){
+        activity.action(TouchTargets.MENU);click("Settings");click("Privacy policy");
+        Intent actual=shadowOf(activity).getNextStartedActivity();
+        assertNotNull(actual);
+        assertEquals(Intent.ACTION_VIEW,actual.getAction());
+        assertEquals(Uri.parse(BuildConfig.SITE_URL+"/privacy.html"),actual.getData());
+        unchanged();
     }
     @Test public void backFromUpdatesReturnsToSettingsWithoutChangingSession(){
         updates();click("Back to Settings");assertNotNull(find(root(),"Check for updates"));unchanged();

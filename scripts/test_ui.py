@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run Android navigation/style tests with Robolectric and the APK's AAPT resources."""
 from pathlib import Path
-import argparse,hashlib,json,os,shutil,subprocess,urllib.parse,urllib.request,zipfile,xml.sax.saxutils
+import argparse,hashlib,json,os,shutil,subprocess,urllib.parse,urllib.request,zipfile,xml.etree.ElementTree as ET,xml.sax.saxutils
 from androidx_deps import prepare
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -71,7 +71,10 @@ def run(version, play=False):
     if play:tests+=sorted((ROOT/'android/play-test').rglob('*Test.java'))
     command(['java','com.sun.tools.javac.Main','--release','8','-classpath',cp,'-d',test_classes,*tests])
     config=test_classes/'com/android/tools/test_config.properties';config.parent.mkdir(parents=True,exist_ok=True)
-    config.write_text('android_resource_apk='+str(work/'unsigned.apk')+'\nandroid_merged_manifest='+str(work/'AndroidManifest.xml' if play else ROOT/'android/AndroidManifest.xml')+'\nandroid_custom_package=at.andrew.squashtap\n')
+    manifest = work/'AndroidManifest.xml' if play else ROOT/'android/AndroidManifest.xml'
+    package = ET.parse(manifest).getroot().get('package')
+    config.write_text(f'android_resource_apk={work / "unsigned.apk"}\n'
+                      f'android_merged_manifest={manifest}\nandroid_custom_package={package}\n')
     result=subprocess.run(['java','-Xmx1024m','-Djava.awt.headless=true','-Drobolectric.offline=true','-Drobolectric.dependency.dir='+str(sdk),'-cp',str(test_classes)+os.pathsep+cp,
         'org.junit.runner.JUnitCore',*('at.andrew.squashtap.'+test.stem for test in tests)],cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     (work/'ui-test-results.txt').write_text(result.stdout);print(result.stdout,flush=True)

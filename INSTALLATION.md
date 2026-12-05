@@ -2,9 +2,9 @@
 
 [Official download page](https://squash-tap-andrew.endruuu.chatgpt.site/) · Current watch APK: **v0.23.15 / code 54**.
 
-The APK runs on the watch. Wear Installer 2 is a helper on the Android phone; no PC development tools are required. The app is currently distributed by APK through this site, not the watch app store.
+The APK runs on the watch. Wear Installer 2 is a helper on the Android phone. Use it to install the public APK downloaded from the Keep Score website.
 
-Google Play preparation is separate from this public release. The candidate uses the same package/signer and directs updates to the watch's Play Store, without an APK installer. It has not launched on Google Play. See [the preparation gates](PLAY_RELEASE.md); no new installation is required for existing users at this stage.
+The Google Play edition is available to internal testers as a separate watch installation. It takes updates through the watch's Play Store. Use **Settings → Backup & restore** to copy your matches and settings between the two installations. See [Google Play distribution](PLAY_RELEASE.md).
 
 When idle, the watch opens Home. Tap New match and choose a sport. Reopening a prepared or active match goes directly to its scoreboard. Paused matches open Resume, and saved finishes open the result until marked as done or inactive for three hours. Sport icons/colours identify your selection. An unfinished match locks other sports, even when paused; finish it or choose Current match → Cancel match → Discard match first. Players and Settings are shared. Existing squash history stays available after an update.
 
