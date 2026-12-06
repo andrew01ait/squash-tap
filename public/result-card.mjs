@@ -2,7 +2,7 @@ import {rowRules,scorePairs,finalScore,details} from './sports.mjs?v=0.16.3';
 import {rowWinner} from './interchange.mjs?v=0.16.0';
 import {datedFile} from './backup.mjs?v=0.16.0';
 import {matchDuration} from './transfer-state.mjs?v=8';
-import {tx,sportText,modeText,momentText,durationText} from './transfer-copy.mjs?v=13';
+import {tx,sportText,modeText,momentText,durationText} from './transfer-copy.mjs?v=14';
 
 const width = 1080, margin = 64, centers = [272, 808];
 const fontFamily = 'Inter, Roboto, system-ui, sans-serif';

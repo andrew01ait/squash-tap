@@ -1,9 +1,9 @@
-import {downloadHeadToHeadCard,downloadResultCard,shareResultCard} from './result-card.mjs?v=5';
+import {downloadHeadToHeadCard,downloadResultCard,shareResultCard} from './result-card.mjs?v=6';
 import {scoreValue} from './match-sheet.mjs?v=2';
 import {rowSport,rowMode,rowRules,scorePairs,finalScore,details,SPORTS,sportMarkup} from './sports.mjs?v=0.16.3';
 import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
-import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=9';
-import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=13';
+import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=10';
+import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=14';
 import {language} from './locale.mjs';
 export {newest};
 const $=id=>document.getElementById(id);

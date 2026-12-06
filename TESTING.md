@@ -2,6 +2,10 @@
 
 Current watch release: **v0.23.15 / code 54**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
+## Phone journal player sorting · 2026-12-06
+
+`node --test web-test/*.test.mjs` passed 123 web and relay tests. The roster cases cover both directions, alphabetical ties, a true zero win rate, players without an opponent result, legacy singles and both doubles roles. All 354 shared-core tests also passed. All 51 published watch APK hashes match the release manifest.
+
 ## Play build source sync · 2026-12-05
 
 `python3 scripts/verify_play.py` passed 354 core, 302 Sideload UI, 320 Play UI and 121 web and relay tests. The Play UI tests check the Play Store package and the Settings privacy link on API 34 and 35.

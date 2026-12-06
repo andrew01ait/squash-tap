@@ -216,6 +216,39 @@ export function recentPlayerRanks(rows) {
   return ranks;
 }
 
+export function matchCountsByPlayer(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    for (const id of new Set(participants(row))) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export function sortPlayers(people, order, {recentRanks, matchCounts, opponentIndex}, locale) {
+  return [...people].sort((a,b)=>{
+    const byName = a.name.localeCompare(b.name, locale);
+    if (order === 'za') return -byName;
+    if (order === 'recent') {
+      const rankA = recentRanks.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rankB = recentRanks.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return rankA - rankB || byName;
+    }
+    if (order === 'matches-high' || order === 'matches-low') {
+      const difference = (matchCounts.get(a.id) ?? 0) - (matchCounts.get(b.id) ?? 0);
+      return (order === 'matches-high' ? -difference : difference) || byName;
+    }
+    if (order === 'win-rate-high' || order === 'win-rate-low') {
+      const recordA = opponentIndex.get(a.id), recordB = opponentIndex.get(b.id);
+      if (!recordA || !recordB) return Number(!recordA) - Number(!recordB) || byName;
+      const difference = recordA.won * recordB.played - recordB.won * recordA.played;
+      return (order === 'win-rate-high' ? -difference : difference) || byName;
+    }
+    return byName;
+  });
+}
+
 export function inScope(rows,sport,mode) {
   return sport==='all'?rows.filter(row=>mode==='all'||rowMode(row)===mode):sportRows(rows,sport,mode);
 }

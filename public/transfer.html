@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
   <link rel="stylesheet" href="/transfer.css?v=14">
-  <script type="module" src="/transfer.mjs?v=16"></script>
+  <script type="module" src="/transfer.mjs?v=17"></script>
 </head>
 <body>
 <main>
@@ -147,7 +147,17 @@
             <label for="player-search" class="sr-only" data-i="Search players">Search players</label>
             <input type="search" id="player-search" placeholder="Search players" data-placeholder="Search players" autocomplete="off">
             <label class="checkbox"><input id="played-recently" type="checkbox"><span data-i="Played in the last 30 days">Played in the last 30 days</span></label>
-            <label><span data-i="Sort players">Sort players</span><select id="player-sort"><option value="az">A–Z</option><option value="za">Z–A</option><option value="recent" data-i="Most recent activity">Most recent activity</option></select></label>
+            <label><span data-i="Sort players">Sort players</span>
+              <select id="player-sort">
+                <option value="az">A–Z</option>
+                <option value="za">Z–A</option>
+                <option value="recent" data-i="Most recent activity">Most recent activity</option>
+                <option value="win-rate-high" data-i="Highest win rate">Highest win rate</option>
+                <option value="win-rate-low" data-i="Lowest win rate">Lowest win rate</option>
+                <option value="matches-high" data-i="Most matches played">Most matches played</option>
+                <option value="matches-low" data-i="Fewest matches played">Fewest matches played</option>
+              </select>
+            </label>
             <label class="checkbox"><input id="show-removed" type="checkbox"><span data-i="Include archived players">Include archived players</span></label>
           </div>
           <div id="opponent-list"></div>
