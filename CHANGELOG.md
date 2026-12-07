@@ -1,5 +1,9 @@
 # Releases
 
+## Phone journal player sorting · 2026-12-06
+
+- Sort saved players by head-to-head win rate or matches played in either direction. Sorting by match count displays totals that include doubles partners and opponents.
+
 ## Play build configuration · 2026-12-05
 
 - Track the Google Play internal-test package and version 0.23.15-play.2/code 56. Build and verify the Play bundle from the same source as the Sideload edition.

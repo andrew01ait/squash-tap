@@ -5,9 +5,9 @@ import {mountLanguage,language} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
-import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=9';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=12';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=13';
+import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=13';
+import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=14';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -26,6 +26,7 @@ let originalNotes=new Map(),noteMatchId=null;
 const pendingNotes=new Map(),noteDialog=$('notes-editor');
 const noteText=$('notes-text'),noteEvent=$('notes-event'),eventName=$('notes-event-name');
 let recentRanks=new Map();
+let matchCounts=new Map();
 let opponentIndex=new Map();
 let chartData=null, monthPage=0;
 const editor=mountResultEditor($('result-editor'),row=>{
@@ -48,6 +49,7 @@ function refreshEntries(){
 function refreshPlayerIndexes() {
   sportsIndex=sportsByPlayer(rows);
   recentRanks=recentPlayerRanks(rows);
+  matchCounts=matchCountsByPlayer(rows);
   opponentIndex=new Map(opponentStatistics(rows).map(record=>[record.id,record]));
 }
 function openEntry(row=null){
@@ -314,13 +316,9 @@ function renderPeople() {
   const available=catalog.filter(e=>!e.archived||$('show-removed').checked);
   const order=$('player-sort').value;
   const recent=$('played-recently').checked?playersInLast30Days(rows):null;
-  const people=available.filter(e=>(!recent||recent.has(e.id))&&(!query||searchKey(e.name).includes(query))).sort((a,b)=>{
-    if(order==='recent'){
-      const delta=(recentRanks.get(a.id)??Number.MAX_SAFE_INTEGER)-(recentRanks.get(b.id)??Number.MAX_SAFE_INTEGER);
-      if(delta)return delta;
-    }
-    return order==='za'?byName(b,a):byName(a,b);
-  });
+  const filtered=available.filter(e=>(!recent||recent.has(e.id))&&(!query||searchKey(e.name).includes(query)));
+  const people=sortPlayers(filtered,order,{recentRanks,matchCounts,opponentIndex},language());
+  const showMatchCount=order==='matches-high'||order==='matches-low';
   list.replaceChildren();
   $('player-count').textContent=query||recent?people.length+' / '+available.length:people.length;
   if(!people.length) list.append(node('p',tx(query?'No players match your search.':recent?'No players in the last 30 days.':catalog.length?'No active players.':'No saved players yet.'),'empty'));
@@ -333,6 +331,7 @@ function renderPeople() {
     for(const sport of sportIds){const mark=node('span');mark.dataset.sport=sport;mark.innerHTML=sportMarkup(sport);mark.append(document.createTextNode(sportText(sport)));badges.append(mark);}
     if(e.archived) title.append(node('small',tx('Archived'),'muted'));
     if(sportIds.length) title.append(badges);
+    if(showMatchCount) title.append(node('small',tx('{0} matches',matchCounts.get(e.id)??0)));
     const control=e.archived?makeAction('Restore player','quiet',()=>{e.archived=false;applied();}):makeAction('Edit','quiet',()=>{
       editPerson=e.id;editValue=e.name;renderPeople();const field=$('edit-player-name');field.focus();field.select();
     });
@@ -493,7 +492,8 @@ $('show-removed').addEventListener('change',renderPeople);
 $('player-search').addEventListener('input',renderPeople);
 try {
   const saved=localStorage.getItem('keep-score-player-sort');
-  if(['az','za','recent'].includes(saved))$('player-sort').value=saved;
+  const select=$('player-sort');
+  if([...select.options].some(option=>option.value===saved)) select.value=saved;
 } catch {}
 $('player-sort').addEventListener('change',()=>{
   try {localStorage.setItem('keep-score-player-sort',$('player-sort').value);} catch {}

@@ -224,6 +224,8 @@ Under **Month by month**, switch between matches, wins, losses, win rate, record
 
 Open **Against each opponent** for win/loss, set or game and recorded point shares within the selected filters. After four meetings, the trend compares up to the latest five with the same number immediately before them. The monthly rows show both results and win rate. In the **Players** tab, **Head-to-head** uses opponent matches from the whole open journal. Open it for a full-width win–loss bar with match and outcome counts and the win rate.
 
+In **Players → Sort players**, sort from highest or lowest win rate using that head-to-head record. Players without an opposing-side result follow the ranked players in both directions. The most and fewest matches options count every saved match involving the player, including doubles partnerships, and show that total on each row. These totals use the open journal. Search, recency and archive filters limit which players are displayed.
+
 Choose **Download head-to-head card** inside either comparison. The PNG includes the players, played date range, win–loss record, available score metrics, recent trend and up to six months with meetings. A Statistics export uses the active filters. A Players export uses every meeting against that player in the journal.
 
 Time statistics use elapsed time between the recorded start and finish. The duration limit is four hours for squash, badminton, padel, pickleball and table tennis, and eight hours for tennis. Short matches played across midnight count normally. Matches above the limit still contribute their scores and outcomes. The journal and exported result cards show recorded durations and flag outliers.

@@ -96,7 +96,7 @@ On the watch, open **Results → Options → View results on phone → Show phon
 
 In the phone journal, open **Statistics** to combine an event with the last 30 days. The monthly chart follows your sport, mode, event and period. **Total squash playing time** sums the eligible times in the whole journal and shows how many squash matches contributed. Unusually long durations are flagged on result cards and omitted from time statistics.
 
-Open an opponent’s record in **Statistics** for circular charts, the recent change in win rate and the results by month. The recent comparison uses up to five meetings on each side of the comparison and becomes available after four meetings. **Players** also offers the overall comparison across all matches included in the link.
+Open an opponent’s record in **Statistics** for circular charts, the recent change in win rate and the results by month. The recent comparison uses up to five meetings on each side of the comparison and becomes available after four meetings. **Players** also offers the overall comparison across all matches included in the link. Under **Sort players**, choose either direction for your win rate against each opponent or for the number of matches with each player. Match totals include doubles partners and opponents.
 
 Use **Download head-to-head card** from either comparison to save a PNG with the win–loss record, recent trend and up to six months with meetings. A card from Statistics follows the filters on that page.
 

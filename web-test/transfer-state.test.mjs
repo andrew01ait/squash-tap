@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {addName,incomingPayload,checkRetirementSupport,opponentStatistics,opponentTrend,initialView,recentPlayerRanks,playersInLast30Days,EMPTY_MATCH_NOTES,normalizeMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,matchDuration,recordedTime,monthlyStatistics} from '../public/transfer-state.mjs';
+import {addName,incomingPayload,checkRetirementSupport,opponentStatistics,opponentTrend,initialView,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,matchDuration,recordedTime,monthlyStatistics} from '../public/transfer-state.mjs';
 import {statistics,rowWinner,rowOutcome,writeCsv,parseCsv,RETIREMENT_HEADER} from '../public/interchange.mjs';
 import {newest} from '../public/transfer-view.mjs';
 const snapshot={baseDirectory:'base',currentMatchId:'last-completed',currentOpponentId:'alice',opponents:[{id:'alice',name:'Alice',archived:false}]};
@@ -48,6 +48,40 @@ import {byPlayer,filteredRows,matchesPerson,matchInsights} from '../public/trans
 import {tx,momentText,durationText,errorText} from '../public/transfer-copy.mjs';
 import {readFileSync} from 'node:fs';
 const doubleRow=(id,opponent,partner,second)=>['3',id,'2026-11-10','1',opponent,opponent,'3','','','','','2','0','6','1','6','1','','','','','','','','tennis','doubles','tennis,1,6,advantage,0','','','','','-1,-1,-1,-1;-1,-1,-1,-1',partner,partner,second,second];
+test('player win-rate sorting uses head-to-head results and keeps players without a rate last',()=>{
+  const rows=[
+    Object.assign([...normal],{4:'zoe'}),
+    Object.assign([...normal],{4:'cleo'}),
+    Object.assign([...retired],{4:'ella'}),
+    doubleRow('teams','zoe','bea','cleo'),
+  ];
+  const people=[
+    {id:'zoe',name:'Zoé'}, {id:'ella',name:'Ella'}, {id:'cleo',name:'Cleo'},
+    {id:'ana',name:'Ana'}, {id:'bea',name:'Bea'},
+  ];
+  const opponentIndex=new Map(opponentStatistics(rows).map(record=>[record.id,record]));
+  const indexes={opponentIndex};
+  const names=order=>sortPlayers(people,order,indexes,'en').map(person=>person.name);
+  assert.deepEqual(names('win-rate-high'),['Cleo','Zoé','Ella','Ana','Bea']);
+  assert.deepEqual(names('win-rate-low'),['Ella','Cleo','Zoé','Ana','Bea']);
+  assert.equal(people[0].name,'Zoé');
+});
+test('player match counts include both doubles roles and legacy singles once per match',()=>{
+  const rows=[
+    Object.assign([...normal],{4:'cleo'}),
+    doubleRow('teams','zoe','bea','cleo'),
+    doubleRow('other-teams','cleo','zoe','bea'),
+  ];
+  const people=[
+    {id:'zoe',name:'Zoé'}, {id:'bea',name:'Bea'}, {id:'ana',name:'Ana'},
+    {id:'cleo',name:'Cleo'},
+  ];
+  const matchCounts=matchCountsByPlayer(rows);
+  assert.deepEqual(matchCounts,new Map([['cleo',3],['zoe',2],['bea',2]]));
+  const names=order=>sortPlayers(people,order,{matchCounts},'en').map(person=>person.name);
+  assert.deepEqual(names('matches-high'),['Cleo','Bea','Zoé','Ana']);
+  assert.deepEqual(names('matches-low'),['Ana','Bea','Zoé','Cleo']);
+});
 test('a doubles player can appear as teammate and adversary in distinct filtered results',()=>{
   const a=doubleRow('A','Lee','Sal','Jo'),b=doubleRow('B','Jo','Lee','Sal');
   assert.deepEqual(filteredRows([a,b],{id:'Lee',role:'opponent'}),[a]);
