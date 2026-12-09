@@ -8,7 +8,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 
-/** Immutable completed-match summary; historical games need no full rally logs. */
+/** Completed-match summary with optional, independently verified rally logs per set. */
 public final class MatchResult {
     public final String id,date,zoneId;
     public final long startedAt,finishedAt;
@@ -16,6 +16,8 @@ public final class MatchResult {
     private final int[][] scores;
     public final MatchFormat format;
     private final int[][] details;
+    private final String[] recorded;
+    private final byte[] packedRallies;
     public MatchResult(String id,String date,int number,int bestOf,int[][] scores){this(id,date,number,bestOf,scores,0,0,"");}
     public MatchResult(String id,String date,int number,int bestOf,int[][] scores,long startedAt,long finishedAt,String zoneId){
         this(id,date,number,bestOf,scores,startedAt,finishedAt,zoneId,-1);
@@ -24,6 +26,9 @@ public final class MatchResult {
         this(id,date,number,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,MatchFormat.squash(),null);
     }
     public MatchResult(String id,String date,int number,int bestOf,int[][] scores,long startedAt,long finishedAt,String zoneId,int retiredPlayer,MatchFormat format,int[][] details){
+        this(id,date,number,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,format,details,null);
+    }
+    private MatchResult(String id,String date,int number,int bestOf,int[][] scores,long startedAt,long finishedAt,String zoneId,int retiredPlayer,MatchFormat format,int[][] details,String[] recorded){
         validateTimes(startedAt,finishedAt,zoneId);format.validateBest(bestOf);this.format=format;
         this.startedAt=startedAt;this.finishedAt=finishedAt;this.zoneId=zoneId;
         if(id==null||!id.matches("[A-Za-z0-9-]{1,80}")||number<1)throw new IllegalArgumentException("Invalid result");
@@ -49,6 +54,9 @@ public final class MatchResult {
             this.details[i]=d.length==6?d.clone():new int[]{d[0],d[1],d[2],d[3],-1,-1};this.scores[i][0]=a;this.scores[i][1]=b;if(done){if(a>b)me++;else opponent++;}
         }
         if(retired()?(me>=bestOf/2+1||opponent>=bestOf/2+1):(me<bestOf/2+1&&opponent<bestOf/2+1))throw new IllegalArgumentException("Invalid match outcome");
+        if(recorded!=null&&recorded.length!=scores.length)throw new IllegalArgumentException("Invalid recorded game count");
+        this.recorded=recorded==null?new String[scores.length]:recorded.clone();
+        packedRallies=packPointRecords();
     }
     public static MatchResult from(MatchState match,String date,int number){return from(match,date,number,0,0,"");}
     public static MatchResult from(MatchState match,String date,int number,long startedAt,long finishedAt,String zoneId){
@@ -56,7 +64,12 @@ public final class MatchResult {
         int[][] scores=new int[match.gameCount()][2];
         for(int i=0;i<scores.length;i++){scores[i][0]=match.game(i).blue();scores[i][1]=match.game(i).red();}
         int[][] details=new int[scores.length][6];for(int i=0;i<scores.length;i++)details[i]=new int[]{match.game(i).totalPoints(0),match.game(i).totalPoints(1),match.game(i).tiePoints(0),match.game(i).tiePoints(1),match.game(i).currentGamePoints(0),match.game(i).currentGamePoints(1)};
-        return new MatchResult(match.id(),date,number,match.bestOf(),scores,startedAt,finishedAt,zoneId,match.retiredPlayer(),match.format(),details);
+        String[] recorded=new String[scores.length];
+        for(int i=0;i<scores.length;i++){
+            ScoreState state=match.game(i);
+            if(!state.entered()&&!state.rallyHistory().isEmpty())recorded[i]=state.encode();
+        }
+        return new MatchResult(match.id(),date,number,match.bestOf(),scores,startedAt,finishedAt,zoneId,match.retiredPlayer(),match.format(),details,recorded);
     }
     public int gameCount(){return scores.length;}
     public int points(int game,int player){return scores[game][player];}
@@ -69,7 +82,77 @@ public final class MatchResult {
     public int unfinishedPoints(int set,int side){return details[set][side+4];}
     public int tiePoints(int set,int side){return details[set][side+2];}
     public boolean setComplete(int game){return ScoreState.finalScore(format,isMatchTie(game),scores[game][0],scores[game][1]);}
-    public MatchResult renumber(int value){return new MatchResult(id,date,value,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,format,details);}
+    public MatchResult renumber(int value){return new MatchResult(id,date,value,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,format,details,recorded);}
+    public boolean hasRecordedRallies(){for(String s:recorded)if(s!=null)return true;return false;}
+    /** Null denotes missing point order, never a zero-point game. B/R are the local sides. */
+    public String rallyHistory(int game){return recorded[game]==null?null:ScoreState.decode(recorded[game]).rallyHistory();}
+    private boolean matchesRecord(int i,ScoreState state){
+        if(state.entered()||state.rallyHistory().isEmpty()||!state.uses(format,isMatchTie(i))
+                ||state.blue()!=points(i,0)||state.red()!=points(i,1)
+                ||(state.winner()>=0)!=setComplete(i))return false;
+        for(int side=0;side<2;side++){
+            if(rallyPoints(i,side)>=0&&rallyPoints(i,side)!=state.totalPoints(side))return false;
+            if(tiePoints(i,side)>=0&&tiePoints(i,side)!=state.tiePoints(side))return false;
+            if(unfinishedPoints(i,side)>=0&&unfinishedPoints(i,side)!=state.currentGamePoints(side))return false;
+        }
+        return true;
+    }
+    /** Preserve evidence only in the same game position and only if it still matches. */
+    MatchResult keepRecordedFrom(MatchResult old,boolean switchSides){
+        if(!format.equals(old.format)||bestOf!=old.bestOf)return this;
+        String[] kept=recorded.clone();
+        for(int i=0;i<Math.min(gameCount(),old.gameCount());i++){
+            if(old.recorded[i]==null)continue;
+            ScoreState s=ScoreState.decode(old.recorded[i]);
+            if(switchSides){
+                ScoreState flipped=new ScoreState(format,isMatchTie(i));
+                if(format.pickleball())flipped.pickleServing(s.pickleFirst()^1,s.pickleOther()^1);
+                for(char side:s.rallyHistory().toCharArray())
+                    if(!flipped.add(side=='B'?1:0))throw new IllegalArgumentException("Invalid mirrored point sequence");
+                s=flipped;
+            }
+            if(matchesRecord(i,s))kept[i]=s.encode();
+        }
+        return setRecords(kept);
+    }
+    private MatchResult setRecords(String[] logs){
+        return new MatchResult(id,date,number,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,format,details,logs);
+    }
+    void writePointRecords(DataOutputStream out)throws IOException{out.write(packedRallies);}
+    private byte[] packPointRecords(){
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        try(DataOutputStream out=new DataOutputStream(bytes)){
+        for(int i=0;i<gameCount();i++){
+            if(recorded[i]==null){out.writeShort(0);continue;}
+            ScoreState state=ScoreState.decode(recorded[i]);
+            if(!matchesRecord(i,state))throw new IllegalArgumentException("Recorded rallies do not match the saved score");
+            String rallies=state.rallyHistory();
+            out.writeShort(rallies.length());
+            if(format.pickleball()){out.writeByte(state.pickleFirst());out.writeByte(state.pickleOther());}
+            byte[] bits=new byte[(rallies.length()+7)/8];
+            for(int j=0;j<rallies.length();j++)if(rallies.charAt(j)=='R')bits[j/8]|=(byte)(1<<(j%8));
+            out.write(bits);
+        }
+        return bytes.toByteArray();
+        }catch(IOException impossible){throw new IllegalStateException(impossible);}
+    }
+    MatchResult readPointRecords(DataInputStream in)throws IOException{
+        String[] logs=new String[gameCount()];
+        for(int i=0;i<gameCount();i++){
+            int length=in.readUnsignedShort();
+            if(length==0)continue;
+            if(length>ScoreState.MAX_RALLIES)throw new IOException("Too many saved rallies");
+            ScoreState state=new ScoreState(format,isMatchTie(i));
+            if(format.pickleball())state.pickleServing(in.readByte(),in.readByte());
+            byte[] bits=new byte[(length+7)/8];in.readFully(bits);
+            int unused=length%8;
+            if(unused!=0&&((bits[bits.length-1]&255)>>>unused)!=0)throw new IOException("Invalid rally padding");
+            for(int j=0;j<length;j++)
+                if(!state.add((bits[j/8]>>>(j%8))&1))throw new IOException("Invalid saved rally order");
+            logs[i]=state.encode();
+        }
+        return setRecords(logs);
+    }
     public boolean retired(){return retiredPlayer!=-1;}
     public int gamesWon(int player){int count=0;for(int i=0;i<scores.length;i++)if(setComplete(i)&&(scores[i][0]>scores[i][1]?0:1)==player)count++;return count;}
     public int winner(){return retired()?1-retiredPlayer:gamesWon(0)>gamesWon(1)?0:1;}

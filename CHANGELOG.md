@@ -1,5 +1,11 @@
 # Releases
 
+## v0.23.16 · 2026-12-09 · direct APK code 55
+
+- Save the actual rally order in new watch results, respecting Undo. Old and manually entered results do not get invented points.
+- Optionally choose or create an event while starting a match on the watch.
+- First released on the sideload channel for testing. Google Play remains unchanged; web replay is not included.
+
 ## Phone journal result editing · 2026-12-09
 
 - Select a saved player or add a new name directly when editing a singles or doubles result. Edits still require confirmation on the watch.

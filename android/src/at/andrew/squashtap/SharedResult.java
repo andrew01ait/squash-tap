@@ -24,6 +24,7 @@ final class SharedResult {
         long known = finish > 0 ? finish : start;
         LocalDate date = known > 0 ? Instant.ofEpochMilli(known).atZone(ZoneId.of(zone)).toLocalDate() : LocalDate.now();
         MatchResult original = MatchResult.from(match, date.toString(), 1, start, finish, timingZone);
+        MatchNotes hostNotes = host ? book.notes(match.id()) : MatchNotes.EMPTY;
         if (host) {
             // Keep the original directory identities. A confirmed shared result is immutable,
             // so the next local scoreboard must not offer Undo on the remote match.
@@ -39,7 +40,11 @@ final class SharedResult {
             boolean secondAmbiguous=!second.isEmpty() && (second.equals(first) || second.equals(partner));
             names.assignTeam(match.id(),firstAmbiguous?"":first,partnerAmbiguous?"":partner,secondAmbiguous?"":second);
         }
-        if (seat % 2 == 0) return book.importResult(original);
+        if (seat % 2 == 0) {
+            MatchResult saved=book.importResult(original);
+            if(!hostNotes.isEmpty())book.setNotes(saved.id,hostNotes);
+            return saved;
+        }
         int[][] scores = new int[original.gameCount()][2], detail = new int[original.gameCount()][6];
         for (int i = 0; i < scores.length; i++) {
             for (int side = 0; side < 2; side++) {
@@ -50,6 +55,6 @@ final class SharedResult {
             }
         }
         return book.importResult(new MatchResult(original.id, original.date, 1, original.bestOf, scores,
-            start, finish, timingZone, original.retired() ? 1-original.retiredPlayer : -1, original.format, detail));
+            start, finish, timingZone, original.retired() ? 1-original.retiredPlayer : -1, original.format, detail).keepRecordedFrom(original,true));
     }
 }

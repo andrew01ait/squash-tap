@@ -1,9 +1,9 @@
-Keep Score 0.23.15 — automated direct-release verification
+Keep Score 0.23.16 — automated direct-release verification
 
-Core tests passed: 354
-Native watch UI tests passed (Robolectric): 302
-Web and relay tests passed: 121
-Total: 777
+Core tests passed: 360
+Native watch UI tests passed (Robolectric): 304
+Web and relay tests passed: 123
+Total: 787
 
 Verified the APK signing certificate, package identity, version and ZIP alignment.
 Verified retained APK checksums.

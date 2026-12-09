@@ -47,8 +47,9 @@ public class MatchBookTest {
         assertTrue(b.encode().startsWith("B4:"));
         MatchNotes note=new MatchNotes("Served short\r\n📝 Watch positioning","Landesliga");
         b.setNotes("first",note);
+        assertTrue(b.encode().startsWith("B6:")); // Notes-only still use the legacy format.
         finish(b,0,DAY);
-        assertTrue(b.encode().startsWith("B6:"));
+        assertTrue(b.encode().startsWith("B7:"));
         MatchBook restored=MatchBook.decode(b.encode());
         assertEquals(note,restored.notes("first"));
         assertTrue(restored.undo());

@@ -99,7 +99,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private Runnable playersReturn=this::showMenu,settingsReturn=this::showMenu,matchControlsReturn=this::showMenu;
     private String matchControlsReturnLabel="Back to Menu";
     private String playersReturnLabel="Back to Menu",settingsReturnLabel="Back to Menu";
-    private String newMatchOpponent="";
+    private String newMatchOpponent="",newMatchEvent="";
     private int newMatchBestOf=3,resultsPage;
     private boolean sportMenuFromSelector;
     private String selectedSport="squash",newMatchPartner="",newMatchOther="";
@@ -469,17 +469,8 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             secondaryButton(menu,tr("Enable match shortcut"),()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},71));
         section(menu,"App");
         navigationButton(menu,tr("About me"),this::showAboutMe);
-        if(BuildConfig.PLAY_DISTRIBUTION) navigationButton(menu,tr("Privacy policy"),this::openPrivacyPolicy);
         navigationButton(menu,tr("Check for updates"),()->{showUpdates();checkUpdates();});
         navigationButton(menu,tr("Diagnostics"),this::showDiagnostics);backButton(menu,settingsReturnLabel,settingsReturn);
-    }
-    private void openPrivacyPolicy(){
-        String url=BuildConfig.SITE_URL+"/privacy.html"+("de".equals(ui.code)?"#de":"");
-        try{
-            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
-        }catch(android.content.ActivityNotFoundException missing){
-            showQr(url,"Scan with your phone",this::showSettings,"Back to Settings");
-        }
     }
     private void showAboutMe(){
         LinearLayout content=panel("About me","about-me",MenuSection.SETTINGS);
@@ -765,7 +756,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     private void quickRematch(){
         MatchState m=book.current();if(!m.complete()){showMatchControls();return;}
-        selectSport(m.format().sport);newMatchFormat=m.format();newMatchBestOf=m.bestOf();newMatchOpponent=availablePlayer(opponents.roleId(m.id(),0));newMatchPartner=availablePlayer(opponents.roleId(m.id(),1));newMatchOther=availablePlayer(opponents.roleId(m.id(),2));newFirstServer=m.firstServer(0);newFirstReceiver=m.firstReceiver(0);newMatchReturn=this::showMatchControls;startMatch(newMatchBestOf,newMatchOpponent);
+        selectSport(m.format().sport);newMatchFormat=m.format();newMatchBestOf=m.bestOf();newMatchOpponent=availablePlayer(opponents.roleId(m.id(),0));newMatchPartner=availablePlayer(opponents.roleId(m.id(),1));newMatchOther=availablePlayer(opponents.roleId(m.id(),2));newFirstServer=m.firstServer(0);newFirstReceiver=m.firstReceiver(0);newMatchReturn=this::showMatchControls;newMatchEvent="";startMatch(newMatchBestOf,newMatchOpponent);
     }
     private String availablePlayer(String id){OpponentDirectory.Entry e=opponents.get(id);return e==null||e.archived?"":id;}
     private MatchPresets presets(){return MatchPresets.decode(preferences.getString("favourite_formats",""));}
@@ -829,7 +820,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         scrollPositions.remove("new-match-setup");
         newMatchReturn=back;try{newMatchFormat=MatchFormat.decode(preferences.getString("last_format_"+selectedSport,MatchFormat.defaults(selectedSport).encode()));if(!newMatchFormat.sport.equals(selectedSport))newMatchFormat=MatchFormat.defaults(selectedSport);}catch(Exception invalid){newMatchFormat=MatchFormat.defaults(selectedSport);}
         newMatchBestOf=preferences.getInt("last_best_"+selectedSport,selectedSport.equals("squash")?preferences.getInt("last_best_of",book.current().format().sport.equals("squash")?book.current().bestOf():5):3);try{newMatchFormat.validateBest(newMatchBestOf);}catch(Exception invalid){newMatchBestOf=3;}
-        newMatchOpponent=newMatchPartner=newMatchOther="";newFirstServer=newMatchFormat.pickleball()?0:-1;newFirstReceiver=newMatchFormat.pickleball()?1:-1;showNewMatchOptions();
+        newMatchOpponent=newMatchPartner=newMatchOther=newMatchEvent="";newFirstServer=newMatchFormat.pickleball()?0:-1;newFirstReceiver=newMatchFormat.pickleball()?1:-1;showNewMatchOptions();
     }
     private void showNewMatchOptions(){
         OpponentDirectory.Entry chosen=opponents.get(newMatchOpponent);if(chosen==null||chosen.archived)newMatchOpponent="";
@@ -847,6 +838,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         section(content,newMatchFormat.pickleball()?"Starting servers":"Serving · optional");
         navigationButton(content,tr("First server: ")+slotName(newFirstServer,null),()->chooseServer(newMatchFormat,null,newFirstServer,slot->{if(slot!=newFirstServer){newFirstServer=slot;newFirstReceiver=newMatchFormat.pickleball()?1-slot%2:-1;}showNewMatchOptions();},this::showNewMatchOptions));
         if(newMatchFormat.doubles&&newFirstServer>=0)navigationButton(content,(newMatchFormat.nested()||newMatchFormat.pickleball()?tr("Next opposing server: "):tr("First receiver: "))+slotName(newFirstReceiver,null),()->chooseReceiver(newMatchFormat,null,newFirstServer,newFirstReceiver,slot->{newFirstReceiver=slot;showNewMatchOptions();},this::showNewMatchOptions));
+        navigationButton(content,tr("Event: ")+(newMatchEvent.isEmpty()?tr("No event"):newMatchEvent),()->{
+            java.util.LinkedHashSet<String> recent=new java.util.LinkedHashSet<>();
+            for(MatchResult result:book.newestFirst()){
+                String event=book.notes(result.id).event;
+                if(!event.isEmpty())recent.add(event);
+            }
+            chooseEvent(new java.util.ArrayList<>(recent),newMatchEvent,false,0,
+                event->{newMatchEvent=event;showNewMatchOptions();},this::showNewMatchOptions);
+        });
         primaryButton(content,newMatchCreateLabel==null?tr("Create match"):newMatchCreateLabel,()->confirmNewMatch(newMatchBestOf));
         paragraph(content,tr("Tap the first point to start play and timing."));
         section(content,"Match presets");
@@ -873,6 +873,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         try{
             OpponentDirectory.Entry selected=opponents.get(opponentId);if(!opponentId.isEmpty()&&(selected==null||selected.archived))throw new IllegalArgumentException(tr("Choose a saved opponent or No name"));
             next=MatchBook.decode(book.encode());names=OpponentDirectory.decode(opponents.encode());next.newMatch(UUID.randomUUID().toString(),bestOf,newMatchFormat);names.assignTeam(next.current().id(),opponentId,newMatchPartner,newMatchOther);next.current().serving(newFirstServer,newFirstReceiver);
+            if(!newMatchEvent.isEmpty())next.setNotes(next.current().id(),new MatchNotes("",newMatchEvent));
         }catch(Exception error){message(tr("Match not started"),safe(error),this::showNewMatchOptions);return;}
         if(!preferences.edit().putString("match_book",next.encode()).putString("opponent_book",names.encode()).putString("match_ready_id",next.current().id()).putInt("last_best_of",newMatchFormat.sport.equals("squash")?bestOf:preferences.getInt("last_best_of",3)).putInt("last_best_"+newMatchFormat.sport,bestOf).putString("last_format_"+newMatchFormat.sport,newMatchFormat.encode()).remove(MatchDisplayPolicy.ACTIVE_MATCH).putBoolean("match_paused",false).commit()){
             message(tr("Match not created"),tr("The watch did not confirm saving. Your previous match is kept."),this::showNewMatchOptions);return;
