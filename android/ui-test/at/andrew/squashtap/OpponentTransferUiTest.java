@@ -20,6 +20,26 @@ public class OpponentTransferUiTest {
  private void red(Button b){int c=b.getBackgroundTintList().getDefaultColor();assertTrue(Color.red(c)>Color.blue(c));}
  private JSONObject payload(String csv)throws Exception{OpponentDirectory d=directory();JSONArray catalog=TransferClient.catalog(d);catalog.put(new JSONObject().put("id","new-person").put("name","Susi").put("archived",false));return new JSONObject().put("schema",1).put("sessionId","00112233445566778899aabbccddeeff").put("baseDirectory",TransferClient.base(book(),d)).put("currentMatchId","active").put("currentOpponentId","new-person").put("changeCurrentOpponent",true).put("opponents",catalog).put("csv",csv);}
  private TransferClient.Session preview(JSONObject payload)throws Exception{TransferClient.Session session=new TransferClient.Session();TransferClient.snapshot(session,book(),directory(),book().newestFirst());session.expiresAt=System.currentTimeMillis()+600000;ReflectionHelpers.setField(activity,"tasks",new PausedTasks());ReflectionHelpers.setField(activity,"transfer",session);ReflectionHelpers.callInstanceMethod(activity,"previewTransfer",ReflectionHelpers.ClassParameter.from(JSONObject.class,payload),ReflectionHelpers.ClassParameter.from(TransferClient.Session.class,session));return session;}
+ @Test public void replayIsScopedToSelectedResultsInPrivateJournals()throws Exception{
+    MatchBook book=new MatchBook(new MatchState("recorded",3));
+    OpponentDirectory directory=new OpponentDirectory();
+    for(int i=0;i<11;i++)assertTrue(book.add(0));
+    assertTrue(book.nextGame());assertTrue(book.enterCompletedSet(11,7));
+    MatchResult recorded=book.result("recorded");
+    assertNotNull(recorded);
+    book.importResult(new MatchResult("manual","2026-12-07",1,3,new int[][]{{11,9},{12,10}}));
+    TransferClient.Session session=new TransferClient.Session();
+    JSONObject snapshot=TransferClient.snapshot(session,book,directory,book.newestFirst(),true);
+    JSONObject replay=snapshot.getJSONObject("pointReplay");
+    assertEquals(1,replay.getInt("schema"));
+    JSONObject matches=replay.getJSONObject("matches");
+    assertEquals(1,matches.length());
+    assertEquals("BBBBBBBBBBB",matches.getJSONArray("recorded").getJSONObject(0).getString("rallies"));
+    assertTrue(matches.getJSONArray("recorded").isNull(1));
+    assertFalse(snapshot.getString("csv").contains("BBBBBBBBBBB"));
+    assertFalse(TransferClient.snapshot(session,book,directory,book.newestFirst()).has("pointReplay"));
+    assertFalse(TransferClient.snapshot(session,book,directory,Collections.singletonList(book.result("manual")),true).has("pointReplay"));
+ }
  @Test public void notesRequireAPrivateJournalAndFreshConfirmation()throws Exception{
     MatchBook book=book();
     OpponentDirectory names=directory();

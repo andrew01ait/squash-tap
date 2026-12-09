@@ -35,8 +35,32 @@ final class TransferClient {
                 if(!value.isEmpty())notes.put(result.id,new JSONObject().put("text",value.text).put("team","").put("event",value.event));
             }
             snapshot.put("matchNotes",notes);
+            JSONObject replay=pointReplay(selected);
+            if(replay!=null)snapshot.put("pointReplay",replay);
         }
         return snapshot;
+    }
+    // Optional private-journal metadata only. Cap encoded size and keep whole recorded games.
+    private static JSONObject pointReplay(List<MatchResult> selected)throws JSONException{
+        int budget=64*1024-32;
+        JSONObject matches=new JSONObject();
+        for(MatchResult match:selected){
+            if(matches.length()>=128||budget<64)break;
+            if(!match.hasRecordedRallies())continue;
+            JSONArray games=new JSONArray();boolean any=false;
+            int available=budget-match.id.length()-8-match.gameCount()*6;
+            for(int i=0;i<match.gameCount();i++){
+                ScoreState state=match.recordedReplayGame(i);
+                if(state==null||state.rallyHistory().length()>available){games.put(JSONObject.NULL);continue;}
+                JSONObject game=new JSONObject().put("rallies",state.rallyHistory());
+                if(match.format.pickleball())game.put("first",state.pickleFirst()).put("other",state.pickleOther());
+                int size=game.toString().length();
+                if(size>available){games.put(JSONObject.NULL);continue;}
+                games.put(game);available-=size;any=true;
+            }
+            if(any){matches.put(match.id,games);budget=available;}
+        }
+        return matches.length()==0?null:new JSONObject().put("schema",1).put("matches",matches);
     }
     static JSONArray catalogSports(OpponentDirectory directory,MatchBook book)throws Exception{JSONArray out=catalog(directory);for(int i=0;i<out.length();i++){JSONObject e=out.getJSONObject(i);e.put("sports",new JSONArray(directory.sportsFor(e.getString("id"),book.newestFirst())));}return out;}
     static Session create(MatchBook book,OpponentDirectory directory,List<MatchResult> selected)throws Exception{return create(book,directory,selected,book.current().format().sport);}
@@ -49,11 +73,19 @@ final class TransferClient {
     static Session create(MatchBook book,OpponentDirectory directory,List<MatchResult> selected,String sport,String myName,String backup,boolean includeNotes)throws Exception{
         Session session=new Session();JSONObject payload=snapshot(session,book,directory,selected,includeNotes).put("selectedSport",sport).put("myName",myName);
         if(backup!=null)payload.put("fullBackup",backup);
-        String cipher=backup==null?TransferCrypto.seal(session.id,"out",session.key,payload.toString()):TransferCrypto.sealBackup(session.id,"out",session.key,payload.toString());
+        String cipher;
+        try{cipher=sealSnapshot(session,payload,backup!=null);}
+        catch(IllegalArgumentException ex){
+            if(!payload.has("pointReplay")||!"Transfer is too large. Nothing was omitted.".equals(ex.getMessage()))throw ex;
+            payload.remove("pointReplay");cipher=sealSnapshot(session,payload,backup!=null);
+        }
         JSONObject body=new JSONObject().put("id",session.id).put("ownerToken",session.owner).put("guestToken",session.guest).put("cipher",cipher);
         if(includeNotes)body.put("journal",true);
         JSONObject reply=request("POST","",null,body);
         session.expiresAt=reply.getLong("expiresAt");return session;
+    }
+    private static String sealSnapshot(Session session,JSONObject payload,boolean backup)throws Exception{
+        return backup?TransferCrypto.sealBackup(session.id,"out",session.key,payload.toString()):TransferCrypto.seal(session.id,"out",session.key,payload.toString());
     }
     static JSONObject receive(Session session)throws Exception{
         if(session.expired())throw new IllegalArgumentException("This transfer expired. Start a new one.");

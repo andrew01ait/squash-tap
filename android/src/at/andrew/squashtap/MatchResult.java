@@ -85,7 +85,8 @@ public final class MatchResult {
     public MatchResult renumber(int value){return new MatchResult(id,date,value,bestOf,scores,startedAt,finishedAt,zoneId,retiredPlayer,format,details,recorded);}
     public boolean hasRecordedRallies(){for(String s:recorded)if(s!=null)return true;return false;}
     /** Null denotes missing point order, never a zero-point game. B/R are the local sides. */
-    public String rallyHistory(int game){return recorded[game]==null?null:ScoreState.decode(recorded[game]).rallyHistory();}
+    public String rallyHistory(int game){ScoreState state=recordedReplayGame(game);return state==null?null:state.rallyHistory();}
+    ScoreState recordedReplayGame(int game){return recorded[game]==null?null:ScoreState.decode(recorded[game]);}
     private boolean matchesRecord(int i,ScoreState state){
         if(state.entered()||state.rallyHistory().isEmpty()||!state.uses(format,isMatchTie(i))
                 ||state.blue()!=points(i,0)||state.red()!=points(i,1)

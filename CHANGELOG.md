@@ -1,5 +1,11 @@
 # Releases
 
+## v0.23.18 · 2026-12-09 · direct APK code 60
+
+- Watch Results and player profiles add completed games and sets, known points, and average recorded duration to the match record. Missing data is not counted as zero.
+- The private Phone Link journal adds Form (last 10 vs. preceding 10), Opponent Lab, event comparisons, close squash games, and responsive doubles combinations.
+- Open a saved result to replay real recorded rallies when available. Older or manually entered results without point history do not offer replay. The live audience never receives this private replay data.
+
 ## Phone journal action styling · 2026-12-09
 
 - Unified primary, secondary and destructive buttons across the phone journal. Added consistent outline icons with visible labels for common actions.

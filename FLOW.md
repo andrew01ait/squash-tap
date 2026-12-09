@@ -1,4 +1,4 @@
-# Navigation and match flows — v0.23.17
+# Navigation and match flows — v0.23.18
 
 The separate Play preparation candidate retains these scoring/navigation flows. Its Settings → Check for updates opens a Google Play explanation, Open Google Play and Back to Settings. All website update/download/install/setup entry points route there in that build; a missing Store produces an actionable message and keeps the match. The public direct-APK release keeps its existing updater. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
 
@@ -238,3 +238,6 @@ Use the same ten-character code for every player watch. Each receiving watch ope
 
 ### Phone journal buttons
 Use one filled primary button for the next important action, outlined buttons for editing, notes, sharing and downloads, and quiet controls for navigation or optional actions. Red is reserved for destructive actions or errors. Use the same 44 px minimum target and outline icons with visible text labels. Icons are hidden from assistive technology so labels are not announced twice.
+
+### Journal analysis and replay
+The Statistics tab puts Form and Events alongside Opponents and Doubles; use the sport, mode, period and event controls to set the analysis scope. Form never pools sports or modes. The doubles partner picker is shown at phone widths; the matrix is shown on wider screens. In Results, expand a recorded match to use Point-by-point replay. An older or manually entered score without a recorded sequence has no replay. Only the encrypted private journal carries optional recorded rally history; audience links and CSV are unchanged. Watch quick statistics show saved match, set/game and known point balances plus the mean of usable durations.

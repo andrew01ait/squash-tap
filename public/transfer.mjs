@@ -1,3 +1,6 @@
+import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
+import {renderFormInsights} from './insights-form.mjs?v=1';
+import {renderMatchupInsights} from './insights-matchups.mjs?v=1';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
 import {mountResultEditor} from './result-editor.mjs?v=3';
@@ -8,7 +11,7 @@ import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
 import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=17';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=16';
+import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=17';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -23,13 +26,19 @@ let myName='', invalidOwnName=false, current='', changeCurrent=false, editPerson
 const ownerName=()=>myName||tx('Me');
 let notice=['On your watch, open Results → Options → View results on phone, or Players → Edit names on phone. Scan the QR code.'], error=false;
 const originals=new Map(),pendingResults=new Map();
-let originalNotes=new Map(),noteMatchId=null;
+let originalNotes=new Map(),pointReplays=new Map(),noteMatchId=null;
 const pendingNotes=new Map(),noteDialog=$('notes-editor');
 const noteText=$('notes-text'),noteEvent=$('notes-event'),eventName=$('notes-event-name');
 let recentRanks=new Map();
 let matchCounts=new Map();
 let opponentIndex=new Map();
 let chartData=null, monthPage=0;
+const formSelection={},matchupSelection={};
+function renderInsight(container, render, options){
+  const element=$(container);
+  try {render(element,options);}
+  catch {element.replaceChildren(node('p',tx('This analysis could not be displayed.'),'insight-note'));}
+}
 const editor=mountResultEditor($('result-editor'),row=>{
   if(!link||!snapshot||Date.now()>=expiry||sent||sending)throw Error('This transfer has expired. Scan a new QR code on your watch.');
   const id=row[1],base=originals.get(id);
@@ -200,6 +209,13 @@ function renderResults(reset=true) {
         undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};actions.append(undo);
       }
     }
+    const replay=pendingResults.has(id)?null:pointReplays.get(id);
+    if(replay){
+      const section=node('div',undefined,'replay-slot');
+      card.querySelector('.score-sheet')?.after(section);
+      if(!section.parentNode)actions.before(section);
+      try {renderReplay(section,r,replay);} catch {section.remove();}
+    }
     renderMatchNotes(card,actions,id);
     if((pendingResults.has(id)||pendingNotes.has(id))&&!sent)card.querySelector('.match-meta').append(node('span',tx('Staged'),'entry-queued'));
     group.append(card);
@@ -232,8 +248,18 @@ function renderStats(){
   const sport=$('sport-select').value,mode=$('mode-select').value;
   const recentOnly=$('stats-period').value==='recent',event=selectedEvent('stats-event');
   const period=recentOnly?last30Days():{};
-  const rowsBySport=filteredRows(inScope(rows,'all',mode),{...period,event,eventFor});
+  const scopedRows=inScope(rows,'all',mode);
+  const rowsBySport=filteredRows(scopedRows,{...period,event,eventFor});
   const selected=inScope(rowsBySport,sport,'all');
+  // Treat staged scores as proposals: comparisons use saved matches, not unsent edits.
+  const saved=inScope([...originals.values()],sport,mode);
+  const insightRows=filteredRows(saved,{...period,event,eventFor});
+  const eventRows=filteredRows(saved,period);
+  const insightOptions={rows:insightRows,sport,mode,eventFor,eventRows,activeEvent:event,
+    catalog:directory,onMatch:id=>showMatches('*','all',id),
+    partial:originals.size<Number(snapshot.totalResults)};
+  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection});
+  renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
     comparisonOptions:{ownerName,mode,recentOnly,eventFiltered:event!==null},
@@ -401,7 +427,7 @@ async function api(path,options={}) {
   return response.json();
 }
 function expire(){
-  editor.close();originals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
+  editor.close();originals.clear();pointReplays.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
   if(noteDialog.open) noteDialog.close();
   originalNotes.clear();pendingNotes.clear();noteMatchId=null;$('notes-form').reset();noteEvent.replaceChildren();
   chartData=null;monthPage=0;
@@ -468,6 +494,8 @@ for(const id of ['opponent-filter','role-filter','outcome-filter','event-filter'
   if(id==='opponent-filter') $('role-filter').value='all';
   renderResults();
 });
+for(const [id,section] of [['jump-form','insights-form'],['jump-matchups','insights-matchups']])
+  $(id).addEventListener('click',()=>{$(section).focus({preventScroll:true});$(section).scrollIntoView({block:'start'});});
 for(const [id,step] of [['prev-results',-1],['next-results',1]]) $(id).addEventListener('click',()=>{
   resultPage+=step;renderResults(false);$('history-heading').focus({preventScroll:true});$('history-heading').scrollIntoView({block:'start'});
 });
@@ -550,6 +578,7 @@ async function initialize(){
     const names=incoming.opponents.map(e=>({...e,name:name(e.name),archived:!!e.archived})),matches=parseCsv(incoming.csv);
     if(data.expiresAt<=Date.now()){expire();return;}
     originalNotes=notesFromSnapshot(incoming.matchNotes,new Set(matches.map(row=>row[1])));
+    try {pointReplays=replaysFromSnapshot(incoming.pointReplay,matches);} catch {pointReplays=new Map();}
     for(const row of matches)originals.set(row[1],row);
     snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;refreshPlayerIndexes();current=snapshot.currentOpponentId||'';
     myName=snapshot.myName||'';$('my-name').value=myName;$('my-initial').textContent=initials(myName)||'●';

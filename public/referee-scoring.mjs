@@ -267,3 +267,25 @@ export function applyAction(data,action,now=Date.now(),zone=Intl.DateTimeFormat(
   return {...data,match:match.encode(),final:action.type==='finish',clockEligible:canStart,
     startedAt:starts?now:data.startedAt,zone:starts||finishedAt&&!data.zone?zone:data.zone,finishedAt};
 }
+
+// Reuse the live scoring engine for a bounded, single-game history; there are no synthetic points.
+export function traceRecordedGame(format, tie, rallies, first, other, capture = false) {
+  if(typeof rallies!=='string'||rallies.length>10000||!(/^[BR]+$/.test(rallies)))return null;
+  const pickle=format.sport==='pickleball';
+  if(pickle&&(!validService(first,other,format)||first<0||other<0))return null;
+  const cap=format.sport==='badminton'?(format.target===21?30:21):Infinity;
+  const game=new Game({...format,cap},tie,first,other), nested=format.nested&&!tie;
+  const counts=[0,0];let tiePoints=[-1,-1];
+  function frame(side=-1, noPoint=false) {
+    return {side,noPoint,score:[...game.score],points:nested&&game.winner<0?[game.display(0),game.display(1)]:null,tieBreak:game.tieBreak};
+  }
+  const frames=capture?[frame()]:null;
+  for(const r of rallies){
+    const side=r==='B'?0:1, previous=game.score[side], wasTie=game.tieBreak;
+    if(!game.add(side))return null;
+    counts[side]++;
+    if(nested&&wasTie&&game.winner>=0)tiePoints=[...game.points];
+    if(frames)frames.push(frame(side,pickle&&previous===game.score[side]));
+  }
+  return {score:game.score, totals:pickle?game.score:counts, tiePoints, unfinished:nested&&game.winner<0?game.points:[-1,-1], frames};
+}

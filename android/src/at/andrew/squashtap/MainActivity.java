@@ -977,9 +977,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         resultTools(content,filtered);
         if(!items.isEmpty()){
             if(filtered)secondaryButton(content,tr("Reset all filters"),this::resetResultFilters);
-            PlayerBalance overview=new PlayerBalance();
-            for(MatchResult result:items)overview.record(result);
-            quickStatsCard(content,filtered?"Filtered matches":"Match summary",overview);
+            quickStatsCard(content,filtered?"Filtered matches":"Match summary",MatchStatistics.from(items));
             journalStatsLink(content,()->showResults(page),"Back to Results");
             if(start+1<end)section(content,"More matches");
             for(int i=start+1;i<end;i++)historyCard(content,items.get(i),page);
@@ -1560,14 +1558,33 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         void record(MatchResult result){if(result.winner()==0)won++;else lost++;}
         boolean played(){return won+lost>0;}
     }
-    private void quickStatsCard(LinearLayout content,String title,PlayerBalance balance){
-        int played=balance.won+balance.lost;
+    private void quickStatsCard(LinearLayout content,String title,MatchStatistics stats){
+        long played=stats.matchesPlayed();
         if(played==0)return;
-        long rate=Math.round(100.0*balance.won/played);
-        statisticsCard(content,tr(title),tr("Played: ")+played+"\n"
-            +ui.fill(tr("Won {0} · Lost {1}"),balance.won,balance.lost)+"\n"
-            +tr("Win rate: ")+rate+"%");
+        StringBuilder text=new StringBuilder(tr("Played: ")).append(played).append('\n')
+            .append(ui.fill(tr("Won {0} · Lost {1}"),stats.matchesWon,stats.matchesLost)).append('\n')
+            .append(tr("Win rate: ")).append(Math.round(stats.matchWinRate())).append('%');
+        boolean flat=stats.nestedMatches<played,nested=stats.nestedMatches>0;
+        if(flat)text.append('\n').append(tr("Games W/L: ")).append(scorePair(stats.flatGamesWon,stats.flatGamesLost));
+        if(nested){
+            text.append('\n').append(tr("Sets W/L: ")).append(scorePair(stats.nestedSetsWon,stats.nestedSetsLost));
+            text.append('\n').append(tr(flat?"Tennis/padel games W/L: ":"Games W/L: "))
+                .append(scorePair(stats.gamesFor,stats.gamesAgainst));
+        }
+        text.append('\n').append(tr("Points W/L: ")).append(stats.knownPointSegments==0?"—":scorePair(stats.pointsFor,stats.pointsAgainst));
+        if(stats.knownPointSegments>0&&stats.unknownPointMatches>0)
+            text.append(" ").append(ui.fill(tr("({0} incomplete)"),stats.unknownPointMatches));
+        long seconds=stats.averageDurationSeconds();
+        text.append('\n').append(tr("Avg. duration: "));
+        if(seconds<0)text.append("—");
+        else{
+            long hours=seconds/3600,minutes=seconds/60%60;
+            text.append(ui.scoreTerms((hours>0?hours+" h ":"")+(hours>0||minutes>0?minutes+" min ":"")+seconds%60+" sec"));
+            if(stats.timedMatches<played)text.append(" ").append(ui.fill(tr("({0}/{1} timed)"),stats.timedMatches,played));
+        }
+        statisticsCard(content,tr(title),text.toString());
     }
+    private static String scorePair(long won,long lost){return won+"–"+lost;}
     private void journalStatsLink(LinearLayout content,Runnable back,String backLabel){
         navigationButton(content,tr("More stats on phone"),()->openPhone("journal",false,back,backLabel));
     }
@@ -1648,16 +1665,17 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(matches.isEmpty()){
             paragraph(content,tr("No saved results yet"));
         }else{
-            PlayerBalance balance=new PlayerBalance();
+            List<MatchResult> headToHead=new ArrayList<>();
             for(MatchResult match:matches){
-                if(id.equals(opponents.opponentId(match.id))||id.equals(opponents.roleId(match.id,2)))balance.record(match);
+                if(id.equals(opponents.opponentId(match.id))||id.equals(opponents.roleId(match.id,2)))headToHead.add(match);
             }
-            if(balance.played()){
+            MatchStatistics stats=MatchStatistics.from(headToHead);
+            if(stats.matchesPlayed()>0){
                 View frame=(View)panelScroll.getParent();
-                frame.setForeground(new PlayerBalanceBorder(roundMenu(),dp(4),dp(3),MENU_SURFACE,balance.won,balance.lost));
+                frame.setForeground(new PlayerBalanceBorder(roundMenu(),dp(4),dp(3),MENU_SURFACE,(int)stats.matchesWon,(int)stats.matchesLost));
                 panelScroll.setVerticalScrollBarEnabled(false);
-                quickStatsCard(content,"Against this player",balance);
-            }else paragraph(content,balanceText(balance));
+                quickStatsCard(content,"Against this player",stats);
+            }else paragraph(content,tr("No matches against this player"));
             section(content,"Recent results");
             playerResultCard(content,matches.get(0),profile,"Back to player");
             primaryNavigationButton(content,tr("View all results"),()->showPlayerResults(id,0));

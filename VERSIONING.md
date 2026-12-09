@@ -1,12 +1,12 @@
 # Versions and compatibility
 
-Current official watch release: **v0.23.17**, Android version code **58**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
+Current official watch release: **v0.23.18**, Android version code **60**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
 
 The optional `spoken_scores` boolean is included in full backups. An older backup without the setting restores the default, Off. The app reads all earlier match books. B6 carries personal annotations, and rally encodings and CSV retain their existing formats.
 
 ## Watch v0.23.16: recorded point order
 
-A result may retain the actual rally order for each game or set. Storage writes B7 only when at least one result has a recorded sequence, and continues to read B1–B6. B7 adds bit-packed per-game histories, original service choices for pickleball, and validation against the saved score. Undo removes the reverted rally from the history; entering a score manually or changing a game in a result correction never invents missing rallies. Unchanged games keep their recordings. Confirmed shared results use the selected player's perspective. Complete backups from a B7 watch require a B7-capable version of either edition for restore; a CSV remains a score summary and does not transfer rally histories. The Phone Link replay is a future feature. The Play release and both package identities remain unchanged.
+A result may retain the actual rally order for each game or set. Storage writes B7 only when at least one result has a recorded sequence, and continues to read B1–B6. B7 adds bit-packed per-game histories, original service choices for pickleball, and validation against the saved score. Undo removes the reverted rally from the history; entering a score manually or changing a game in a result correction never invents missing rallies. Unchanged games keep their recordings. Confirmed shared results use the selected player's perspective. Complete backups from a B7 watch require a B7-capable version of either edition for restore; a CSV remains a score summary and does not transfer rally histories. The 0.23.18 private journal can receive bounded recorded rally history and play it back. Older snapshots still open without replay; CSV and audience links do not include this history. The Play release and both package identities remain unchanged.
 
 ## Independent version numbers
 

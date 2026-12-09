@@ -62,6 +62,9 @@ public class StatisticsAndTimingUiTest {
     @Test public void resultsSummaryFollowsFiltersAndDoesNotShowAnEmptyWinRate(){
         activity.action(TouchTargets.MENU);click("Results (2)");
         assertTrue(text().contains("Match summary\nPlayed: 2\nWon 1 · Lost 1\nWin rate: 50%"));
+        assertTrue(text().contains("Games W/L: 2–3"));
+        assertTrue(text().contains("Points W/L: 27–43"));
+        assertTrue(text().contains("Avg. duration: 45 min 0 sec (1/2 timed)"));
         assertTrue(button("More stats on phone").isEnabled());
         click("Filters");click("Opponent: All");click("Martin");click("Back to Results");
         assertTrue(text().contains("Filtered matches\nPlayed: 2"));
@@ -76,8 +79,27 @@ public class StatisticsAndTimingUiTest {
         assertTrue(text().contains("Against this player\nPlayed: 2\nWon 1 · Lost 1\nWin rate: 50%"));
         assertTrue(text().contains("Recent results"));
         assertTrue(button("View all results").isEnabled());
+        assertTrue(text().contains("Games W/L: 2–3"));
+        assertTrue(text().contains("Points W/L: 27–43"));
+        assertTrue(text().contains("Avg. duration: 45 min 0 sec (1/2 timed)"));
         assertTrue(button("More stats on phone").isEnabled());
         assertEquals(saved,preferences.getString("match_book",""));
+    }
+    @Test public void playerStatsExcludeDoublesMatchesWithThePlayerAsPartner(){
+        close();
+        MatchBook book=history(false);
+        MatchFormat doubles=new MatchFormat("badminton",true,21,"advantage",false);
+        book.importResult(new MatchResult("partners","2026-11-08",1,3,new int[][]{{21,4},{21,7}},0,0,"",-1,doubles,null));
+        OpponentDirectory names=new OpponentDirectory();
+        String martin=names.add("Martin");
+        names.assign("won",martin);
+        names.assign("lost",martin);
+        names.assignTeam("partners",names.add("Robin"),martin,"");
+        preferences.edit().putString("match_book",book.encode()).putString("opponent_book",names.encode()).commit();
+        launch();activity.action(TouchTargets.MENU);click("Players");
+        for(View v:views())if(v instanceof Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith("Martin.")){v.performClick();break;}
+        assertTrue(text().contains("Against this player\nPlayed: 2\nWon 1 · Lost 1"));
+        assertTrue(text().contains("Points W/L: 27–43"));
     }
     @Test public void existingResultFiltersDoNotNarrowOverallStatisticsOrGetReset(){
         activity.action(TouchTargets.MENU);click("Results (2)");click("Filters");click("Opponent: All");click("Unnamed");click("Back to Results");assertTrue(text().contains("No matches fit"));click("Back to Menu");click("Statistics");assertTrue(text().contains("Played: 2"));assertTrue(text().contains("Date/player filters do not apply"));click("Results (2)");assertTrue(text().contains("No matches fit"));

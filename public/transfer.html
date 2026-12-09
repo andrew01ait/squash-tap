@@ -11,8 +11,8 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=17">
-  <script type="module" src="/transfer.mjs?v=21"></script>
+  <link rel="stylesheet" href="/transfer.css?v=18">
+  <script type="module" src="/transfer.mjs?v=22"></script>
 </head>
 <body>
 <main>
@@ -85,6 +85,12 @@
       </div>
       <p id="statistics-scope" class="muted" aria-live="polite"></p>
       <div id="overall-summary" class="metric-grid"></div>
+      <nav class="insight-jump" data-aria="Jump to analysis" aria-label="Jump to analysis">
+        <button id="jump-form" type="button" class="quiet" data-i="Form & events">Form &amp; events</button>
+        <button id="jump-matchups" type="button" class="quiet" data-i="Opponents & doubles">Opponents &amp; doubles</button>
+      </nav>
+      <div id="insights-form" class="insight-stack" tabindex="-1"></div>
+      <div id="insights-matchups" class="insight-stack" tabindex="-1"></div>
       <div class="stat-panel squash-time-panel">
         <h3 data-i="Total squash playing time">Total squash playing time</h3>
         <strong id="squash-time"></strong>

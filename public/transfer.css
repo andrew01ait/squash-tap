@@ -405,3 +405,55 @@ button.quiet { color: var(--muted); }
   #journal-tools > summary::after { display: none; }
   .result-actions > button { flex: 1 1 8rem; }
 }
+
+/* Advanced analysis uses the same surfaces and control hierarchy as the journal. */
+.insight-jump { display:flex; flex-wrap:wrap; gap:4px 12px; margin:4px 0 12px; }
+.insight-jump > button { text-decoration:underline; text-underline-offset:3px; }
+.insight-stack { display:grid; gap:12px; margin-block:12px 20px; scroll-margin-top:12px; }
+.insight-stack:empty { display:none; }
+.insight-card { min-width:0; padding:clamp(12px,2.1vw,20px); border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.insight-card > h3, .insight-card > header > h3 { margin-bottom:6px; }
+.insight-card > label { max-width:32rem; margin-block:10px; }
+.insight-note { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere; }
+.insight-note + * { margin-top:8px; }
+.insight-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-block:10px; }
+.insight-metric { min-width:0; padding:9px 10px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
+.insight-metric strong { display:block; font-variant-numeric:tabular-nums; }
+.insight-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.insight-table th,.insight-table td { padding:7px; border-bottom:1px solid var(--line); text-align:start; }
+.insight-table th { color:var(--muted); font-weight:650; }
+.insight-table caption { color:var(--muted); text-align:start; margin-bottom:4px; }
+.insight-disclosure { margin-top:8px; border-top:1px solid var(--line); }
+.insight-disclosure > summary { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:650; }
+.insight-disclosure > summary::after { content:""; flex:none; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); margin-right:4px; }
+.insight-disclosure[open] > summary::after { transform:rotate(225deg); }
+.insight-heatmap-scroll,.insight-matrix { max-width:100%; overflow-x:auto; }
+.insight-heatmap .insight-game-cell { font-weight:650; white-space:nowrap; min-width:42px; }
+.insight-game-cell[data-kind="close"] { background:#234038; color:#d5f3d9; }
+.insight-game-cell[data-kind="extended"] { background:#443a28; color:#ffe2ae; }
+.insight-game-cell[data-kind="unfinished"],.insight-game-cell[data-kind="missing"] { color:var(--muted); }
+.insight-matrix { display:none; }
+@media (min-width:720px) {
+  .insight-matrix { display:block; }
+  .insight-partner-picker { display:none; }
+}
+.replay-slot { margin-top:10px; }
+.replay-slot:empty { display:none; }
+.replay-card { overflow-wrap:anywhere; }
+.replay-card > summary { cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; gap:8px; }
+.replay-card button { min-height:44px; }
+.replay-card label { display:grid; gap:4px; }
+.replay-card .actions { margin-top:8px; }
+.insight-table th,.insight-table td { overflow-wrap:anywhere; }
+.insight-matrix-scroll { overflow-x:auto; }
+.insight-doubles-table th,.insight-doubles-table td { min-width:7rem; }
+.insight-match-list { display:grid; gap:4px; padding:0; margin:4px 0 0; list-style:none; }
+.insight-match-list > li > button { width:100%; text-align:start; }
+.insight-matrix-pager { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block:8px; }
+.insight-positive { color:var(--lime); }
+.insight-sample { display:block; }
+.insight-cohort { margin-bottom:8px; }
+.replay-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.replay-card [role="status"] { padding:8px 0; font-variant-numeric:tabular-nums; }
+.replay-card [role="status"] > p:nth-child(2) { font-weight:750; font-size:1.04rem; }
+.replay-card input[type="range"] { padding-inline:0; accent-color:var(--action-fill); }

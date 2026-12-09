@@ -1,4 +1,11 @@
 {
+  "Games W/L:": "Spiele S/N:",
+  "Sets W/L:": "Sätze S/N:",
+  "Tennis/padel games W/L:": "Tennis-/Padelspiele S/N:",
+  "Points W/L:": "Punkte S/N:",
+  "Avg. duration:": "Ø Dauer:",
+  "({0} incomplete)": "({0} unvollständig)",
+  "({0}/{1} timed)": "({0}/{1} mit Zeit)",
   "Filtered matches": "Gefilterte Partien",
   "Against this player": "Gegen diesen Spieler",
   "More stats on phone": "Mehr Statistik am Handy",
