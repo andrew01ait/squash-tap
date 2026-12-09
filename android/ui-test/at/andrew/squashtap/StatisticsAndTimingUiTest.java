@@ -59,6 +59,26 @@ public class StatisticsAndTimingUiTest {
     @Test public void emptyStatisticsHaveHelpfulTextAndNoMisleadingWinRate(){
         close();save(new MatchBook(new MatchState("empty",3)));launch();stats();assertTrue(text().contains("No saved matches yet"));assertTrue(text().contains("Played: 0"));assertTrue(text().contains("Win rate: —"));assertFalse(text().contains("NaN"));
     }
+    @Test public void resultsSummaryFollowsFiltersAndDoesNotShowAnEmptyWinRate(){
+        activity.action(TouchTargets.MENU);click("Results (2)");
+        assertTrue(text().contains("Match summary\nPlayed: 2\nWon 1 · Lost 1\nWin rate: 50%"));
+        assertTrue(button("More stats on phone").isEnabled());
+        click("Filters");click("Opponent: All");click("Martin");click("Back to Results");
+        assertTrue(text().contains("Filtered matches\nPlayed: 2"));
+        click("Reset all filters");click("Filters");click("Opponent: All");click("Unnamed");click("Back to Results");
+        assertTrue(text().contains("No matches fit"));
+        assertFalse(text().contains("Win rate:"));
+    }
+    @Test public void playerProfileShowsCompactHeadToHeadAndRetainsRecentResults(){
+        String saved=preferences.getString("match_book","");
+        activity.action(TouchTargets.MENU);click("Players");
+        for(View v:views())if(v instanceof Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith("Martin.")){v.performClick();break;}
+        assertTrue(text().contains("Against this player\nPlayed: 2\nWon 1 · Lost 1\nWin rate: 50%"));
+        assertTrue(text().contains("Recent results"));
+        assertTrue(button("View all results").isEnabled());
+        assertTrue(button("More stats on phone").isEnabled());
+        assertEquals(saved,preferences.getString("match_book",""));
+    }
     @Test public void existingResultFiltersDoNotNarrowOverallStatisticsOrGetReset(){
         activity.action(TouchTargets.MENU);click("Results (2)");click("Filters");click("Opponent: All");click("Unnamed");click("Back to Results");assertTrue(text().contains("No matches fit"));click("Back to Menu");click("Statistics");assertTrue(text().contains("Played: 2"));assertTrue(text().contains("Date/player filters do not apply"));click("Results (2)");assertTrue(text().contains("No matches fit"));
     }

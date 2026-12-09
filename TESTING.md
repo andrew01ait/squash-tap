@@ -1,6 +1,6 @@
 # Testing and verification
 
-Current watch release: **v0.23.16 / code 55**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.17 / code 58**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
 ## Phone journal player sorting · 2026-12-06
 
@@ -17,6 +17,11 @@ The synthetic journal showed Matches, Games and Points in one row at 320 and 393
 The browser downloaded and rendered head-to-head PNGs from Statistics and Players with synthetic data. Coverage includes a single tennis match with unknown points, a squash record across nine playing months with a rising win rate, and the same opponent with sport, singles, period and event filters applied. The card reflects the selected counts and uses a generic filter label. The download control fits a simulated 320 CSS pixel phone viewport.
 
 All 121 web and relay checks and 302 direct watch UI checks passed. The native UI rerun includes the small round Home and player-profile layouts. Physical watch fit still needs a device check.
+
+## Direct v0.23.17 · 2026-12-09
+
+- 360 core tests, 306 direct watch UI tests and 123 browser/relay tests passed.
+- Verified package, APK signer and alignment, and every retained APK checksum. Physical watch testing is still pending.
 
 ## Direct v0.23.16 · 2026-12-09
 

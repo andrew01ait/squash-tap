@@ -1,6 +1,8 @@
-# Navigation and match flows — v0.23.16
+# Navigation and match flows — v0.23.17
 
 The separate Play preparation candidate retains these scoring/navigation flows. Its Settings → Check for updates opens a Google Play explanation, Open Google Play and Back to Settings. All website update/download/install/setup entry points route there in that build; a missing Store produces an actionable message and keeps the match. The public direct-APK release keeps its existing updater. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
+
+Results keeps the most recent card and filter controls first. A small summary covers all matches in the current selection, not just the current page. Player profiles show a record against the player, not doubles matches played together. More stats on phone opens the existing private journal only when tapped.
 
 ## NFC watch and browser handover
 

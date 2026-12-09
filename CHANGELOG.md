@@ -1,5 +1,9 @@
 # Releases
 
+## v0.23.17 · 2026-12-09 · direct APK code 58
+
+- Results shows matches played, wins, losses and win rate for the current filters. A player profile shows the head-to-head record against that player. More detailed statistics stay in the phone journal.
+
 ## v0.23.16 · 2026-12-09 · direct APK code 55
 
 - Save the actual rally order in new watch results, respecting Undo. Old and manually entered results do not get invented points.
