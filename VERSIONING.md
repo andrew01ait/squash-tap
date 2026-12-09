@@ -1,8 +1,10 @@
 # Versions and compatibility
 
-Current official watch release: **v0.23.18**, Android version code **60**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
+Current official watch release: **v0.23.19**, Android version code **62**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
 
 The optional `spoken_scores` boolean is included in full backups. An older backup without the setting restores the default, Off. The app reads all earlier match books. B6 carries personal annotations, and rally encodings and CSV retain their existing formats.
+
+The 0.23.19 quick-stat redesign changes watch presentation only. Scoring, saved data, backup and transfer schemas are unchanged.
 
 ## Watch v0.23.16: recorded point order
 

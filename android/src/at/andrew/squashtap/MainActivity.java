@@ -1034,12 +1034,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         backButton(content,"Back to Menu",this::showMenu);
     }
     private static String signed(long value){return value>0?"+"+value:Long.toString(value);}
-    private void statisticsCard(LinearLayout content,String title,String text){
+    private LinearLayout statisticsSurface(LinearLayout content,String title){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(8),dp(10),dp(8));
         GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(dp(16));shape.setColor(MENU_CARD_SURFACE);card.setBackground(shape);
         TextView heading=paragraph(card,title);heading.setTextSize(16);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextColor(location.section.accent);heading.setAccessibilityHeading(true);
-        TextView values=paragraph(card,text);values.setTextSize(14);values.setTextColor(0xffedf4ff);
         LinearLayout.LayoutParams position=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);position.bottomMargin=dp(10);content.addView(card,position);
+        return card;
+    }
+    private void statisticsCard(LinearLayout content,String title,String text){
+        TextView values=paragraph(statisticsSurface(content,title),text);values.setTextSize(14);values.setTextColor(0xffedf4ff);
     }
     private void showFinishedResult(String id){
         checkFinishedReview();
@@ -1561,30 +1564,61 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private void quickStatsCard(LinearLayout content,String title,MatchStatistics stats){
         long played=stats.matchesPlayed();
         if(played==0)return;
-        StringBuilder text=new StringBuilder(tr("Played: ")).append(played).append('\n')
-            .append(ui.fill(tr("Won {0} · Lost {1}"),stats.matchesWon,stats.matchesLost)).append('\n')
-            .append(tr("Win rate: ")).append(Math.round(stats.matchWinRate())).append('%');
+        LinearLayout card=statisticsSurface(content,tr(title));
+        quickStatRow(card,tr("Win rate"),stats.matchesWon,stats.matchesLost);
         boolean flat=stats.nestedMatches<played,nested=stats.nestedMatches>0;
-        if(flat)text.append('\n').append(tr("Games W/L: ")).append(scorePair(stats.flatGamesWon,stats.flatGamesLost));
+        if(flat)quickStatRow(card,tr("Games"),stats.flatGamesWon,stats.flatGamesLost);
         if(nested){
-            text.append('\n').append(tr("Sets W/L: ")).append(scorePair(stats.nestedSetsWon,stats.nestedSetsLost));
-            text.append('\n').append(tr(flat?"Tennis/padel games W/L: ":"Games W/L: "))
-                .append(scorePair(stats.gamesFor,stats.gamesAgainst));
+            quickStatRow(card,tr("Sets"),stats.nestedSetsWon,stats.nestedSetsLost);
+            quickStatRow(card,tr(flat?"Tennis/padel games":"Games"),stats.gamesFor,stats.gamesAgainst);
         }
-        text.append('\n').append(tr("Points W/L: ")).append(stats.knownPointSegments==0?"—":scorePair(stats.pointsFor,stats.pointsAgainst));
+        quickStatRow(card,tr("Points"),stats.knownPointSegments==0?0:stats.pointsFor,
+            stats.knownPointSegments==0?0:stats.pointsAgainst);
         if(stats.knownPointSegments>0&&stats.unknownPointMatches>0)
-            text.append(" ").append(ui.fill(tr("({0} incomplete)"),stats.unknownPointMatches));
-        long seconds=stats.averageDurationSeconds();
-        text.append('\n').append(tr("Avg. duration: "));
-        if(seconds<0)text.append("—");
-        else{
-            long hours=seconds/3600,minutes=seconds/60%60;
-            text.append(ui.scoreTerms((hours>0?hours+" h ":"")+(hours>0||minutes>0?minutes+" min ":"")+seconds%60+" sec"));
-            if(stats.timedMatches<played)text.append(" ").append(ui.fill(tr("({0}/{1} timed)"),stats.timedMatches,played));
-        }
-        statisticsCard(content,tr(title),text.toString());
+            quickStatCaption(card,tr("Some points not recorded"));
+        long seconds=stats.averageDurationSeconds(),hours=seconds/3600,minutes=seconds/60%60;
+        String duration=seconds<0?"—":ui.scoreTerms((hours>0?hours+" h ":"")
+            +(hours>0||minutes>0?minutes+" min ":"")+seconds%60+" sec");
+        quickStatHeader(card,tr("Avg. duration"),duration);
+        if(seconds>=0&&stats.timedMatches<played)
+            quickStatCaption(card,ui.fill(tr("({0}/{1} timed)"),stats.timedMatches,played));
     }
-    private static String scorePair(long won,long lost){return won+"–"+lost;}
+    private LinearLayout quickStatHeader(LinearLayout card,String label,CharSequence value){
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0,dp(3),0,0);
+        card.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        TextView name=new TextView(this);
+        name.setText(label);name.setTextSize(12);name.setTextColor(0xffedf4ff);
+        header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView number=new TextView(this);
+        number.setText(value);number.setTextSize(12);number.setTextColor(0xffedf4ff);
+        number.setGravity(Gravity.END);number.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        number.setPaddingRelative(dp(4),0,0,0);
+        header.addView(number,new LinearLayout.LayoutParams(-2,-2));
+        return header;
+    }
+    private void quickStatRow(LinearLayout card,String label,long won,long lost){
+        QuickStatBar bar=new QuickStatBar(this,won,lost);
+        boolean known=!Double.isNaN(bar.share);
+        android.text.SpannableStringBuilder value=new android.text.SpannableStringBuilder();
+        if(known){
+            if(won!=lost)appendColor(value,won>lost?"↑ ":"↓ ",won>lost?PlayerBalanceBorder.WON:PlayerBalanceBorder.LOST);
+            value.append(won+"–"+lost+" · "+Math.round(bar.share*100)+"%");
+        }else value.append("—");
+        LinearLayout header=quickStatHeader(card,label,value);
+        header.setContentDescription(label+": "+(known?ui.fill(tr("Won {0} · Lost {1}"),won,lost)
+            +" · "+Math.round(bar.share*100)+"%":tr("Not recorded")));
+        header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        for(int i=0;i<header.getChildCount();i++)
+            header.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        card.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+    }
+    private void quickStatCaption(LinearLayout card,String value){
+        TextView view=paragraph(card,value);
+        view.setTextSize(11);view.setGravity(Gravity.END);view.setPadding(0,0,0,dp(2));
+    }
     private void journalStatsLink(LinearLayout content,Runnable back,String backLabel){
         navigationButton(content,tr("More stats on phone"),()->openPhone("journal",false,back,backLabel));
     }

@@ -59,7 +59,7 @@ public class MenuRevisionUiTest {
         playerSearch().setText("Ali");
         click("Alice");
         layout();
-        assertTrue(has("Won 12 · Lost 1"));
+        assertTrue(has("↑ 12–1 · 92%"));
         View screen=dialog().getWindow().getDecorView();
         int side=screen.getWidth(),center=side/2;
         int[] pixels=captureRoundScreen(screen,side,"player-profile-round");

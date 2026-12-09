@@ -1,4 +1,4 @@
-# Navigation and match flows — v0.23.18
+# Navigation and match flows — v0.23.19
 
 The separate Play preparation candidate retains these scoring/navigation flows. Its Settings → Check for updates opens a Google Play explanation, Open Google Play and Back to Settings. All website update/download/install/setup entry points route there in that build; a missing Store produces an actionable message and keeps the match. The public direct-APK release keeps its existing updater. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
 
@@ -112,6 +112,8 @@ After saving, Score next set live advances and activates/resumes play. Enter nex
 Results → Options → Add past match → choose BO3/BO5, optional saved name and Today/Yesterday/date wheels → enter/edit valid sets → Save match result. This appends independent history without replacing current score/person/timing/Undo/session. Date and score controls need no keyboard. Cancel adds nothing; repeated Save callbacks add only once. Historical start/finish stay unknown. B4/B5 and M3/M4 score-only storage, B1/B2/B3/B4 and O1 recovery backups, counters and deletion markers are preserved.
 
 ## Results and statistics
+
+Quick stats in Results and player profiles use read-only 0–100% bars for the match, game, set and point shares. The counts stay visible; arrows show which side has the higher count, not a trend. Missing point scores do not turn into zeroes.
 
 Results opens at the first matching scorecard. The card shows the outcome and score, opponents or teams and recorded date. Filters and Options follow the first card on each page. Remaining matches and the page controls follow below. A fresh visit starts at the top. The watch shows at most 10 results per page with Page X of Y and Older/Newer results controls; the phone shows 25 per page. Filters apply across the complete selected history before pagination. Filters combine opponent/unnamed and inclusive dates. Result details, opponent selection and delete cancellation return to the same filtered page and restore its scroll position. Results opened from Statistics returns there; the root shortcut returns to Menu.
 

@@ -376,5 +376,12 @@
     "filename": "KeepScore-0.23.18.apk",
     "sizeBytes": 4923559,
     "sha256": "805f30ee30f4b792af1f496fbffdfef57d2aa384a746db0b7cf23bf892362cc3"
+  },
+  {
+    "versionCode": 62,
+    "versionName": "0.23.19",
+    "filename": "KeepScore-0.23.19.apk",
+    "sizeBytes": 4927655,
+    "sha256": "153dfe445dc84cee5e9f02d2fedcf550bbb9a0784e418ef2c57eafbf85f8060a"
   }
 ]

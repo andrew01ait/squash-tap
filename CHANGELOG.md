@@ -1,5 +1,10 @@
 # Releases
 
+## v0.23.19 · 2026-12-09 · direct APK code 62
+
+- Quick stats in Results and player profiles use read-only 0–100% bars for the match, game, set and point shares. The counts stay visible; arrows show which side has the higher count, not a trend. Missing point scores do not turn into zeroes.
+- Average match duration remains a separate value, with coverage shown when some matches have no usable timing. The web journal and audience broadcast are unchanged.
+
 ## v0.23.18 · 2026-12-09 · direct APK code 60
 
 - Watch Results and player profiles add completed games and sets, known points, and average recorded duration to the match record. Missing data is not counted as zero.

@@ -6,8 +6,8 @@ import argparse, os, subprocess, sys, zipfile
 ROOT=Path(__file__).resolve().parents[1]
 PKG='at.andrew.squashtap'
 SITE='https://squash-tap-andrew.endruuu.chatgpt.site'
-RELEASES=((60,'0.23.18'),)
-RELEASE_NOTES='Watch quick stats add sets, games, points and average duration. Scan a new private Phone Link QR for advanced insights and replay of recorded points.'
+RELEASES=((62,'0.23.19'),)
+RELEASE_NOTES='Watch match and player summaries use visual bars for the win, game, set and point percentages.'
 
 def run(args, env=None):
     result=subprocess.run([str(x) for x in args],cwd=ROOT,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
