@@ -96,9 +96,11 @@ details[open] > .result-summary::after, .player-record[open] summary::after, .di
 #reset-filter { margin: 0 0 5px; }
 .ledger-period { margin: 21px 0 7px; font-size: 12px; font-weight: 650; letter-spacing: .055em; text-transform: uppercase; color: var(--muted); }
 .ledger-group { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: clip; }
+.result { --result-accent: #bbec83; --result-badge-bg: #223b30; --result-badge-edge: #517b51; }
+.result.lost { --result-accent: #ffb1b9; --result-badge-bg: #442734; --result-badge-edge: #915767; }
 .result + .result { border-top: 1px solid var(--line); }
 .result[open] { background: #162638; }
-.result-summary { display: grid; grid-template-columns: minmax(0,1fr) auto 10px; grid-template-areas: "meta outcome arrow" "teams teams teams"; align-items: center; gap: 8px 10px; padding: 13px 15px; }
+.result-summary { display: grid; grid-template-columns: minmax(0,1fr) auto 10px; grid-template-areas: "outcome outcome arrow" "meta meta meta" "teams teams teams"; align-items: center; gap: 8px 10px; padding: 13px 15px; border-inline-start: 3px solid var(--result-badge-edge); }
 .result-summary::after { grid-area: arrow; justify-self: center; }
 .match-meta { grid-area: meta; min-width: 0; }
 .match-meta > span, .match-meta > time { display: block; }
@@ -107,8 +109,10 @@ details[open] > .result-summary::after, .player-record[open] summary::after, .di
 .match-meta > .match-duration { margin-top: 3px; font-size: 13px; overflow-wrap: anywhere; }
 .match-meta > .duration-outlier { color: var(--menu-statistics); }
 .match-event { color: #9deae4; font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
-.outcome { grid-area: outcome; font-size: 12px; font-weight: 660; color: var(--lime); max-width: 14ch; text-align: right; overflow-wrap: anywhere; }
-.result.lost .outcome { color: var(--red); }
+.outcome { grid-area: outcome; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 2px 9px; border: 1px solid var(--result-badge-edge); border-radius: 999px; background: var(--result-badge-bg); color: var(--result-accent); font-size: 13px; font-weight: 750; line-height: 1.15; }
+.outcome-icon { line-height: 1; font-size: 16px; }
+.match-retirement { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.result.lost .match-teams .won-score { --score-win-ink: #e2eaf4; --score-win-surface: #25364b; }
 .match-teams { display: grid; grid-area: teams; gap: 3px; min-width: 0; }
 .competitor { display: flex; justify-content: space-between; align-items: baseline; gap: 9px; padding-inline-start: 9px; border-left: 2px solid #70bcff; }
 .competitor.other { border-color: #ff8099; }
@@ -265,7 +269,7 @@ footer { margin-top: clamp(24px,4vw,44px); border-top: 1px solid var(--line); pa
   .sport-scope { display: flex; gap: 18px; align-items: end; }
   .sport-scope label { display: flex; align-items: center; gap: 9px; }
   .sport-scope select { margin: 0; width: auto; max-width: 18rem; }
-  .result-summary { grid-template-columns: minmax(100px,.78fr) minmax(0,1.5fr) minmax(60px,.46fr) 10px; grid-template-areas: "meta teams outcome arrow"; column-gap: 15px; }
+  .result-summary { grid-template-columns: max-content minmax(90px,.8fr) minmax(0,1.5fr) 10px; grid-template-areas: "outcome meta teams arrow"; column-gap: 15px; }
   .result-detail { padding-inline: 18px; }
   .stats-layout, .file-layout { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stat-panel { height: 100%; }
@@ -308,6 +312,10 @@ footer { margin-top: clamp(24px,4vw,44px); border-top: 1px solid var(--line); pa
 .entry-columns legend { font-size: 17px; font-weight: 700; padding: 0; margin-bottom: 8px; }
 .entry-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .entry-wide { grid-column: 1 / -1; }
+.entry-player { min-width: 0; display: grid; align-content: start; gap: 7px; }
+.entry-player[hidden], .entry-player label[hidden] { display: none; }
+.entry-player select, .entry-player input { min-height: 44px; }
+@media (max-width: 480px) { .entry-player { grid-column: 1 / -1; } }
 .entry-columns input, .entry-columns select { min-width: 0; width: 100%; font-size: 16px; }
 .entry-columns label { min-width: 0; }
 .entry-columns .muted { font-size: 14px; }

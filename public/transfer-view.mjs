@@ -3,7 +3,7 @@ import {scoreValue} from './match-sheet.mjs?v=2';
 import {rowSport,rowMode,rowRules,scorePairs,finalScore,details,SPORTS,sportMarkup} from './sports.mjs?v=0.16.3';
 import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
 import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=10';
-import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=14';
+import {tx,modeText,sportText,durationText,errorText,momentText} from './transfer-copy.mjs?v=14';
 import {language} from './locale.mjs';
 export {newest};
 const $=id=>document.getElementById(id);
@@ -61,7 +61,11 @@ export function resultCard(row,opponent,myName=tx('Me')) {
   }
   const teams=node('span',undefined,'match-teams');
   teams.append(playerLine(mine,row[11],'mine',won),playerLine(other,row[12],'other',!won));
-  summary.append(meta,teams,node('span',outcomeText(row),'outcome'));
+  const badge=node('span',undefined,'outcome');
+  const mark=node('span',won?'✓':'×','outcome-icon');mark.setAttribute('aria-hidden','true');
+  badge.append(mark,node('span',tx(won?'Won':'Lost')));
+  if(row[23])meta.append(node('span',tx(row[23]==='me'?'You retired':'Opponent retired'),'match-retirement'));
+  summary.append(badge,meta,teams);
   card.append(summary);
   const detail=node('div',undefined,'result-detail');
   detail.append(node('p',tx('Best of {0}',row[6])+' · '+tx('Match {0}',row[3]),'muted'));

@@ -138,6 +138,8 @@ const messages = {
   'Me': ['Ich','Moi','Yo'],
   'Saved players': ['Gespeicherte Spieler','Joueurs enregistrés','Jugadores guardados'],
   'New player': ['Neuer Spieler','Nouveau joueur','Nuevo jugador'],
+  'Add new player': ['Neuen Namen hinzufügen','Ajouter un joueur','Añadir jugador nuevo'],
+  'New player name': ['Neuer Name','Nom du nouveau joueur','Nombre del jugador nuevo'],
   'Player name': ['Name des Spielers','Nom du joueur','Nombre del jugador'],
   'Add player': ['Hinzufügen','Ajouter','Añadir'],
   'Include archived players': ['Archivierte Spieler anzeigen','Afficher les joueurs archivés','Mostrar jugadores archivados'],

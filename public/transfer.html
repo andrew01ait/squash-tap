@@ -11,8 +11,8 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=14">
-  <script type="module" src="/transfer.mjs?v=17"></script>
+  <link rel="stylesheet" href="/transfer.css?v=15">
+  <script type="module" src="/transfer.mjs?v=18"></script>
 </head>
 <body>
 <main>
@@ -204,11 +204,19 @@
               <label><span data-i="Points per game">Points per game</span><select id="entry-target"></select></label>
               <label><span data-i="Scoring">Scoring</span><select id="entry-deuce"></select></label>
               <label><span data-i="Deciding set">Deciding set</span><select id="entry-decider"></select></label>
-              <label class="entry-wide"><span data-i="Opponent">Opponent</span><input id="entry-opponent" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
-              <label><span data-i="Partner">Partner</span><input id="entry-partner" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
-              <label><span data-i="Opponent 2">Opponent 2</span><input id="entry-other" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
+              <div class="entry-player entry-wide" data-entry-player>
+                <label><span data-i="Opponent">Opponent</span><select id="entry-opponent"></select></label>
+                <label id="entry-opponent-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-opponent-new" autocomplete="off" maxlength="120"></label>
+              </div>
+              <div class="entry-player" data-entry-player>
+                <label><span data-i="Partner">Partner</span><select id="entry-partner"></select></label>
+                <label id="entry-partner-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-partner-new" autocomplete="off" maxlength="120"></label>
+              </div>
+              <div class="entry-player" data-entry-player>
+                <label><span data-i="Opponent 2">Opponent 2</span><select id="entry-other"></select></label>
+                <label id="entry-other-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-other-new" autocomplete="off" maxlength="120"></label>
+              </div>
             </div>
-            <datalist id="entry-names"></datalist>
           </fieldset>
           <fieldset><legend data-i="Score">Score</legend>
             <p class="muted" id="entry-score-help"></p>
