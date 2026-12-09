@@ -1,5 +1,11 @@
 # Releases
 
+## Web journal · 2026-12-09 · dashboard-first Statistics
+
+- Lead with a large win-rate ring, win/loss counts, and chronological form strips with clearly labeled comparison windows.
+- Put sport, mode, period, and event into one Filters panel; keep one compact jump selector for the detailed breakdowns.
+- No changes to the APK, data, relay contracts, or audience view.
+
 ## Web journal · 2026-12-09 · visual Statistics overview
 
 - Each Statistics section starts with a compact result and can be expanded. The shortcut bar links to every section shown for the current filters.

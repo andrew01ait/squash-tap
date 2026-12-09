@@ -11,8 +11,8 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=19">
-  <script type="module" src="/transfer.mjs?v=23"></script>
+  <link rel="stylesheet" href="/transfer.css?v=20">
+  <script type="module" src="/transfer.mjs?v=24"></script>
 </head>
 <body>
 <main>
@@ -39,7 +39,8 @@
         </div>
       </details>
     </nav>
-    <div class="sport-scope">
+    <span id="sport-scope-home" hidden></span>
+    <div id="shared-sport-scope" class="sport-scope">
       <label><span data-i="Sport">Sport</span><select id="sport-select"></select></label>
       <label><span data-i="Mode">Mode</span><select id="mode-select">
         <option value="all" data-i="All modes">All modes</option><option value="singles" data-i="Singles">Singles</option><option value="doubles" data-i="Doubles">Doubles</option>
@@ -75,16 +76,28 @@
     </section>
 
     <section id="statistics" data-menu-colour="statistics" aria-labelledby="stats-title" hidden>
-      <div class="section-head"><h2 id="stats-title" data-i="Your record">Your record</h2></div>
-      <div class="stats-filters">
-        <label id="stats-event-field" hidden><span data-i="Event">Event</span><select id="stats-event"></select></label>
-        <label><span data-i="Period">Period</span><select id="stats-period">
-          <option value="all" data-i="All time">All time</option>
-          <option value="recent" data-i="Last 30 days">Last 30 days</option>
-        </select></label>
+      <h2 id="stats-title" class="sr-only" data-i="Your record">Your record</h2>
+      <div id="stats-dashboard" class="stats-dashboard"></div>
+      <div class="stats-toolbar">
+        <details id="stats-filter-panel" class="disclosure">
+          <summary><span data-i="Filters">Filters</span></summary>
+          <div class="stats-filter-body">
+            <div id="stats-sport-slot"></div>
+            <div class="stats-filters">
+              <label id="stats-event-field" hidden><span data-i="Event">Event</span><select id="stats-event"></select></label>
+              <label><span data-i="Period">Period</span><select id="stats-period">
+                <option value="all" data-i="All time">All time</option>
+                <option value="recent" data-i="Last 30 days">Last 30 days</option>
+              </select></label>
+            </div>
+            <p id="statistics-scope" class="muted" aria-live="polite"></p>
+          </div>
+        </details>
+        <label class="sr-only" for="stats-jump" data-i="Jump to analysis">Jump to analysis</label>
+        <select id="stats-jump"><option value="">Jump to analysis</option></select>
       </div>
-      <p id="statistics-scope" class="muted" aria-live="polite"></p>
-      <nav id="stats-jump" class="insight-jump" data-aria="Jump to analysis" aria-label="Jump to analysis"></nav>
+      <h3 id="stats-breakdowns" class="stats-breakdown-title"></h3>
+      <div class="stats-breakdown-grid">
       <details class="stats-disclosure" id="stats-record">
         <summary><span class="stats-card-title" data-i="Your record">Your record</span></summary>
         <div class="stats-disclosure-body"><div id="overall-summary" class="metric-grid"></div></div>
@@ -130,6 +143,7 @@
         <details class="stats-disclosure" id="stats-sports"><summary><span class="stats-card-title" data-i="By sport">By sport</span></summary><div class="stats-disclosure-body"><div id="sport-records" class="record-list"></div></div></details>
         <details class="stats-disclosure" id="stats-opponents"><summary><span class="stats-card-title" data-i="Against each opponent">Against each opponent</span></summary><div class="stats-disclosure-body"><div id="opponent-balances" class="record-list"></div></div></details>
         <details class="stats-disclosure" id="stats-partners"><summary><span class="stats-card-title" data-i="With each partner">With each partner</span></summary><div class="stats-disclosure-body"><div id="partner-balances" class="record-list"></div></div></details>
+      </div>
       </div>
     </section>
 

@@ -1,6 +1,7 @@
+import {paintDashboard} from './stats-dashboard.mjs?v=1';
 import {preview} from './insight-cards.mjs?v=1';
 import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
-import {renderFormInsights} from './insights-form.mjs?v=2';
+import {formScopes,renderFormInsights} from './insights-form.mjs?v=2';
 import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
@@ -8,11 +9,11 @@ import {mountResultEditor} from './result-editor.mjs?v=3';
 import {entryChanges} from './result-entry.mjs?v=2';
 import {mountLanguage,language,t} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
-import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
+import {SPORTS,sportMarkup,rowSport,rowMode} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
 import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=17';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=17';
+import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=17';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -46,21 +47,25 @@ function updateStatsJump(){
     'stats-opponents':t('Opponent records','Gegnerbilanzen','Bilans adversaires','Balances por rival'),
     'stats-partners':t('Partner records','Partnerbilanzen','Bilans partenaires','Balances por pareja'),
   };
-  const previous=document.activeElement?.dataset?.statsTarget;
-  nav.replaceChildren();
+  const first=node('option',tx('Jump to analysis'));first.value='';
+  nav.replaceChildren(first);
   for(const card of document.querySelectorAll('#statistics .stats-disclosure')){
     if(card.hidden)continue;
     const summary=card.querySelector('summary');
     const label=card.dataset.statsShort|| (short[card.id]||summary.querySelector('.stats-card-title').textContent);
-    const button=node('button',label,'secondary stats-jump-button');
-    button.type='button';button.dataset.statsTarget=card.id;button.setAttribute('aria-controls',card.id);
-    button.addEventListener('click',()=>{
-      card.open=true;summary.focus({preventScroll:true});card.scrollIntoView({block:'start'});
-    });
-    nav.append(button);
-    if(previous===card.id)button.focus({preventScroll:true});
+    const option=node('option',label);
+    option.value=card.id;nav.append(option);
   }
+  nav.onchange=()=>{
+    const card=$(nav.value);
+    nav.selectedIndex=0;
+    if(!card)return;
+    card.open=true;
+    card.querySelector('summary').focus({preventScroll:true});
+    card.scrollIntoView({block:'start'});
+  };
 }
+
 function staticStatPreview(id,caption,...shares){
   preview($(id).querySelector('summary'),caption,...shares);
 }
@@ -288,7 +293,18 @@ function renderStats(){
   const insightOptions={rows:insightRows,sport,mode,eventFor,eventRows,activeEvent:event,
     catalog:directory,onMatch:id=>showMatches('*','all',id),
     partial:originals.size<Number(snapshot.totalResults)};
-  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:updateStatsJump});
+  function dashboard(){
+    const groups=formScopes(eventRows,sport,mode);
+    const group=groups.find(entry=>entry.key===formSelection.cohort)||groups[0];
+    const formRows=group?insightRows.filter(row=>rowSport(row)===group.sport&&rowMode(row)===group.mode):[];
+    const context=[sportText(sport),mode==='all'?null:modeText(mode)];
+    if(event!==null)context.push($('stats-event').selectedOptions[0]?.textContent);
+    if(recentOnly)context.push(tx('Last 30 days'));
+    const formScope=group&&(sport==='all'||mode==='all')?sportText(group.sport)+' · '+modeText(group.mode):'';
+    paintDashboard($('stats-dashboard'),{rows:selected,formRows,scope:context.filter(Boolean).join(' · '),formScope});
+    $('stats-breakdowns').textContent=t('Explore the breakdowns','Details ansehen','Explorer les statistiques','Explorar los detalles');
+  }
+  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:()=>{dashboard();updateStatsJump();}});
   renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
@@ -316,9 +332,10 @@ function renderStats(){
     const first=$(list).querySelector('.record-row');
     const name=first?.querySelector('.record-label strong')?.textContent;
     const tally=first?.querySelector('.record-label small')?.textContent;
+    if(id==='stats-partners')$(id).hidden=!first;
     staticStatPreview(id,name?[name,tally].filter(Boolean).join(' · '):$(list).textContent);
   }
-  updateStatsJump();
+  dashboard();updateStatsJump();
 }
 function stagedNames() {
   return snapshot&&(JSON.stringify(catalog)!==JSON.stringify(snapshot.opponents)||changeCurrent&&current!==(snapshot.currentOpponentId||'')||myName!==(snapshot.myName||''));
@@ -435,7 +452,13 @@ function showTab(id) {
     if(tools.contains(document.activeElement)) tools.querySelector('summary').focus({preventScroll:true});
     tools.open=false;
   }
-  document.querySelector('.sport-scope').hidden=!['results','statistics'].includes(id);
+  const inStats=id==='statistics',scope=$('shared-sport-scope');
+  document.body.classList.toggle('view-statistics',inStats);
+  const target=inStats?$('stats-sport-slot'):$('sport-scope-home').parentNode;
+  if(scope.parentNode!==target){
+    if(inStats)target.append(scope);else $('sport-scope-home').after(scope);
+  }
+  scope.hidden=!['results','statistics'].includes(id);
   for(const b of document.querySelectorAll('[data-tab]')) {
     const selected=b.dataset.tab===id;b.classList.toggle('selected',selected);
     if(selected) b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');

@@ -508,3 +508,70 @@ meter.stats-bar::-moz-meter-bar { background:currentColor; border-radius:9px; }
 }
 
 #stats-months .month-chart-head { grid-template-columns: minmax(0,16rem); }
+
+/* Scoreboard-inspired statistics dashboard; the drill-downs are secondary. */
+.view-statistics .page-heading { padding-block:14px 10px; align-items:baseline; gap:4px 12px; }
+.view-statistics .page-heading h1 { font-size:clamp(28px,4vw,47px); }
+.view-statistics #page-subtitle { display:none; }
+.view-statistics #journal-nav { margin-bottom:13px; }
+.stats-dashboard { display:grid; gap:10px; min-width:0; }
+.dash-hero,.dash-form { min-width:0; border:1px solid #334d61; border-radius:17px; }
+.dash-hero { display:grid; grid-template-columns:minmax(0, .88fr) minmax(0, 1fr); align-items:center; gap:clamp(10px,4vw,30px); padding:14px 18px; background:radial-gradient(ellipse at 12% 35%,#1b3d43 0%,transparent 65%),#102030; }
+.dash-ring { position:relative; width:100%; max-width:142px; aspect-ratio:1; justify-self:center; }
+.dash-ring svg { display:block; width:100%; height:100%; }
+.dash-ring-win { stroke:#80e1d3; }
+.dash-ring-loss { stroke:#f5a2ba; }
+.dash-ring-empty { stroke:#405566; }
+.dash-rate { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
+.dash-rate strong { font-size:clamp(25px,9vw,44px); font-weight:790; line-height:1; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
+.dash-rate span { font-size:clamp(.65rem,2.7vw,.81rem); color:#c0d0dc; line-height:1.2; margin-top:4px; }
+.dash-record { min-width:0; }
+.dash-scope { display:block; font-size:clamp(.88rem,3.8vw,1.15rem); line-height:1.22; overflow-wrap:anywhere; }
+.dash-context { margin:2px 0 0; color:var(--muted); line-height:1.35; font-size:.8rem; }
+.dash-ledger { display:flex; flex-wrap:wrap; gap:7px 14px; margin:9px 0 0; }
+.dash-count { display:flex; flex-direction:column-reverse; gap:2px; min-width:0; }
+.dash-count dt { font-size:.76rem; color:#d5e0e9; line-height:1.2; }
+.dash-count dd { margin:0; font-size:clamp(20px,6.6vw,32px); line-height:1; font-weight:760; font-variant-numeric:tabular-nums; }
+.dash-legend-win dd { color:#80e1d3; }
+.dash-legend-loss dd { color:#f5a2ba; }
+.dash-form { display:grid; gap:9px; align-content:start; padding:13px 15px; background:#152133; border-color:#384b64; }
+.dash-form-head { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:3px 8px; }
+.dash-form-head h3 { font-size:1.03rem; }
+.dash-delta { color:#a1e5d6; font-size:.8rem; line-height:1.3; font-weight:700; margin:0; }
+.dash-delta[data-direction="down"] { color:#f5a2ba; }
+.dash-delta[data-direction="equal"] { color:var(--muted); }
+.dash-form-label { display:flex; justify-content:space-between; gap:8px; font-size:.8rem; color:#dae5f0; line-height:1.3; margin-bottom:4px; }
+.dash-form-label strong { color:var(--ink); font-variant-numeric:tabular-nums; }
+.dash-tiles { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:4px; }
+.dash-tiles span { display:grid; place-items:center; border-radius:4px; min-height:20px; font-size:.7rem; font-weight:730; line-height:1; }
+.dash-win { color:#a1f2de; background:#235351; }
+.dash-loss { color:#ffb5c7; background:#5a354b; }
+.stats-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:11px 0 15px; align-items:start; }
+.stats-toolbar > select { font-size:.88rem; grid-column:2; grid-row:1; }
+#stats-filter-panel { grid-column:1; grid-row:1; padding-inline:10px; }
+#stats-filter-panel[open] { grid-column:1/-1; }
+#stats-filter-panel > summary { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:.88rem; font-weight:670; }
+#stats-filter-panel[open] > summary { width:calc(50% - 5px); }
+.stats-filter-body { padding-block:8px 12px; }
+.stats-filter-body .sport-scope { margin:0; }
+.stats-filter-body .stats-filters { max-width:none; }
+.stats-breakdown-title { color:#c3d0de; font-size:.88rem; letter-spacing:.015em; margin:0 0 8px; }
+#statistics .stats-preview-bars { display:none; }
+#statistics .stats-disclosure > summary { padding-block:11px; }
+@media (min-width:720px) {
+  .stats-dashboard { grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr); gap:12px; }
+  .dash-hero { min-height:180px; }
+  .dash-form { padding:16px 19px; }
+  .stats-toolbar { grid-template-columns:minmax(0,12rem) minmax(0,14rem); }
+  #stats-filter-panel[open] { grid-column:1/-1; }
+}
+
+.dash-hero:only-child { grid-column:1/-1; }
+.stats-breakdown-grid { display:grid; gap:9px; align-items:start; }
+#statistics .stats-breakdown-grid .insight-stack,
+#statistics .stats-breakdown-grid .stats-layout { display:contents; }
+#statistics .stats-breakdown-grid .stats-disclosure { margin:0; }
+@media (min-width:720px) {
+  .stats-breakdown-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .stats-breakdown-grid .stats-disclosure[open] { grid-column:1/-1; }
+}
