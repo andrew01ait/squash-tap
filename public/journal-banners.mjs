@@ -1,18 +1,16 @@
 import {language,t} from './locale.mjs';
-import {durationText} from './transfer-copy.mjs?v=17';
+import {durationText,tx,momentText,outcomeText} from './transfer-copy.mjs?v=17';
 import {rowWinner} from './interchange.mjs?v=0.16.0';
 
 const labels={
-  results:['Match record','Matchbilanz','Bilan des matchs','Balance de partidos'],
+  latest:['Latest matching result','Letztes passendes Ergebnis','Dernier résultat correspondant','Último resultado coincidente'],
+  results:['Match history','Partieverlauf','Historique des matchs','Historial de partidos'],
   players:['Player overview','Spielerübersicht','Vue des joueurs','Resumen de jugadores'],
   people:['Your player list','Deine Spielerliste','Votre liste de joueurs','Tu lista de jugadores'],
-  scoped:['Current result filters','Aktuelle Ergebnisfilter','Filtres de résultats actifs','Filtros actuales de resultados'],
-  played:['Matches','Partien','Matchs','Partidos'],
-  rate:['Win rate','Siegquote','Taux de victoire','Tasa de victorias'],
-  wins:['Wins','Siege','Victoires','Victorias'],
-  losses:['Losses','Niederlagen','Défaites','Derrotas'],
-  average:['Avg. match time','Ø Matchdauer','Durée moyenne','Duración media'],
-  timed:['Based on {0} recorded match times','Basis: {0} erfasste Matchzeiten','Sur {0} durées de match enregistrées','Según {0} duraciones registradas'],
+  noResults:['No matches fit these filters.','Keine Partien für diese Filter.','Aucun match ne correspond à ces filtres.','Ningún partido coincide con estos filtros.'],
+  open:['View match','Partie ansehen','Voir le match','Ver partido'],
+  against:['vs. {0}','gegen {0}','contre {0}','contra {0}'],
+  score:['Your side {0}, opponent {1}','Deine Seite {0}, Gegner {1}','Votre côté {0}, adversaire {1}','Tu lado {0}, rival {1}'],
   active:['Active players','Aktive Spieler','Joueurs actifs','Jugadores activos'],
   recent:['Played in last 30 days','In den letzten 30 Tagen gespielt','Ont joué ces 30 derniers jours','Jugaron en los últimos 30 días'],
   archived:['Archived','Archiviert','Archivés','Archivados'],
@@ -27,24 +25,6 @@ const svg=(tag,attrs)=>{
 };
 const graphic=()=>svg('svg',{viewBox:'0 0 120 120','aria-hidden':'true',focusable:'false'});
 const count=value=>new Intl.NumberFormat(language()).format(value);
-
-export function resultBannerRecord(rows=[]){
-  let won=0,lost=0;
-  for(const row of rows){const winner=rowWinner(row);if(winner===0)won++;else if(winner===1)lost++;}
-  const recorded=won+lost;
-  return {played:rows.length,won,lost,winRate:recorded?Math.round(won*100/recorded):null};
-}
-
-function winsGraphic(rate){
-  const box=el('div','journal-banner__graphic');
-  const chart=graphic();
-  const circle={cx:60,cy:60,r:48,pathLength:100,fill:'none','stroke-width':9};
-  chart.append(svg('circle',{...circle,class:rate===null?'journal-banner__ring-empty':'journal-banner__ring-loss'}));
-  if(rate>0)chart.append(svg('circle',{...circle,class:'journal-banner__ring-win',transform:'rotate(-90 60 60)','stroke-dasharray':rate+' '+(100-rate)}));
-  const readout=el('div','journal-banner__rate');
-  readout.append(el('strong','',rate===null?'—':new Intl.NumberFormat(language(),{style:'percent'}).format(rate/100)),el('span','',msg('rate')));
-  box.append(chart,readout);return box;
-}
 
 function playersGraphic(){
   const box=el('div','journal-banner__graphic journal-banner__graphic--people');
@@ -69,18 +49,35 @@ function metric(metrics,label,value,tone=''){
   group.append(el('dt','',label),el('dd','',value));metrics.append(group);
 }
 
-export function renderResultsBanner(container,{rows=[],scope,averageSeconds=null,timedCount=0}={}){
+export function renderResultsBanner(container,{row=null,scope,durationSeconds=null,onMatch}={}){
   if(!container)return;
-  const {played,won,lost,winRate}=resultBannerRecord(rows);
-  const ui=banner('results',msg('results'),scope||msg('scoped'),winsGraphic(winRate));
-  metric(ui.metrics,msg('played'),count(played));
-  metric(ui.metrics,msg('wins'),count(won),'win');
-  metric(ui.metrics,msg('losses'),count(lost),'loss');
-  if(timedCount>0&&Number.isFinite(averageSeconds)&&averageSeconds>=0){
-    metric(ui.metrics,msg('average'),durationText(Math.round(averageSeconds)),'duration');
-    ui.body.append(el('p','journal-banner__note',msg('timed',count(timedCount))));
+  const card=el('div','journal-banner journal-banner--results');
+  const body=el('div','journal-banner__body');
+  body.append(el('p','journal-banner__title',msg(row?'latest':'results')));
+  if(!row){
+    card.className+=' journal-banner--empty';
+    body.append(el('p','journal-banner__scope',msg('noResults')));
+    card.append(body);container.replaceChildren(card);return;
   }
-  container.replaceChildren(ui.card);
+  const won=rowWinner(row)===0;
+  card.dataset.outcome=won?'won':'lost';
+  const score=el('div','journal-banner__score');
+  const a=count(Number(row[11])), b=count(Number(row[12]));
+  const outcome=outcomeText(row);
+  score.setAttribute('role','img');score.setAttribute('aria-label',msg('score',a,b)+'. '+outcome);
+  const digits=el('strong','journal-banner__digits',a+'–'+b);
+  digits.setAttribute('aria-hidden','true');
+  score.append(digits,el('span','journal-banner__outcome',outcome));
+  const opponent=[row[5]||tx('Opponent'),row[0]==='3'&&row[25]==='doubles'?row[35]:''].filter(Boolean).join(' + ');
+  body.append(el('p','journal-banner__opponent',msg('against',opponent)));
+  const context=[momentText(row,7,false),scope,Number.isFinite(durationSeconds)?durationText(durationSeconds):''].filter(Boolean).join(' · ');
+  body.append(el('p','journal-banner__scope',context));
+  if(onMatch){
+    const button=el('button','quiet journal-banner__open',msg('open'));
+    button.type='button';button.addEventListener('click',()=>onMatch(row[1]));
+    body.append(button);
+  }
+  card.append(score,body);container.replaceChildren(card);
 }
 
 export function renderPlayersBanner(container,{active=0,recent=0,archived=0}={}){

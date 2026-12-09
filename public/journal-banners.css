@@ -6,7 +6,7 @@
   align-items:center;
   gap:clamp(9px,3vw,26px);
   min-width:0;
-  margin:0 0 14px;
+  margin:0;
   padding:clamp(12px,3vw,24px);
   border:1px solid #334d61;
   border-radius:17px;
@@ -24,12 +24,6 @@
 .journal-banner__note { font-size:.74rem; margin-top:8px; }
 .journal-banner__graphic { position:relative; width:100%; aspect-ratio:1; }
 .journal-banner__graphic svg { display:block; width:100%; height:100%; }
-.journal-banner__ring-win { stroke:var(--banner-accent); }
-.journal-banner__ring-loss { stroke:#f5a2ba; }
-.journal-banner__ring-empty { stroke:#405566; }
-.journal-banner__rate { position:absolute; inset:0; display:grid; place-content:center; text-align:center; }
-.journal-banner__rate strong { font-size:clamp(1.24rem,5.6vw,2.4rem); line-height:1; letter-spacing:-.065em; font-weight:790; font-variant-numeric:tabular-nums; }
-.journal-banner__rate span { color:#c0d0dc; font-size:clamp(.53rem,2.05vw,.8rem); margin:3px 4px 0; line-height:1.08; }
 .journal-banner__people-orbit { fill:#2d2941; stroke:#63547e; stroke-width:2; }
 .journal-banner__person-main,.journal-banner__person-extra { fill:none; stroke:var(--banner-accent); stroke-width:3.3; stroke-linecap:round; stroke-linejoin:round; }
 .journal-banner__person-extra { opacity:.63; }
@@ -38,7 +32,20 @@
 .journal-banner__metric dt { font-size:clamp(.70rem,2.3vw,.84rem); color:#d5e0e9; line-height:1.2; }
 .journal-banner__metric dd { margin:0; font-size:clamp(1.06rem,4.2vw,1.76rem); line-height:1.08; font-weight:760; font-variant-numeric:tabular-nums; }
 .journal-banner__metric--win dd,.journal-banner__metric--active dd { color:var(--banner-accent); }
-.journal-banner__metric--loss dd { color:#f5a2ba; }
-@media (max-width:380px) {
-  .journal-banner__metric--duration { flex-basis:100%; }
+
+.journal-banner--results {
+  --banner-accent:#a8d7ff;
+  --banner-glow:#243c56;
+  grid-template-columns:minmax(75px,clamp(75px,24vw,136px)) minmax(0,1fr);
 }
+.journal-banner--empty { grid-template-columns:minmax(0,1fr); }
+.journal-banner__score {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:5px; text-align:center; min-height:82px; padding:10px 5px;
+  border:1px solid #476075; border-radius:12px; background:#142a40;
+}
+.journal-banner__digits { font-size:clamp(1.38rem,7vw,2.95rem); font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.05em; }
+.journal-banner__outcome { font-size:.75rem; font-weight:700; line-height:1.2; color:#a0e9d8; overflow-wrap:anywhere; }
+.journal-banner--results[data-outcome="lost"] .journal-banner__outcome { color:#f5a2ba; }
+.journal-banner__opponent { margin:5px 0 0; line-height:1.27; font-weight:700; overflow-wrap:anywhere; }
+.journal-banner__open { margin-top:3px; min-height:44px; text-align:start; }

@@ -1,38 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resultBannerRecord,renderPlayersBanner,renderResultsBanner} from '../public/journal-banners.mjs';
+import {renderPlayersBanner,renderResultsBanner} from '../public/journal-banners.mjs';
+import {InsightNode} from './insight-dom.mjs';
 
-const match=(left,right,retired='')=>Object.assign([],{11:left,12:right,23:retired});
-function surface(){
-  const create=(tag)=>({tag, textContent:'', attributes:{}, children:[],
-    setAttribute(name,val){this.attributes[name]=val;},append(...nodes){this.children.push(...nodes);},
-    replaceChildren(...nodes){this.children=nodes;}});
-  globalThis.document={createElement:create,createElementNS:(_ns,tag)=>create(tag)};
-  return create('section');
+function withSurface(run){
+  const before=globalThis.document;
+  globalThis.document={createElement:tag=>new InsightNode(tag),createElementNS:(_,tag)=>new InsightNode(tag)};
+  try{run(new InsightNode('section'));}
+  finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
 }
-const texts=node=>[node.textContent,...node.children.flatMap(texts)].filter(Boolean);
-const withRole=(node,role)=>node.attributes[role]!==undefined||node.children.some(child=>withRole(child,role));
-
-test('results use the supplied scope and count retirement outcomes as elsewhere in the journal',()=>{
-  const rows=[match(3,0),match(1,3),match(2,1,'me')];
-  assert.deepEqual(resultBannerRecord(rows),{played:3,won:1,lost:2,winRate:33});
-  const container=surface();
-  renderResultsBanner(container,{rows,scope:'Squash · Singles',averageSeconds:925.5,timedCount:2});
-  const readout=texts(container);
-  for(const entry of ['33%','Squash · Singles','15 min 26 s','Based on 2 recorded match times']) assert.ok(readout.includes(entry),entry);
-  assert.ok(withRole(container,'aria-hidden'));
+const allText=node=>node.all().map(x=>x.label).filter(Boolean);
+const row=()=>Object.assign(Array(36).fill(''),{0:'3',1:'latest',2:'2026-12-09',5:'Rival A',11:'1',12:'2',25:'doubles',35:'Rival B'});
+test('Results banner shows the exact match, opponents, date and score with no aggregate statistic',()=>{
+  withSurface(container=>{
+    let opened=null;
+    renderResultsBanner(container,{row:row(),scope:'Padel · Doubles',durationSeconds:925,onMatch:id=>opened=id});
+    const texts=allText(container);
+    for(const entry of ['1–2','Lost','vs. Rival A + Rival B','Dec 9, 2026 · Padel · Doubles · 15 min 25 s'])assert.ok(texts.includes(entry),entry);
+    assert.equal(container.querySelector('.journal-banner__score').attributes['aria-label'],'Your side 1, opponent 2. Lost');
+    assert.doesNotMatch(container.textContent,/%|Win rate|Avg\. match time/);
+    container.querySelector('button').listeners.click();
+    assert.equal(opened,'latest');
+  });
 });
-
-test('zero matches do not imply a zero percent win rate or a run time',()=>{
-  const container=surface();
-  renderResultsBanner(container);
-  assert.ok(texts(container).includes('—'));
-  assert.ok(!texts(container).includes('0%'));
-  assert.ok(!texts(container).includes('Avg. match time'));
+test('retirement and empty Results do not invent duration or scores',()=>{
+  withSurface(container=>{
+    const retired=row();retired[11]='1';retired[12]='0';retired[23]='me';
+    renderResultsBanner(container,{row:retired});
+    assert.match(container.textContent,/Lost · You retired/);
+    assert.doesNotMatch(container.textContent,/min/);
+    renderResultsBanner(container,{row:null});
+    assert.match(container.textContent,/No matches fit these filters/);
+    assert.equal(container.querySelector('.journal-banner__score'),undefined);
+    assert.equal(container.querySelector('button'),undefined);
+  });
 });
-
-test('player banner distinguishes active, recently played and archived counts',()=>{
-  const container=surface();
-  renderPlayersBanner(container,{active:21,recent:7,archived:5,visible:1});
-  assert.deepEqual(texts(container),['Player overview','Your player list','Active players','21','Played in last 30 days','7','Archived','5']);
+test('Players banner keeps the active, recent and archived counts',()=>{
+  withSurface(container=>{
+    renderPlayersBanner(container,{active:21,recent:7,archived:5,visible:1});
+    assert.deepEqual(allText(container),['Player overview','Your player list','Active players','21','Played in last 30 days','7','Archived','5']);
+  });
 });

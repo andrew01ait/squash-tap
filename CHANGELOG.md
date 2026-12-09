@@ -1,5 +1,10 @@
 # Releases
 
+## Web journal · 2026-12-09 · Consistent headers and a distinct Results banner
+
+- Results, Statistics, Players, and the Files pages use the same title, expiry and tab layout.
+- Results highlights the latest result matching the active filters, with the match score, outcome and a direct link that preserves those filters. Statistics retains aggregate win rate, form and average match duration.
+
 ## Web journal · 2026-12-09 · Compare all games and close games
 
 - Compare win rates and won/lost counts for all completed squash games and the two-point subset. The overall record labels game and set counts as wins and losses rather than for and against.

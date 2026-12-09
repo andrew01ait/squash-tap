@@ -1,5 +1,5 @@
 import {paintDashboard} from './stats-dashboard.mjs?v=2';
-import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=1';
+import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=2';
 import {preview} from './insight-cards.mjs?v=1';
 import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
 import {formScopes,renderFormInsights} from './insights-form.mjs?v=4';
@@ -12,7 +12,7 @@ import {mountLanguage,language,t} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport,rowMode} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
-import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
+import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,matchDuration,newest,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
 import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=18';
 import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=17';
 
@@ -221,8 +221,14 @@ function renderResults(reset=true) {
   $('download').disabled=!selected.length;
   const mode=$('mode-select').value;
   const resultScope=[sportText($('sport-select').value),mode==='all'?null:modeText(mode)].filter(Boolean).join(' · ');
-  const timings=recordedTime(selected);
-  renderResultsBanner($('results-banner'),{rows:selected,scope:resultScope,averageSeconds:timings.averageSeconds,timedCount:timings.timed});
+  const latest=(byEvent()?newest(selected):selected)[0];
+  const timing=latest?matchDuration(latest):null;
+  renderResultsBanner($('results-banner'),{row:latest?exportNames(latest):null,scope:resultScope,
+    durationSeconds:timing&&!timing.outlier?Math.round(timing.milliseconds/1000):null,onMatch:id=>{
+      const index=selected.findIndex(row=>row[1]===id);
+      if(index<0)return;
+      resultPage=Math.floor(index/PAGE_SIZE);renderResults(false);focusResult(id);
+    }});
   if(reset) resultPage=0;
   const pages=Math.max(1,Math.ceil(selected.length/PAGE_SIZE));
   resultPage=Math.max(0,Math.min(resultPage,pages-1));
@@ -267,6 +273,11 @@ function renderResults(reset=true) {
   $('next-results').textContent=tx(eventSort?'Next page':'Older');
   $('prev-results').disabled=resultPage===0;$('next-results').disabled=resultPage>=pages-1;
 }
+function focusResult(id){
+  const detail=[...document.querySelectorAll('details.result')].find(card=>card.dataset.matchId===id);
+  if(!detail)return;
+  detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'start'});
+}
 function showMatches(id='*',role='all',matchId=null) {
   $('opponent-filter').value=id;$('role-filter').value=role;
   $('outcome-filter').value='all';$('from').value='';$('to').value='';
@@ -275,11 +286,8 @@ function showMatches(id='*',role='all',matchId=null) {
   resultPage=Math.floor(Math.max(0,index)/PAGE_SIZE);
   if(id!=='*') $('result-filters').open=true;
   showTab('results');renderResults(false);
-  if(matchId) {
-    for(const detail of document.querySelectorAll('details.result')) if(detail.dataset.matchId===matchId){
-      detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'start'});
-    }
-  } else {
+  if(matchId) focusResult(matchId);
+  else {
     $('history-heading').focus({preventScroll:true});$('history-heading').scrollIntoView({block:'start'});
   }
 }
@@ -453,6 +461,8 @@ function renderPeople() {
 function renderHeading() {
   const [title,subtitle]=snapshot?pageTitles[tabId]:['Match journal','Results from your watch'];
   $('page-title').textContent=tx(title);$('page-subtitle').textContent=tx(subtitle);
+  document.body.classList.toggle('journal-open',Boolean(snapshot));
+  $('page-subtitle').hidden=Boolean(snapshot);
   document.title='Keep Score · '+tx(title);
 }
 function showTab(id) {
@@ -464,7 +474,6 @@ function showTab(id) {
     tools.open=false;
   }
   const inStats=id==='statistics',scope=$('shared-sport-scope');
-  document.body.classList.toggle('view-statistics',inStats);
   const slot=inStats?$('stats-sport-slot'):id==='results'?$('results-sport-slot'):null;
   const target=slot||$('sport-scope-home').parentNode;
   if(scope.parentNode!==target){
