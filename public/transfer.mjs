@@ -1,3 +1,4 @@
+import {renderPeriodInsights} from './insights-period.mjs?v=1';
 import {paintDashboard} from './stats-dashboard.mjs?v=2';
 import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=2';
 import {preview} from './insight-cards.mjs?v=1';
@@ -36,7 +37,7 @@ let recentRanks=new Map();
 let matchCounts=new Map();
 let opponentIndex=new Map();
 let chartData=null, monthPage=0;
-const formSelection={},matchupSelection={};
+const formSelection={},matchupSelection={},periodSelection={};
 function updateStatsJump(){
   const nav=$('stats-jump');
   const short={
@@ -320,6 +321,8 @@ function renderStats(){
     $('stats-breakdowns').textContent=t('Explore the breakdowns','Details ansehen','Explorer les statistiques','Explorar los detalles');
   }
   renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:()=>{dashboard();updateStatsJump();}});
+  renderInsight('insights-period',renderPeriodInsights,{rows:filteredRows(saved,{event,eventFor}),
+    selection:periodSelection,partial:insightOptions.partial});
   renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,

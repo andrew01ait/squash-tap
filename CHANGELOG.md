@@ -1,5 +1,10 @@
 # Releases
 
+## Web journal · 2026-12-09 · Compare Statistics periods
+
+- Compare this month, recent calendar months, previous full months, or all time with two independent selectors. Win/loss counts, actual dates and arrows show the percentage-point difference without treating overlapping periods as independent.
+- Narrow-screen headings stay consistent across tabs in each supported language.
+
 ## Web journal · 2026-12-09 · Consistent headers and a distinct Results banner
 
 - Results, Statistics, Players, and the Files pages use the same title, expiry and tab layout.
