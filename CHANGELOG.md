@@ -1,5 +1,9 @@
 # Releases
 
+## Phone journal QR startup · 2026-12-09
+
+- Fixed a statistics rendering error that displayed a transfer failure after a successful QR scan.
+
 ## v0.23.17 · 2026-12-09 · direct APK code 58
 
 - Results shows matches played, wins, losses and win rate for the current filters. A player profile shows the head-to-head record against that player. More detailed statistics stay in the phone journal.
