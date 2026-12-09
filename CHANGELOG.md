@@ -1,5 +1,9 @@
 # Releases
 
+## Web journal · 2026-12-09 · Compare all games and close games
+
+- Compare win rates and won/lost counts for all completed squash games and the two-point subset. The overall record labels game and set counts as wins and losses rather than for and against.
+
 ## Web journal · 2026-12-09 · Results, Players and deeper squash analysis
 
 - Results and Players get their own visual overview banners. The Results and Statistics banners show average match duration from usable recorded timestamps.

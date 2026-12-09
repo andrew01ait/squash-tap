@@ -2,7 +2,7 @@ import {paintDashboard} from './stats-dashboard.mjs?v=2';
 import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=1';
 import {preview} from './insight-cards.mjs?v=1';
 import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
-import {formScopes,renderFormInsights} from './insights-form.mjs?v=3';
+import {formScopes,renderFormInsights} from './insights-form.mjs?v=4';
 import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
@@ -13,7 +13,7 @@ import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport,rowMode} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=17';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=18';
 import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=17';
 
 const $=id=>document.getElementById(id);

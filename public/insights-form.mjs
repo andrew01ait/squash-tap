@@ -32,6 +32,8 @@ const copy={
   twoPoint:['{0} of {1} completed games were decided by two points.','{0} von {1} abgeschlossenen Spielen wurden mit zwei Punkten Unterschied entschieden.','{0} jeux terminés sur {1} se sont joués à deux points.','{0} de {1} juegos terminados se decidieron por dos puntos.'],
   extended:['12–10 or longer','12:10 oder länger','12–10 ou plus','12–10 o más'],
   completed:['No completed game scores in this selection.','Keine abgeschlossenen Spielstände in dieser Auswahl.','Aucun score de jeu terminé dans cette sélection.','No hay marcadores de juegos terminados en esta selección.'],
+  allCompletedGames:['All completed games','Alle abgeschlossenen Spiele','Tous les jeux terminés','Todos los juegos terminados'],
+  closeGames:['Close games only','Nur knappe Spiele','Jeux serrés seulement','Solo juegos ajustados'],
   noClose:['No close games in this selection.','Keine knappen Spiele in dieser Auswahl.','Aucun jeu serré dans cette sélection.','No hay juegos ajustados en esta selección.'],
   closeWon:['{0}% of close games won','{0} % der knappen Spiele gewonnen','{0} % des jeux serrés gagnés','{0} % de juegos ajustados ganados'],
   breakdown:['Matches with close games','Partien mit knappen Spielen','Matchs avec des jeux serrés','Partidos con juegos ajustados'],
@@ -111,7 +113,7 @@ export function compareEvents(rows,eventFor=()=>'',locale='en') {
 }
 
 export function closeSquashGames(rows) {
-  let total=0,close=0,extended=0,won=0;
+  let total=0,totalWon=0,close=0,extended=0,won=0;
   const matches=[];
   for(const row of newest(rows)){
     if(rowSport(row)!=='squash')continue;
@@ -121,6 +123,7 @@ export function closeSquashGames(rows) {
       const [a,b]=pair;
       if(!finalScore(rules,false,a,b))return {kind:'unfinished',a,b};
       total++;
+      if(a>b)totalWon++;
       const high=Math.max(a,b),low=Math.min(a,b);
       if(high-low===2){
         if(a>b)won++;
@@ -132,7 +135,7 @@ export function closeSquashGames(rows) {
     const tight=games.filter(game=>game.kind==='close'||game.kind==='extended');
     if(tight.length)matches.push({row,games:tight});
   }
-  return {total,close,extended,twoPoint:close+extended,won,lost:close+extended-won,matches};
+  return {total,totalWon,totalLost:total-totalWon,close,extended,twoPoint:close+extended,won,lost:close+extended-won,matches};
 }
 
 function periodCard(period,heading,kind){
@@ -216,8 +219,10 @@ function closePanel(rows,onMatch,catalog){
   }
   const share=result.twoPoint?100*result.won/result.twoPoint:null;
   preview(summary,share===null?msg('noClose'):msg('closeWon',Math.round(share)),share);
-  if(share!==null)content.append(el('p',tx('{0} won · {1} lost',result.won,result.lost),'stats-time'));
-  content.append(el('p',msg('twoPoint',result.twoPoint,result.total),'stats-subline'));
+  const comparison=el('div',undefined,'stats-comparison-bars');
+  comparison.append(chartRow(msg('allCompletedGames'),100*result.totalWon/result.total,tx('{0} won · {1} lost',result.totalWon,result.totalLost)),
+    chartRow(msg('closeGames'),share,share===null?msg('noClose'):tx('{0} won · {1} lost',result.won,result.lost),'previous'));
+  content.append(comparison,el('p',msg('twoPoint',result.twoPoint,result.total),'stats-subline'));
   if(!result.twoPoint)return card;
   const details=el('details',undefined,'insight-disclosure');
   details.append(el('summary',msg('breakdown')));

@@ -49,6 +49,7 @@ test('squash counts only completed games, separating 11–9 from extended play',
   const result=closeSquashGames([a,b,c,tennis]);
   assert.deepEqual([result.total,result.close,result.extended,result.twoPoint],[5,2,2,4]);
   assert.deepEqual([result.won,result.lost],[2,2]);
+  assert.deepEqual([result.totalWon,result.totalLost],[2,3]);
   assert.deepEqual(result.matches[0].games.map(x=>x.kind),['close']);
   assert.deepEqual(result.matches[1].games.map(x=>x.kind),['close','extended','extended']);
 });
@@ -92,6 +93,9 @@ test('form renders filtered match data, an all-event comparison, and collapsed c
     assert.ok(all.some(e=>e.textContent==='League'));
     assert.ok(all.some(e=>e.textContent==='Shown across events, ignoring the event filter above.'));
     assert.ok(all.some(e=>e.textContent==='50% of close games won'));
+    assert.ok(all.some(e=>e.textContent==='All completed games'));
+    assert.ok(all.some(e=>e.textContent==='Close games only'));
+    assert.equal(all.filter(e=>e.className==='stats-chart-row'&&e.textContent.includes('1 won · 1 lost')).length,2);
     assert.ok(all.some(e=>e.textContent==='Completed best-of-five matches: 0'));
     const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Matches with close games');
     assert.equal(heatmap.querySelectorAll('.stats-game-tile').length,0);

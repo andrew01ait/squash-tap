@@ -134,7 +134,7 @@ function balanceMetrics(rows,totals,sport) {
   if(sport==='all') return metrics;
   const nested=sport==='tennis'||sport==='padel';
   const score=(title,own,opposing)=>({title:tx(title),own,opposing,
-    counts:own+' – '+opposing,note:tx('For · against')});
+    counts:tx('{0} won · {1} lost',own,opposing)});
   metrics.push(score(nested?'Sets':'Games',totals.setsFor,totals.setsAgainst));
   if(nested) metrics.push(score('Games',totals.gamesFor,totals.gamesAgainst));
   const points=pointSummary(rows,totals);
