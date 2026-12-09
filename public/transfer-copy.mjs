@@ -2,6 +2,7 @@ import {language, t} from './locale.mjs';
 import {rowWinner, localMoment} from './interchange.mjs?v=0.16.0';
 
 const messages = {
+  "Details & sharing": ["Details & Teilen", "Détails et partage", "Detalles y opciones para compartir"],
   "Event": ["Veranstaltung", "Événement", "Evento"],
   "New event": ["Neue Veranstaltung", "Nouvel événement", "Nuevo evento"],
   "No event": ["Ohne Veranstaltung", "Sans événement", "Sin evento"],

@@ -1,9 +1,8 @@
 import {downloadHeadToHeadCard,downloadResultCard,shareResultCard} from './result-card.mjs?v=6';
-import {scoreValue} from './match-sheet.mjs?v=2';
 import {rowSport,rowMode,rowRules,scorePairs,finalScore,details,SPORTS,sportMarkup} from './sports.mjs?v=0.16.3';
 import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
 import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=10';
-import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=14';
+import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=16';
 import {language} from './locale.mjs';
 export {newest};
 const $=id=>document.getElementById(id);
@@ -31,11 +30,9 @@ export function pointSummary(rows,totals) {
   const note=totals.unknownPointMatches?tx('Unknown points omitted in {0} matches.',totals.unknownPointMatches):'';
   return {value,note,known:true};
 }
-function playerLine(name,score,side,won) {
-  const line=node('span',undefined,'competitor '+side);
-  const total=node('b');
-  total.append(scoreValue(score,won));
-  line.append(node('span',name),total);return line;
+function playerLine(name,score,won) {
+  const line=node('span',undefined,'competitor'+(won?' winner':''));
+  line.append(node('span',name),node('b',score));return line;
 }
 function tennisPoints(a,b) { return a>=3&&b>=3?(a>b?'AD':'40'):['0','15','30','40'][Math.min(a,3)]; }
 export function resultCard(row,opponent,myName=tx('Me')) {
@@ -60,7 +57,7 @@ export function resultCard(row,opponent,myName=tx('Me')) {
     meta.append(time);
   }
   const teams=node('span',undefined,'match-teams');
-  teams.append(playerLine(mine,row[11],'mine',won),playerLine(other,row[12],'other',!won));
+  teams.append(playerLine(mine,row[11],won),playerLine(other,row[12],!won));
   const badge=node('span',undefined,'outcome');
   const mark=node('span',won?'✓':'×','outcome-icon');mark.setAttribute('aria-hidden','true');
   badge.append(mark,node('span',tx(won?'Won':'Lost')));
@@ -68,8 +65,8 @@ export function resultCard(row,opponent,myName=tx('Me')) {
   summary.append(badge,meta,teams);
   card.append(summary);
   const detail=node('div',undefined,'result-detail');
-  detail.append(node('p',tx('Best of {0}',row[6])+' · '+tx('Match {0}',row[3]),'muted'));
   const sheet=node('table',undefined,'score-sheet');
+  sheet.append(node('caption',tx(rules.nested?'Set scores':'Game scores')));
   const head=sheet.createTHead().insertRow(),body=sheet.createTBody();
   for(const title of [tx(rules.nested?'Set':'Game'),mine,other]){
     const cell=node('th',title);cell.scope='col';head.append(cell);
@@ -80,7 +77,9 @@ export function resultCard(row,opponent,myName=tx('Me')) {
     const period=node('th',tie?tx('Match tie-break'):String(i+1));period.scope='row';line.append(period);
     for(const [value,opposing] of [[a,b],[b,a]]){
       const cell=line.insertCell();
-      cell.append(scoreValue(value,complete&&value>opposing));
+      const winner=complete&&value>opposing;
+      cell.append(node(winner?'strong':'span',value));
+      if(winner) cell.append(node('span',' '+tx('Won'),'sr-only'));
     }
     const more=[];
     if(gameDetails[i][2]>=0) more.push('TB '+gameDetails[i][2]+' – '+gameDetails[i][3]);
@@ -100,16 +99,17 @@ export function resultCard(row,opponent,myName=tx('Me')) {
   if(pairs.length) detail.append(sheet);
   const times=node('dl',undefined,'timing');
   statRow(times,tx('Start'),momentText(row,7,'required'));statRow(times,tx('End'),momentText(row,8,'required'));
-  statRow(times,tx('Duration'),shownDuration);
-  detail.append(times);
-  const actions=node('div',undefined,'result-actions');
+  const actions=node('div',undefined,'result-actions');detail.append(actions);
+  const extra=node('details',undefined,'result-extra');
+  extra.append(node('summary',tx('Details & sharing')),
+    node('p',tx('Best of {0}',row[6])+' · '+tx('Match {0}',row[3]),'muted'),times);
   const sharing=node('div',undefined,'actions result-sharing');
   for(const [title,action] of [['Download result card',downloadResultCard],['Share result card',shareResultCard]]) {
     const b=node('button',tx(title),'secondary');
     b.addEventListener('click',async()=>{b.disabled=true;try{await action(row,opponent,myName);}catch(e){if(e.name!=='AbortError')alert(errorText('image'));}finally{b.disabled=false;}});
     sharing.append(b);
   }
-  actions.append(sharing);detail.append(actions);card.append(detail);return card;
+  extra.append(sharing);detail.append(extra);card.append(detail);return card;
 }
 function metric(parent,title,value,note) {
   const article=node('article',undefined,'metric');

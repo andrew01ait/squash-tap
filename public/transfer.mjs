@@ -6,8 +6,8 @@ import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=15';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=15';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=16';
+import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=16';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -140,37 +140,23 @@ function showEventName() {
 }
 function renderMatchNotes(card,actions,id) {
   const notes=notesForMatch(id);
-  const present=!sameMatchNotes(notes,EMPTY_MATCH_NOTES);
+  const present=Boolean(notes.text||notes.event);
   const editable=!sent&&!sending&&snapshot.matchNotes!==undefined&&originals.has(id);
   if(notes.event) card.querySelector('.match-meta').append(node('span',notes.event,'match-event'));
-  if(!present&&!editable) return;
-  const panel=node('div',undefined,'match-note-panel');
-  if(present){
-    const details=node('dl',undefined,'match-note-details');
-    for(const [key,label] of [['event','Event'],['text','Note']]){
-      if(!notes[key]) continue;
-      const field=node('div');
-      field.append(node('dt',tx(label)),node('dd',notes[key]));
-      details.append(field);
-    }
-    panel.append(details);
+  if(notes.text){
+    const note=node('div',undefined,'match-note-panel');
+    note.append(node('h4',tx('Note')),node('p',notes.text));
+    actions.before(note);
   }
   if(editable){
-    const buttons=node('div',undefined,'actions note-actions');
-    const edit=node('button',undefined,'journal-primary note-action');
-    if(!present) {
-      const plus=node('span','+','note-add-mark');plus.setAttribute('aria-hidden','true');edit.append(plus);
-    }
-    edit.append(node('span',tx(present?'Edit match notes':'Add match notes')));
-    edit.type='button';edit.onclick=()=>openNotesEditor(id);buttons.append(edit);
+    const edit=node('button',tx(present?'Edit match notes':'Add match notes'),'secondary note-action');
+    edit.type='button';edit.onclick=()=>openNotesEditor(id);actions.append(edit);
     if(pendingNotes.has(id)){
       const discard=node('button',tx('Discard note edit'),'journal-discard');discard.type='button';
       discard.onclick=()=>{pendingNotes.delete(id);refreshNoteResult(id);};
-      buttons.append(discard);
+      actions.append(discard);
     }
-    panel.append(buttons);
   }
-  actions.before(panel);
 }
 function renderResults(reset=true) {
   const list=$('result-list'),context=contextRows();
@@ -207,13 +193,11 @@ function renderResults(reset=true) {
     const r=exportNames(row),card=resultCard(r,r[5]||tx('Opponent'),ownerName());
     const actions=card.querySelector('.result-actions'),id=row[1];
     if(!sent&&!sending&&(snapshot.supportsResultEdits||!originals.has(id))){
-      const edits=node('div',undefined,'actions result-edits');
-      const edit=node('button',tx('Edit result'),'secondary');edit.type='button';edit.onclick=()=>openEntry(row);edits.append(edit);
+      const edit=node('button',tx('Edit result'),'secondary');edit.type='button';edit.onclick=()=>openEntry(row);actions.append(edit);
       if(pendingResults.has(id)){
         const undo=node('button',tx('Discard change'),'journal-discard');undo.type='button';
-        undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};edits.append(undo);
+        undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};actions.append(undo);
       }
-      actions.prepend(edits);
     }
     renderMatchNotes(card,actions,id);
     if((pendingResults.has(id)||pendingNotes.has(id))&&!sent)card.querySelector('.match-meta').append(node('span',tx('Staged'),'entry-queued'));

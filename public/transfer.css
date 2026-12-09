@@ -344,3 +344,42 @@ footer { margin-top: clamp(24px,4vw,44px); border-top: 1px solid var(--line); pa
   .result-sharing > button { flex: 1 1 8rem; }
   .entry-actions > button { flex: 1 1 auto; }
 }
+
+/* The journal uses one accent for navigation; result color is reserved for the outcome. */
+#journal-nav > button, #journal-tools > summary { color: var(--muted); }
+#journal-nav > button.selected, #journal-tools.active > summary { color: var(--ink); }
+#journal-nav > button.selected::after, #journal-tools.active > summary::before { background: var(--menu-results); }
+.files-menu button[data-menu-colour], #workspace section[data-menu-colour] h2 { color: var(--ink); }
+.sport-scope label:first-child > span { color: inherit; }
+.result-summary { grid-template-columns: max-content minmax(0,1fr) 10px; grid-template-areas: "outcome meta arrow" "teams teams teams"; gap: 7px 10px; align-items: start; border-inline-start: 0; }
+.result-summary::after { margin-top: 9px; }
+.match-sport { font-size: 13px; }
+.match-meta > .match-duration, .match-event { font-size: 12px; }
+.match-event { color: var(--muted); margin-top: 2px; }
+.match-teams { gap: 4px; padding-top: 3px; }
+.competitor { padding-inline-start: 0; border: 0; }
+.competitor > span { font-size: 16px; }
+.competitor b { color: var(--muted); min-width: 1.5ch; text-align: end; }
+.competitor.winner b { color: var(--ink); }
+.result-detail { padding-top: 11px; }
+.score-sheet caption { text-align: start; font-weight: 700; font-size: 14px; padding-bottom: 5px; }
+.score-sheet thead th:first-child, .score-sheet tbody th { width: 21%; }
+.score-sheet td > span:not(.sr-only) { color: var(--muted); }
+.score-sheet td > strong { color: var(--ink); font-weight: 750; }
+.match-note-panel { display: block; margin-top: 10px; padding: 5px 0 0; border: 0; background: transparent; }
+.match-note-panel h4 { font-size: 13px; color: var(--muted); }
+.match-note-panel p { margin-top: 2px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.result-actions { display: flex; flex-wrap: wrap; margin-top: 10px; padding-top: 0; border: 0; }
+.result-actions:empty { display: none; }
+.result-actions > button { padding-inline: 10px; font-size: 14px; flex: 0 1 auto; }
+.result-extra { border-top: 1px solid var(--line); margin-top: 8px; }
+.result-extra > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: 14px; color: var(--muted); }
+.result-extra > summary::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-inline-end: 4px; }
+.result-extra[open] > summary::after { transform: rotate(225deg); }
+.result-extra > p { font-size: 13px; }
+.result-extra .timing { margin: 6px 0; }
+.result-extra .result-sharing { margin-top: 8px; }
+@media (min-width: 610px) {
+  .result-summary { grid-template-columns: max-content minmax(90px,.8fr) minmax(0,1.5fr) 10px; grid-template-areas: "outcome meta teams arrow"; column-gap: 14px; align-items: center; }
+  .result-summary::after { margin-top: 0; }
+}

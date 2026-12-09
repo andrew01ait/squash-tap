@@ -1,5 +1,9 @@
 # Releases
 
+## Phone journal result cards · 2026-12-09
+
+- Made the match score and game breakdown easier to scan on phones. Editing actions share one style; timing and sharing sit behind a details control.
+
 ## Phone journal QR startup · 2026-12-09
 
 - Fixed a statistics rendering error that displayed a transfer failure after a successful QR scan.
