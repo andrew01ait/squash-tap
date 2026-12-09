@@ -1,3 +1,4 @@
+import {journalAction} from './journal-icons.mjs?v=1';
 import {downloadHeadToHeadCard,downloadResultCard,shareResultCard} from './result-card.mjs?v=6';
 import {rowSport,rowMode,rowRules,scorePairs,finalScore,details,SPORTS,sportMarkup} from './sports.mjs?v=0.16.3';
 import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
@@ -101,11 +102,11 @@ export function resultCard(row,opponent,myName=tx('Me')) {
   statRow(times,tx('Start'),momentText(row,7,'required'));statRow(times,tx('End'),momentText(row,8,'required'));
   const actions=node('div',undefined,'result-actions');detail.append(actions);
   const extra=node('details',undefined,'result-extra');
-  extra.append(node('summary',tx('Details & sharing')),
+  extra.append(journalAction(node('summary'),tx('Details & sharing'),'folder'),
     node('p',tx('Best of {0}',row[6])+' · '+tx('Match {0}',row[3]),'muted'),times);
   const sharing=node('div',undefined,'actions result-sharing');
   for(const [title,action] of [['Download result card',downloadResultCard],['Share result card',shareResultCard]]) {
-    const b=node('button',tx(title),'secondary');
+    const b=journalAction(node('button',undefined,'secondary'),tx(title),title.startsWith('Download')?'download':'share');
     b.addEventListener('click',async()=>{b.disabled=true;try{await action(row,opponent,myName);}catch(e){if(e.name!=='AbortError')alert(errorText('image'));}finally{b.disabled=false;}});
     sharing.append(b);
   }
@@ -196,7 +197,7 @@ function renderHeadToHead(meetings,totals,{sport,mode='all',opponent,ownerName,r
   const format=new Intl.DateTimeFormat(language(),{month:'short',year:'numeric',timeZone:'UTC'});
   const months=[...monthlyStatistics(meetings).records].sort(([a],[b])=>b-a)
     .map(([month,summary])=>[monthLabel(month,format),summary]);
-  const download=node('button',tx('Download head-to-head card'),'secondary');
+  const download=journalAction(node('button',undefined,'secondary'),tx('Download head-to-head card'),'download');
   download.type='button';
   const status=node('p','','muted');
   status.setAttribute('role','status');

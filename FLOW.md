@@ -235,3 +235,6 @@ Time statistics use elapsed time between the recorded start and finish. The dura
 ## Pairing and removing devices
 
 Use the same ten-character code for every player watch. Each receiving watch opens Live sharing & referee → Join with watch code. A referee scans the dedicated phone QR. In a new v0.20.0 room the host opens Live sharing & referee → Share with watches → Connected devices, matches the short device identifier, selects a device and confirms Remove device. Refresh obtains the latest contact times. The referee page shows its identifier below the match and a player watch shows its identifier in Live sharing & referee. Offline devices can still display cached scores. A removed device cannot fetch updates or upload buffered points when it next connects. Disabling new joins closes new watch admissions. Rooms created before v0.20.0 keep the previous sharing controls.
+
+### Phone journal buttons
+Use one filled primary button for the next important action, outlined buttons for editing, notes, sharing and downloads, and quiet controls for navigation or optional actions. Red is reserved for destructive actions or errors. Use the same 44 px minimum target and outline icons with visible text labels. Icons are hidden from assistive technology so labels are not announced twice.

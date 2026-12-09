@@ -1,5 +1,9 @@
 # Releases
 
+## Phone journal action styling · 2026-12-09
+
+- Unified primary, secondary and destructive buttons across the phone journal. Added consistent outline icons with visible labels for common actions.
+
 ## Phone journal result cards · 2026-12-09
 
 - Made the match score and game breakdown easier to scan on phones. Editing actions share one style; timing and sharing sit behind a details control.

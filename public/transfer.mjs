@@ -1,3 +1,4 @@
+import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
 import {mountResultEditor} from './result-editor.mjs?v=3';
 import {entryChanges} from './result-entry.mjs?v=2';
@@ -6,7 +7,7 @@ import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=16';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=17';
 import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=16';
 
 const $=id=>document.getElementById(id);
@@ -149,10 +150,10 @@ function renderMatchNotes(card,actions,id) {
     actions.before(note);
   }
   if(editable){
-    const edit=node('button',tx(present?'Edit match notes':'Add match notes'),'secondary note-action');
+    const edit=journalAction(node('button',undefined,'secondary note-action'),tx(present?'Edit match notes':'Add match notes'),'note');
     edit.type='button';edit.onclick=()=>openNotesEditor(id);actions.append(edit);
     if(pendingNotes.has(id)){
-      const discard=node('button',tx('Discard note edit'),'journal-discard');discard.type='button';
+      const discard=journalAction(node('button',undefined,'journal-discard'),tx('Discard note edit'),'close');discard.type='button';
       discard.onclick=()=>{pendingNotes.delete(id);refreshNoteResult(id);};
       actions.append(discard);
     }
@@ -193,9 +194,9 @@ function renderResults(reset=true) {
     const r=exportNames(row),card=resultCard(r,r[5]||tx('Opponent'),ownerName());
     const actions=card.querySelector('.result-actions'),id=row[1];
     if(!sent&&!sending&&(snapshot.supportsResultEdits||!originals.has(id))){
-      const edit=node('button',tx('Edit result'),'secondary');edit.type='button';edit.onclick=()=>openEntry(row);actions.append(edit);
+      const edit=journalAction(node('button',undefined,'secondary'),tx('Edit result'),'edit');edit.type='button';edit.onclick=()=>openEntry(row);actions.append(edit);
       if(pendingResults.has(id)){
-        const undo=node('button',tx('Discard change'),'journal-discard');undo.type='button';
+        const undo=journalAction(node('button',undefined,'journal-discard'),tx('Discard change'),'close');undo.type='button';
         undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};actions.append(undo);
       }
     }
@@ -255,7 +256,7 @@ function renderDraft() {
   const conflictingOpponent=changeCurrent&&pendingResults.has(snapshot.currentMatchId)&&pendingResults.get(snapshot.currentMatchId)[4]!==current;
   const edits=[pendingResults.size?tx('Results ready to send: {0}',pendingResults.size):'',pendingNotes.size?tx('Match notes ready to send: {0}',pendingNotes.size):'',names?tx('These names or assignments have been edited.'):'',importCsv?tx('CSV results ready to send: {0}',importRows.length):''].filter(Boolean).join(' ');
   $('changes').textContent=sent?tx('Changes sent.'):renaming?tx('Save or cancel the open name edit before sending.'):conflictingOpponent?tx('Choose the same opponent in Players and in the edited result.'):edits||tx('No changes prepared.');
-  $('send').textContent=tx(renaming?'Review name':'Send changes');
+  journalAction($('send'),tx(renaming?'Review name':'Send changes'),renaming?'edit':'upload');
   $('send').disabled=sent||sending||!renaming&&(!modified||invalidOwnName||conflictingOpponent);
   $('add-result').disabled=sent||sending;
   $('editor-upgrade').hidden=!!snapshot.supportsResultEdits||!originals.size;
@@ -290,7 +291,7 @@ function renderImportGames() {
   if(shown.length<importRows.length)preview.append(node('p',tx('Showing the first {0} of {1} matches.',shown.length,importRows.length),'muted'));
 }
 function makeAction(text,style,fn) {
-  const b=node('button',tx(text),style);b.type='button';b.disabled=sent||sending;
+  const b=journalAction(node('button',undefined,style),tx(text),journalIconFor[text]);b.type='button';b.disabled=sent||sending;
   b.addEventListener('click',()=>tryAction(fn));return b;
 }
 function applied() {editPerson=null;editValue='';fillPlayers();renderPeople();renderResults(false);renderStats();renderDraft();setNotice('Changes prepared for your watch.');}
@@ -368,7 +369,11 @@ function showTab(id) {
 }
 function renderLanguage() {
   document.documentElement.lang=language();
-  for(const el of document.querySelectorAll('[data-i]')) el.textContent=tx(el.dataset.i);
+  for(const el of document.querySelectorAll('[data-i]')) {
+    const label=tx(el.dataset.i),icon=journalIconFor[el.dataset.i];
+    if(icon&&el.matches('button,summary')) journalAction(el,label,icon);
+    else el.textContent=label;
+  }
   for(const el of document.querySelectorAll('[data-placeholder]')) el.placeholder=tx(el.dataset.placeholder);
   for(const el of document.querySelectorAll('[data-aria]')) el.setAttribute('aria-label',tx(el.dataset.aria));
   renderHeading();renderNotice();

@@ -383,3 +383,25 @@ footer { margin-top: clamp(24px,4vw,44px); border-top: 1px solid var(--line); pa
   .result-summary { grid-template-columns: max-content minmax(90px,.8fr) minmax(0,1.5fr) 10px; grid-template-areas: "outcome meta teams arrow"; column-gap: 14px; align-items: center; }
   .result-summary::after { margin-top: 0; }
 }
+
+/* Journal controls: primary to advance, outlined for alternatives, quiet for navigation. */
+:root { --action-ink: #12282a; --action-fill: #8ee0da; --action-stroke: #52677b; --action-radius: 8px; }
+button { min-height: 44px; border-radius: var(--action-radius); }
+button, button.journal-primary, button.people-action { background-color: var(--action-fill); color: var(--action-ink); }
+button.secondary { background: transparent; color: var(--ink); border-color: var(--action-stroke); }
+button.quiet { color: var(--muted); }
+.journal-icon-action { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+.journal-icon-action .journal-action-label { min-width: 0; overflow-wrap: anywhere; }
+.journal-icon { flex: 0 0 1.05rem; width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#journal-nav > button.journal-icon-action, #journal-tools > summary.journal-icon-action { color: var(--muted); background: transparent; }
+#journal-nav > button.selected, #journal-tools.active > summary { color: var(--ink); }
+.files-menu > button.journal-icon-action { display: flex; justify-content: flex-start; background: transparent; color: var(--ink); }
+.result-extra > summary.journal-icon-action { justify-content: flex-start; }
+.result-extra > summary::after { margin-left: auto; }
+@media (max-width: 540px) {
+  #journal-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; }
+  #journal-nav > button.journal-icon-action, #journal-tools > summary.journal-icon-action { flex-direction: column; gap: 3px; width: 100%; padding-inline: 2px; line-height: 1.2; text-align: center; }
+  #journal-tools > summary { height: 100%; }
+  #journal-tools > summary::after { display: none; }
+  .result-actions > button { flex: 1 1 8rem; }
+}
