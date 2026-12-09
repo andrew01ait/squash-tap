@@ -11,9 +11,9 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=23">
+  <link rel="stylesheet" href="/transfer.css?v=24">
   <link rel="stylesheet" href="/journal-banners.css?v=2">
-  <script type="module" src="/transfer.mjs?v=28"></script>
+  <script type="module" src="/transfer.mjs?v=29"></script>
 </head>
 <body>
 <main>
@@ -49,7 +49,7 @@
     </div>
 
     <section id="results" data-menu-colour="results" aria-labelledby="history-heading">
-      <div id="results-banner"></div>
+      <div class="journal-overview"><div id="results-banner"></div><div id="recent-results"></div></div>
       <div id="results-sport-slot"></div>
       <div class="results-layout">
         <details id="result-filters" class="disclosure filter-panel">
@@ -152,7 +152,7 @@
     </section>
 
     <section id="opponents" data-menu-colour="players" aria-label="Players" data-aria="Players" hidden>
-      <div id="players-banner"></div>
+      <div class="journal-overview"><div id="players-banner"></div><div id="recent-opponents" class="recent-opponents"></div></div>
       <div class="roster-layout">
         <div class="roster-editor">
           <div id="your-name-section" class="profile" hidden>

@@ -600,3 +600,54 @@ meter.stats-bar::-moz-meter-bar { background:currentColor; border-radius:9px; }
 #stats-period-comparison .stats-comparison-bars > p { grid-column:1/-1; }
 #stats-period-comparison .stats-comparison-bars [data-direction="up"] { color:#a0e9d8; font-weight:750; }
 #stats-period-comparison .stats-comparison-bars [data-direction="down"] { color:#f5a2ba; font-weight:750; }
+
+.journal-overview { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:10px; margin-bottom:13px; }
+.journal-overview > div { min-width:0; }
+.journal-overview > div:empty { display:none; }
+.journal-overview #results-banner,.journal-overview #players-banner { margin:0; }
+@media (min-width:780px) {
+  .journal-overview { grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); }
+}
+.recent-results,.recent-opponents { min-width:0; border:1px solid #3c5269; border-radius:17px; padding:13px 15px; background:#152133; }
+.recent-opponents { background:#1b2234; border-color:#4c4665; }
+.recent-results-header,.recent-opponents-header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 9px; }
+.recent-results h3,.recent-opponents h3 { font-size:clamp(1rem,3.8vw,1.2rem); }
+.recent-results-window,.recent-results-note { color:var(--muted); font-size:.8rem; line-height:1.35; }
+.recent-results-summary { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 12px; margin-top:7px; }
+.recent-results-stat { min-width:0; font-size:.8rem; color:#d5e0e9; line-height:1.3; }
+.recent-results-stat strong { color:var(--ink); font-size:1.12rem; font-variant-numeric:tabular-nums; }
+.recent-results-delta { color:var(--muted); font-size:.8rem; font-weight:690; }
+.recent-results-delta[data-direction="up"] { color:#80e1d3; }
+.recent-results-delta[data-direction="down"] { color:#f5a2ba; }
+.recent-results-chart { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin:9px 0 6px; padding:0; list-style:none; }
+.recent-results-block { min-width:0; display:grid; gap:3px; }
+.recent-results-caption { font-size:.7rem; color:#d5e0e9; line-height:1.23; overflow-wrap:anywhere; }
+.recent-results-bar { appearance:none; border:0; width:100%; min-width:0; height:7px; background:var(--line); border-radius:10px; color:#86ceff; }
+.recent-results-bar::-webkit-progress-bar { background:var(--line); border-radius:10px; }
+.recent-results-bar::-webkit-progress-value { background:currentColor; border-radius:10px; }
+.recent-results-bar::-moz-progress-bar { background:currentColor; border-radius:10px; }
+.recent-results-block:last-child .recent-results-bar { color:#80e1d3; }
+.recent-opponents__header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 9px; }
+.recent-opponents__scope,.recent-opponents__note,.recent-opponents__empty,.recent-opponents__record {
+  color:var(--muted); font-size:.8rem; line-height:1.32; overflow-wrap:anywhere;
+}
+.recent-opponents__note { margin-top:7px; }
+.recent-opponents__empty { margin-top:8px; }
+.recent-opponents__list { list-style:none; padding:0; margin:7px 0 0; }
+.recent-opponents__row { display:grid; grid-template-columns:1.32rem minmax(0,1fr) max-content; align-items:center; gap:7px; padding:5px 0; border-top:1px solid #47445d; }
+.recent-opponents__rank { color:#d5b9eb; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.recent-opponents__info { display:grid; min-width:0; }
+.recent-opponents__name { min-width:0; text-align:start; overflow-wrap:anywhere; font-weight:710; color:var(--ink); }
+button.recent-opponents__name { padding:0 6px 0 0; min-height:44px; border:0; background:transparent; color:#e7d0fb; }
+button.recent-opponents__name::after { content:"›"; margin-inline-start:.45em; }
+.recent-opponents__rate { font-size:1.04rem; font-weight:760; color:#f1ddff; font-variant-numeric:tabular-nums; }
+.recent-opponents__highlights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+.recent-opponents__highlight { display:grid; min-width:0; padding:7px; border:1px solid #4c4665; border-radius:8px; }
+.recent-opponents__label { color:var(--muted); font-size:.75rem; line-height:1.2; overflow-wrap:anywhere; }
+.recent-opponents__highlight--highest .recent-opponents__label { color:#a0e9d8; }
+.recent-opponents__highlight--lowest .recent-opponents__label { color:#f5a2ba; }
+.recent-results-stat,.recent-results-caption { display:grid; gap:1px; }
+.recent-results-caption strong { color:var(--ink); font-size:.85rem; }
+.recent-results-stat { min-width:min(100%,108px); }
+.recent-results-block { grid-template-rows:1fr auto; }
+.recent-results-caption { grid-template-rows:1fr auto; }

@@ -1,5 +1,11 @@
 # Releases
 
+## Web journal · 2026-12-09 · Recent activity and matchups
+
+- Results adds a match-volume panel for the last four rolling weeks that follows the current result filters.
+- Players adds a 30-day breakdown of the most-played named opponents across sports, with meetings, wins, losses and win rate. Strongest and toughest recent matchups require at least three meetings; tapping an opponent opens the matching Results history.
+- The public landing page shows mobile previews of the three journal screens using fictional match data.
+
 ## Web journal · 2026-12-09 · Compare Statistics periods
 
 - Compare this month, recent calendar months, previous full months, or all time with two independent selectors. Win/loss counts, actual dates and arrows show the percentage-point difference without treating overlapping periods as independent.

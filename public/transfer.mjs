@@ -1,3 +1,5 @@
+import {renderRecentResults} from './journal-recent-results.mjs?v=1';
+import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
 import {renderPeriodInsights} from './insights-period.mjs?v=1';
 import {paintDashboard} from './stats-dashboard.mjs?v=2';
 import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=2';
@@ -215,7 +217,7 @@ function renderResults(reset=true) {
   $('filters-applied').textContent=active?tx('{0} selected',active):'';
   let selected;
   try {selected=visibleResults(context,f);} catch(err) {
-    $('results-banner').replaceChildren();
+    $('results-banner').replaceChildren();$('recent-results').replaceChildren();
     list.replaceChildren();$('filtered-summary').textContent=errorText(err);$('count').hidden=true;
     $('result-pages').hidden=true;$('download').disabled=true;return;
   }
@@ -230,6 +232,7 @@ function renderResults(reset=true) {
       if(index<0)return;
       resultPage=Math.floor(index/PAGE_SIZE);renderResults(false);focusResult(id);
     }});
+  renderRecentResults($('recent-results'),{rows:selected});
   if(reset) resultPage=0;
   const pages=Math.max(1,Math.ceil(selected.length/PAGE_SIZE));
   resultPage=Math.max(0,Math.min(resultPage,pages-1));
@@ -279,9 +282,9 @@ function focusResult(id){
   if(!detail)return;
   detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'start'});
 }
-function showMatches(id='*',role='all',matchId=null) {
+function showMatches(id='*',role='all',matchId=null,{from='',to=''}={}) {
   $('opponent-filter').value=id;$('role-filter').value=role;
-  $('outcome-filter').value='all';$('from').value='';$('to').value='';
+  $('outcome-filter').value='all';$('from').value=from;$('to').value=to;
   $('event-filter').value='all';
   const index=matchId?visibleResults(contextRows(),filters()).findIndex(r=>r[1]===matchId):0;
   resultPage=Math.floor(Math.max(0,index)/PAGE_SIZE);
@@ -411,7 +414,7 @@ function renderPeople() {
   const list=$('opponent-list'),query=searchKey($('player-search').value);
   const available=catalog.filter(e=>!e.archived||$('show-removed').checked);
   const order=$('player-sort').value;
-  const recentIds=playersInLast30Days(rows);
+  const now=new Date(),recentIds=playersInLast30Days(rows,now);
   const recent=$('played-recently').checked?recentIds:null;
   const filtered=available.filter(e=>(!recent||recent.has(e.id))&&(!query||searchKey(e.name).includes(query)));
   const people=sortPlayers(filtered,order,{recentRanks,matchCounts,opponentIndex},language());
@@ -419,6 +422,10 @@ function renderPeople() {
   const activePlayers=catalog.filter(e=>!e.archived);
   renderPlayersBanner($('players-banner'),{visible:people.length,active:activePlayers.length,
     recent:activePlayers.filter(e=>recentIds.has(e.id)).length,archived:catalog.length-activePlayers.length});
+  renderRecentOpponents($('recent-opponents'),{rows,catalog:directory,now,onOpponent:id=>{
+    $('sport-select').value='all';$('mode-select').value='all';monthPage=0;
+    renderStats();showMatches(id,'opponent',null,last30Days(now));
+  }});
   list.replaceChildren();
   $('player-count').textContent=query||recent?people.length+' / '+available.length:people.length;
   if(!people.length) list.append(node('p',tx(query?'No players match your search.':recent?'No players in the last 30 days.':catalog.length?'No active players.':'No saved players yet.'),'empty'));
