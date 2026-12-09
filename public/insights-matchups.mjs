@@ -1,3 +1,4 @@
+import {chartRow,disclosure,preview} from './insight-cards.mjs?v=1';
 import {statistics,rowWinner,localDate} from './interchange.mjs?v=0.16.0';
 import {rowMode,rowSport,rowRules} from './sports.mjs?v=0.16.3';
 import {newest} from './transfer-state.mjs?v=10';
@@ -5,9 +6,11 @@ import {language,t} from './locale.mjs';
 import {tx,sportText,modeText,momentText} from './transfer-copy.mjs?v=16';
 
 const copy={
-  opponents:['Opponent Lab','Gegneranalyse','Analyse des adversaires','Análisis de oponentes'],
+  shortOpp:['Head-to-head','Direkter Vergleich','Face-à-face','Cara a cara'],
+  shortDoubles:['Doubles','Doppel','Double','Dobles'],
+  opponents:['Against a specific opponent','Gegneranalyse','Analyse des adversaires','Análisis de oponentes'],
   opponent:['Opponent','Gegner','Adversaire','Oponente'],
-  pairs:['Doubles pairings','Doppelpaarungen','Équipes en double','Parejas de dobles'],
+  pairs:['Doubles partners and pairings','Doppelpaarungen','Équipes en double','Parejas de dobles'],
   partner:['Partner','Partner','Partenaire','Pareja'],
   scope:['Sport and mode','Sport und Modus','Sport et mode','Deporte y modalidad'],
   covered:['Based on the matches in this link. Other saved matches are not included.','Nur Partien aus diesem Link. Andere gespeicherte Partien sind nicht einbezogen.','Seuls les matchs de ce lien sont inclus.','Solo se incluyen los partidos de este enlace.'],
@@ -126,7 +129,6 @@ const element=(tag,label='',cls='')=>{
 };
 const labelFor=(catalog,id,fallback)=>catalog?.get?.(id)?.name||fallback;
 const note=label=>element('p',label,'insight-note');
-const title=(label)=>element('h3',label);
 const recordFromTotals=({won,lost,played})=>msg('count',won,lost,played);
 const record=rows=>{
   let wins=0;for(const row of rows)if(rowWinner(row)===0)wins++;
@@ -170,16 +172,19 @@ function recentList(rows,onMatch,caption){
   details.append(list);return details;
 }
 
-function renderOpponent(card,scopes,catalog,selection,onMatch,partial){
-  card.replaceChildren(title(msg('opponents')));
+function renderOpponent(card,scopes,catalog,selection,onMatch,partial,summary){
+  card.replaceChildren();
   if(partial)card.append(note(msg('covered')));
   const available=[...scopes.values()].sort((a,b)=>scopedLabel(a).localeCompare(scopedLabel(b),language()));
-  if(!available.length){card.append(note(msg('empty')));return;}
+  if(!available.length){preview(summary,msg('empty'));card.append(note(msg('empty')));return;}
   const scope=scopes.get(selection.opponentScope)||available[0];
   const options=[...scope.opponents.values()].sort((a,b)=>b.rows.length-a.rows.length||labelFor(catalog,a.id,a.fallback).localeCompare(labelFor(catalog,b.id,b.fallback),language()));
   const active=scope.opponents.get(selection.opponent)||options[0];
-  const controls=element('div','','insight-grid');
-  function rerender(index){renderOpponent(card,scopes,catalog,selection,onMatch,partial);card.querySelectorAll('select')[index]?.focus();}
+  const name=labelFor(catalog,active.id,active.fallback);
+  const total=statistics(active.rows);
+  preview(summary,name+' · '+tx('{0} won · {1} lost',total.won,total.lost),total.winRate);
+  const controls=element('div','','insight-grid stats-insight-controls');
+  function rerender(index){renderOpponent(card,scopes,catalog,selection,onMatch,partial,summary);card.querySelectorAll('select')[index]?.focus();}
   if(available.length>1) controls.append(optionControl(msg('scope'),available.map(o=>[o.key,scopedLabel(o)]),scope.key,v=>{selection.opponentScope=v;rerender(0);}));
   else controls.append(note(scopedLabel(scope)));
   controls.append(optionControl(msg('opponent'),options.map(o=>[o.id,labelFor(catalog,o.id,o.fallback)]),active.id,v=>{selection.opponent=v;rerender(available.length>1?1:0);}));
@@ -188,10 +193,13 @@ function renderOpponent(card,scopes,catalog,selection,onMatch,partial){
   if(!comparison)card.append(note(msg('min')));
   else{
     const {previous,recent,size,pointsImprovedDespiteFlatWins}=comparison;
-    const table=element('table','','insight-table');
+    const bars=element('div','','stats-comparison-bars');
+    bars.append(chartRow(msg('earlier',size),previous.winRate,recordFromTotals(previous),'previous'),
+      chartRow(msg('latest',size),recent.winRate,recordFromTotals(recent)));
+    card.append(bars);
+    const table=element('table','','insight-table stats-detail-table');
     tableHeader(table,['',msg('earlier',size),msg('latest',size),msg('change')]);
     const body=element('tbody');
-    rowOf(body,msg('record'),[recordFromTotals(previous),recordFromTotals(recent),'—']);
     rowOf(body,msg('wins'),[pct(previous.winRate),pct(recent.winRate),signed(100*(recent.won-previous.won)/size)+' pp']);
     if(['tennis','padel'].includes(scope.sport))rowOf(body,msg('setMargin'),[signed(previous.setMargin),signed(recent.setMargin),signed(delta(recent.setMargin,previous.setMargin))]);
     rowOf(body,msg('gameMargin'),[signed(previous.gameMargin),signed(recent.gameMargin),signed(delta(recent.gameMargin,previous.gameMargin))]);
@@ -202,7 +210,6 @@ function renderOpponent(card,scopes,catalog,selection,onMatch,partial){
     if(previous.pointCount<size||recent.pointCount<size)card.append(note(msg('recordedOnly')));
     if(previous.gameCount<size||recent.gameCount<size)card.append(note(msg('gamesRecordedOnly')));
   }
-  const name=labelFor(catalog,active.id,active.fallback);
   card.append(recentList(active.rows,onMatch,active.rows.length>10?msg('moreRecent',10,name):msg('more',name)));
 }
 
@@ -264,22 +271,25 @@ function pagedMatrix(parent,partners,pairs,catalog,selection){
   draw();
 }
 
-function renderDoubles(card,sports,catalog,selection,partial){
-  card.replaceChildren(title(msg('pairs')));
+function renderDoubles(card,sports,catalog,selection,partial,summary){
+  card.replaceChildren();
   if(partial)card.append(note(msg('covered')));
   const available=[...sports.values()].sort((a,b)=>sportText(a.sport).localeCompare(sportText(b.sport),language()));
-  if(!available.length){card.append(note(msg('emptyDoubles')));return;}
+  if(!available.length){preview(summary,msg('emptyDoubles'));card.append(note(msg('emptyDoubles')));return;}
   const scope=sports.get(selection.doublesSport)||available[0];
   const controls=element('div','','insight-grid');
   if(available.length>1)controls.append(optionControl(msg('scope'),available.map(o=>[o.sport,sportText(o.sport)]),scope.sport,v=>{
     selection.doublesSport=v;selection.partnerPage=selection.pairPage=0;
-    renderDoubles(card,sports,catalog,selection,partial);
+    renderDoubles(card,sports,catalog,selection,partial,summary);
     card.querySelector('select')?.focus();
   }));
   else controls.append(note(sportText(scope.sport)));
   card.append(controls);
   if(scope.unidentified)card.append(note(msg('unknown')));
   const partners=[...scope.partners.values()].sort((a,b)=>b.rows.length-a.rows.length||personLabel(a,catalog).localeCompare(personLabel(b,catalog),language()));
+  const partnersRows=partners.flatMap(p=>p.rows);
+  const total=statistics(partnersRows);
+  preview(summary,tx('{0} won · {1} lost',total.won,total.lost),total.winRate);
   const showPair=pair=>pair.people.map(p=>personLabel(p,catalog)).join(' + ');
   const pairs=[...scope.pairs.values()].sort((a,b)=>b.count-a.count||showPair(a).localeCompare(showPair(b),language()));
   const matrix=element('div','','insight-matrix');
@@ -307,13 +317,16 @@ function renderDoubles(card,sports,catalog,selection,partial){
 
 export function renderMatchupInsights(container,{rows=[],sport='all',mode='all',catalog=new Map(),onMatch,partial=false,selection={}}={}){
   const scoped=rows.filter(r=>(sport==='all'||sport===rowSport(r))&&(mode==='all'||mode===rowMode(r)));
-  const opponent=element('section','','insight-card insight-opponent-lab');
-  renderOpponent(opponent,groupedOpponents(scoped),catalog,selection,onMatch,partial);
-  container.replaceChildren(opponent);
-  // A singles filter shouldn't present a blank doubles panel.
+  const open=new Set([...container.querySelectorAll('details.stats-disclosure[open]')].map(node=>node.id));
+  const opp=disclosure('stats-opponent',msg('opponents'),msg('shortOpp'));
+  opp.card.classList.add('insight-opponent-lab');
+  renderOpponent(opp.content,groupedOpponents(scoped),catalog,selection,onMatch,partial,opp.summary);
+  container.replaceChildren(opp.card);
   if(mode!=='singles'&&(sport!=='squash'||scoped.some(r=>rowMode(r)==='doubles'))){
-    const doubles=element('section','','insight-card insight-doubles');
-    renderDoubles(doubles,groupedDoubles(scoped),catalog,selection,partial);
-    container.append(doubles);
+    const pairs=disclosure('stats-doubles',msg('pairs'),msg('shortDoubles'));
+    pairs.card.classList.add('insight-doubles');
+    renderDoubles(pairs.content,groupedDoubles(scoped),catalog,selection,partial,pairs.summary);
+    container.append(pairs.card);
   }
+  for(const detail of container.querySelectorAll('.stats-disclosure'))detail.open=open.has(detail.id);
 }

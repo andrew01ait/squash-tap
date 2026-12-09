@@ -1,3 +1,4 @@
+import {chartRow,disclosure,preview} from './insight-cards.mjs?v=1';
 import {t,language} from './locale.mjs';
 import {durationText,modeText,momentText,sportText,tx} from './transfer-copy.mjs?v=16';
 import {newest,matchDuration} from './transfer-state.mjs?v=10';
@@ -5,7 +6,18 @@ import {rowWinner,statistics} from './interchange.mjs?v=0.16.0';
 import {finalScore,rowMode,rowRules,rowSport,scorePairs} from './sports.mjs?v=0.16.3';
 
 const copy={
-  form:['Form','Formkurve','Forme','Forma'],
+  form:['Win rate trend','Siegquote im Vergleich','Évolution des victoires','Evolución de victorias'],
+  shortForm:['Form','Formkurve','Forme','Forma'],
+  shortClose:['Close games','Knappe Spiele','Jeux serrés','Juegos ajustados'],
+  shortEvents:['Events','Veranstaltungen','Événements','Eventos'],
+  pointsCoverage:['{0} of {1} games','{0} von {1} Spielen','{0} jeux sur {1}','{0} de {1} juegos'],
+  shownMatches:['{0} matches','{0} Partien','{0} matchs','{0} partidos'],
+  compared:['{0}% now · {1}% before','{0}% zuletzt · {1}% davor','{0}% récents · {1}% avant','{0}% recientes · {1}% antes'],
+  oneMatch:['1 match','1 Partie','1 match','1 partido'],
+  needMore:['Compare once 20 matches are available','Vergleich ab 20 Partien','Comparaison à partir de 20 matchs','Comparación desde 20 partidos'],
+  closeChip:['Close','Knapp','Serré','Ajustado'],
+  extendedChip:['Extended','Verlängert','Prolongé','Prórroga'],
+  unfinished:['Unfinished','Nicht beendet','Inachevé','Sin terminar'],
   cohort:['Sport and mode','Sport und Modus','Sport et mode','Deporte y modalidad'],
   latest:['Latest 10 matches','Letzte 10 Partien','10 derniers matchs','Últimos 10 partidos'],
   preceding:['Previous 10 matches','Vorherige 10 Partien','10 matchs précédents','10 partidos anteriores'],
@@ -19,14 +31,14 @@ const copy={
   events:['Compare events','Veranstaltungen vergleichen','Comparer les événements','Comparar eventos'],
   eventCoverage:['This comparison uses all matches in the selected sport and mode. Labels with fewer than five matches have a small sample.','Dieser Vergleich nutzt alle Partien im ausgewählten Sport und Modus. Bei weniger als fünf Partien ist die Stichprobe klein.','Cette comparaison utilise tous les matchs du sport et du mode sélectionnés. Moins de cinq matchs constituent un petit échantillon.','La comparación usa todos los partidos del deporte y la modalidad seleccionados. Menos de cinco partidos forman una muestra pequeña.'],
   allEvents:['Shown across events, ignoring the event filter above.','Die Veranstaltungsauswahl oben gilt nicht für diesen Vergleich.','Cette comparaison ne tient pas compte du filtre d’événement.','Esta comparación no aplica el filtro de evento de arriba.'],
-  heatmapLimit:['Showing the latest {0} of {1} matches with recorded game scores. The totals above cover the entire selection.','Die Heatmap zeigt die letzten {0} von {1} Partien mit erfassten Spielständen. Die Gesamtzahlen oben gelten für die gesamte Auswahl.','La carte montre les {0} derniers matchs sur {1} avec des scores. Les totaux couvrent toute la sélection.','El mapa muestra los últimos {0} de {1} partidos con marcadores. Los totales cubren toda la selección.'],
+  heatmapLimit:['Showing the latest {0} of {1} matches with recorded game scores. The totals above cover the entire selection.','Die Aufschlüsselung zeigt die letzten {0} von {1} Partien mit erfassten Spielständen. Die Gesamtzahlen oben gelten für die gesamte Auswahl.','La carte montre les {0} derniers matchs sur {1} avec des scores. Les totaux couvrent toute la sélection.','El mapa muestra los últimos {0} de {1} partidos con marcadores. Los totales cubren toda la selección.'],
   smallSample:['Small sample','Kleine Stichprobe','Petit échantillon','Muestra pequeña'],
   closing:['Close squash games','Knappe Squash-Spiele','Jeux serrés au squash','Juegos ajustados de squash'],
   twoPoint:['{0} of {1} completed games were decided by two points.','{0} von {1} abgeschlossenen Spielen wurden mit zwei Punkten Unterschied entschieden.','{0} jeux terminés sur {1} se sont joués à deux points.','{0} de {1} juegos terminados se decidieron por dos puntos.'],
   normalClose:['11–9 at regulation','11:9 ohne Verlängerung','11–9 sans prolongation','11–9 sin prórroga'],
   extended:['12–10 or longer','12:10 oder länger','12–10 ou plus','12–10 o más'],
   completed:['No completed game scores in this selection.','Keine abgeschlossenen Spielstände in dieser Auswahl.','Aucun score de jeu terminé dans cette sélection.','No hay marcadores de juegos terminados en esta selección.'],
-  breakdown:['Show game-by-game heatmap','Heatmap nach einzelnen Spielen anzeigen','Voir la carte par jeu','Ver el mapa por juego'],
+  breakdown:['Game-by-game scores','Einzelne Spielstände','Scores par jeu','Marcadores por juego'],
   legend:['C = 11–9 close · E = 12–10 or longer · … = unfinished · — = not played','K = 11:9 knapp · V = 12:10 oder länger · … = nicht beendet · — = nicht gespielt','S = 11–9 serré · P = 12–10 ou plus · … = inachevé · — = non joué','A = 11–9 ajustado · P = 12–10 o más · … = sin terminar · — = sin jugar'],
   closeMark:['C','K','S','A'],extendedMark:['E','V','P','P'],
   more:['Show more matches','Weitere Partien anzeigen','Afficher plus de matchs','Mostrar más partidos'],
@@ -109,133 +121,121 @@ export function closeSquashGames(rows) {
   return {total,close,extended,twoPoint:close+extended,matches};
 }
 
-function periodCard(period,heading){
-  const card=el('div',undefined,'insight-metric');
-  const rate=period.winRate===null?'—':period.winRate+'%';
-  card.append(el('h4',heading),el('strong',rate),
-    el('p',tx('{0} won · {1} lost',period.won,period.lost),'insight-note'),
-    el('p',msg('sample',period.played),'insight-note'));
+function periodCard(period,heading,kind){
   const time=period.medianSeconds===null?'—':durationText(period.medianSeconds);
-  card.append(el('p',msg('median')+': '+time),el('p',msg('timed',period.usableTimes,period.played),'insight-note'));
+  const card=chartRow(heading,period.winRate,period.played?tx('{0} won · {1} lost',period.won,period.lost):msg('empty'),kind);
+  if(period.played){
+    card.append(el('div',msg('median')+': '+time,'stats-time'));
+    if(period.usableTimes<period.played)card.append(el('small',msg('timed',period.usableTimes,period.played),'stats-subline'));
+  }
   return card;
 }
 
-function headingRow(table,labels){
-  const head=table.createTHead().insertRow();
-  for(const label of labels){const cell=el('th',label);cell.scope='col';head.append(cell);}
-}
-
 function eventPanel(rows,eventFor,activeEvent){
-  const panel=el('details',undefined,'insight-disclosure');
-  panel.append(el('summary',msg('events')),el('p',msg('eventCoverage'),'insight-note'));
-  if(activeEvent!==null&&activeEvent!==undefined) panel.append(el('p',msg('allEvents'),'insight-note'));
-  const table=el('table',undefined,'insight-table insight-events');
-  headingRow(table,[tx('Event'),tx('Matches'),tx('Win rate')]);
-  const body=table.createTBody();
-  for(const event of compareEvents(rows,eventFor,language())){
-    const line=body.insertRow(),title=el('th',event.label||tx('No event'));title.scope='row';
-    if(event.small)title.append(el('small',msg('smallSample'),'insight-note insight-sample'));
-    const record=tx('{0} won · {1} lost',event.wins,event.losses);
-    line.append(title,el('td',String(event.played)),el('td',event.winRate+'%'));
-    line.lastElementChild.title=record;
+  const {card,summary,content}=disclosure('stats-events',msg('events'),msg('shortEvents'));
+  const events=compareEvents(rows,eventFor,language());
+  const top=events.find(event=>event.label);
+  preview(summary,top?top.label+' · '+top.winRate+'%':events.length?tx('No event'):msg('empty'),top?.winRate);
+  if(activeEvent!==null&&activeEvent!==undefined) content.append(el('p',msg('allEvents'),'stats-subline'));
+  for(const event of events){
+    const sample=tx('{0} won · {1} lost',event.wins,event.losses);
+    content.append(chartRow(event.label||tx('No event'),event.winRate,sample+(event.small?' · '+msg('smallSample'):'')));
   }
-  panel.append(table);return panel;
+  if(!events.length)content.append(el('p',msg('empty'),'stats-subline'));
+  return card;
 }
 
-function gameCell(game){
-  const cell=el('td',undefined,'insight-game-cell');
+function gameTile(game,index){
+  const cell=el('li',undefined,'stats-game-tile insight-game-cell');
   cell.dataset.kind=game.kind;
-  if(game.kind==='missing'){cell.textContent='—';return cell;}
-  const marks={close:msg('closeMark'),extended:msg('extendedMark'),unfinished:'…'};
-  if(marks[game.kind])cell.append(el('b',marks[game.kind],'insight-game-mark'));
-  cell.append(el('span',game.a+'–'+game.b));
+  cell.append(el('small',tx('Game {0}',index+1)),el('strong',game.a+'–'+game.b));
+  const status=game.kind==='close'?msg('closeChip'):game.kind==='extended'?msg('extendedChip'):game.kind==='unfinished'?msg('unfinished'):'';
+  if(status)cell.append(el('span',status,'stats-game-status'));
   return cell;
 }
 
 function closePanel(rows,onMatch){
-  const panel=el('div',undefined,'insight-card');
-  panel.append(el('h4',msg('closing')));
+  const {card,summary,content}=disclosure('stats-close',msg('closing'),msg('shortClose'));
   const result=closeSquashGames(rows);
   if(!result.total){
-    panel.append(el('p',msg('completed'),'insight-note'));return panel;
+    preview(summary,msg('completed'));
+    content.append(el('p',msg('completed'),'stats-subline'));return card;
   }
-  panel.append(el('p',msg('twoPoint',result.twoPoint,result.total)));
-  const split=el('div',undefined,'insight-grid');
-  for(const [key,value] of [['normalClose',result.close],['extended',result.extended]]){
-    const metric=el('div',undefined,'insight-metric');
-    metric.append(el('strong',String(value)),el('p',msg(key)));split.append(metric);
-  }
-  panel.append(split);
+  const share=100*result.twoPoint/result.total;
+  preview(summary,Math.round(share)+'% · '+msg('pointsCoverage',result.twoPoint,result.total),share);
+  content.append(chartRow(msg('normalClose'),100*result.close/result.total,msg('pointsCoverage',result.close,result.total)),
+    chartRow(msg('extended'),100*result.extended/result.total,msg('pointsCoverage',result.extended,result.total),'previous'));
   const details=el('details',undefined,'insight-disclosure');
-  details.append(el('summary',msg('breakdown')),el('p',msg('legend'),'insight-note'));
-  const scroll=el('div',undefined,'insight-heatmap-scroll');
-  const table=el('table',undefined,'insight-table insight-heatmap');
-  const recent=result.matches.slice(0,120);
-  if(result.matches.length>recent.length) details.append(el('p',msg('heatmapLimit',recent.length,result.matches.length),'insight-note'));
-  const columns=recent.reduce((max,{games})=>games.reduce((last,g,i)=>g.kind==='missing'?last:Math.max(last,i+1),max),1);
-  headingRow(table,[tx('Match'),...Array.from({length:columns},(_,index)=>tx('Game {0}',index+1))]);
-  const body=table.createTBody();
-  scroll.append(table);details.append(scroll);
+  details.append(el('summary',msg('breakdown')));
+  const recent=result.matches.slice(0,120), list=el('ul',undefined,'stats-game-matches');
+  if(result.matches.length>recent.length) details.append(el('p',msg('heatmapLimit',recent.length,result.matches.length),'stats-subline'));
+  details.append(list);
   const more=el('button',msg('more'),'secondary');
   more.type='button';
   let shown=0;
   const showBatch=()=>{
     for(const {row,games} of recent.slice(shown,shown+12)){
-      const line=body.insertRow(),head=el('th');head.scope='row';
+      const match=el('li',undefined,'stats-game-match');
       const date=momentText(row,7,false),label=date+' · '+tx('Match {0}',row[3]);
       if(onMatch){
-        const link=el('button',label,'quiet');link.type='button';
-        link.addEventListener('click',()=>onMatch(row[1]));head.append(link);
-      }else head.textContent=label;
-      line.append(head,...games.slice(0,columns).map(gameCell));
+        const button=el('button',label,'quiet stats-game-heading');button.type='button';
+        button.addEventListener('click',()=>onMatch(row[1]));match.append(button);
+      }else match.append(el('strong',label,'stats-game-heading'));
+      const tiles=el('ol',undefined,'stats-game-tiles');
+      games.forEach((game,index)=>{if(game.kind!=='missing')tiles.append(gameTile(game,index));});
+      match.append(tiles);list.append(match);
     }
     shown+=12;
     more.hidden=shown>=recent.length;
   };
   more.addEventListener('click',showBatch);
   details.addEventListener('toggle',()=>{if(details.open&&!shown)showBatch();});
-  more.hidden=true;details.append(more);panel.append(details);return panel;
+  more.hidden=true;details.append(more);content.append(details);return card;
 }
 
-export function renderFormInsights(container,{rows,sport='all',mode='all',eventFor,eventRows=rows,activeEvent=null,onMatch,partial=false,selection}){
-  const card=el('section',undefined,'insight-card');
-  card.append(el('h3',msg('form')));
-  container.replaceChildren(card);
+export function renderFormInsights(container,{rows,sport='all',mode='all',eventFor,eventRows=rows,activeEvent=null,onMatch,partial=false,selection,onCardsChanged}){
   const groups=formScopes(eventRows,sport,mode);
-  if(!groups.length){
-    card.append(el('p',msg('empty'),'insight-note'));return;
-  }
-  if(partial)card.append(el('p',msg('coverage'),'insight-note'));
-  const body=el('div');
-  const show=scope=>{
-    const selected=rows.filter(row=>rowSport(row)===scope.sport&&rowMode(row)===scope.mode);
-    const period=compareForm(selected),grid=el('div',undefined,'insight-grid');
-    grid.append(periodCard(period.latest,msg('latest')),periodCard(period.previous,msg('preceding')));
-    body.replaceChildren(selected.length?grid:el('p',msg('empty'),'insight-note'));
-    if(period.complete){
+  function show(scope){
+    const open=new Set([...container.querySelectorAll('details[open]')].map(node=>node.id).filter(Boolean));
+    const {card,summary,content}=disclosure('stats-form',msg('form'),msg('shortForm'));
+    const selected=scope?rows.filter(row=>rowSport(row)===scope.sport&&rowMode(row)===scope.mode):[];
+    const period=compareForm(selected);
+    if(!selected.length)preview(summary,msg('empty'));
+    else if(period.complete){
       const delta=period.latest.winRate-period.previous.winRate;
-      body.append(el('p',msg('delta',(delta>0?'+':'')+delta),'insight-note'));
-    }else if(selected.length) body.append(el('p',msg('small'),'insight-note'));
-    body.append(eventPanel(scope.rows,eventFor,activeEvent));
-    if(scope.sport==='squash'&&selected.length)body.append(closePanel(selected,onMatch));
-  };
-  if(groups.length>1){
-    const label=el('label',msg('cohort'),'insight-cohort');
-    const select=el('select');
-    for(const group of groups){
-      const option=el('option',sportText(group.sport)+' · '+modeText(group.mode));option.value=group.key;select.append(option);
+      preview(summary,msg('compared',period.latest.winRate,period.previous.winRate),period.latest.winRate,period.previous.winRate);
+      content.append(el('p',msg('delta',(delta>0?'+':'')+delta),'stats-subline'));
+    }else preview(summary,period.latest.winRate+'% · '+(period.latest.played===1?msg('oneMatch'):msg('shownMatches',period.latest.played)),period.latest.winRate);
+    if(groups.length>1){
+      const label=el('label',msg('cohort'),'insight-cohort'), select=el('select');
+      for(const group of groups){
+        const option=el('option',sportText(group.sport)+' · '+modeText(group.mode));option.value=group.key;select.append(option);
+      }
+      select.value=scope.key;
+      select.addEventListener('change',()=>{
+        if(selection)selection.cohort=select.value;
+        selectedScopes.set(container,select.value);
+        show(groups.find(group=>group.key===select.value)||groups[0]);
+        container.querySelector('select')?.focus({preventScroll:true});
+      });
+      label.append(select);content.append(label);
+    }else if(scope)content.append(el('p',sportText(scope.sport)+' · '+modeText(scope.mode),'stats-subline'));
+    if(selected.length){
+      content.append(periodCard(period.latest,msg('latest'),'positive'),periodCard(period.previous,msg('preceding'),'previous'));
+      if(!period.complete)content.append(el('p',msg('needMore'),'stats-subline'));
+    }else content.append(el('p',msg('empty'),'stats-subline'));
+    if(partial)content.append(el('p',msg('coverage'),'stats-subline'));
+    const events=eventPanel(scope?.rows||[],eventFor,activeEvent);
+    if(scope)events.querySelector('.stats-disclosure-body').prepend(el('p',sportText(scope.sport)+' · '+modeText(scope.mode),'stats-subline'));
+    container.replaceChildren(card,events);
+    const squash=scope?.sport==='squash'?scope:groups.find(g=>g.sport==='squash');
+    if(squash||sport==='squash'){
+      const close=closePanel(rows.filter(row=>rowSport(row)==='squash'&&(!squash||rowMode(row)===squash.mode)),onMatch);
+      if(squash)close.querySelector('.stats-disclosure-body').prepend(el('p',sportText(squash.sport)+' · '+modeText(squash.mode),'stats-subline'));
+      container.append(close);
     }
-    select.value=groups.find(group=>group.key===(selection?.cohort||selectedScopes.get(container)))?.key||groups[0].key;
-    select.addEventListener('change',()=>{
-      if(selection)selection.cohort=select.value;
-      selectedScopes.set(container,select.value);
-      show(groups.find(group=>group.key===select.value)||groups[0]);
-    });
-    label.append(select);card.append(label);
-    show(groups.find(group=>group.key===select.value)||groups[0]);
-  }else{
-    card.append(el('p',sportText(groups[0].sport)+' · '+modeText(groups[0].mode),'insight-note'));
-    show(groups[0]);
+    for(const detail of container.querySelectorAll('.stats-disclosure'))detail.open=open.has(detail.id);
+    onCardsChanged?.();
   }
-  card.append(body);
+  show(groups.find(group=>group.key===(selection?.cohort||selectedScopes.get(container)))||groups[0]);
 }

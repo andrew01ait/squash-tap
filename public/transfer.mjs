@@ -1,11 +1,12 @@
+import {preview} from './insight-cards.mjs?v=1';
 import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
-import {renderFormInsights} from './insights-form.mjs?v=1';
-import {renderMatchupInsights} from './insights-matchups.mjs?v=1';
+import {renderFormInsights} from './insights-form.mjs?v=2';
+import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
 import {mountResultEditor} from './result-editor.mjs?v=3';
 import {entryChanges} from './result-entry.mjs?v=2';
-import {mountLanguage,language} from './locale.mjs';
+import {mountLanguage,language,t} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
 import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
@@ -34,6 +35,35 @@ let matchCounts=new Map();
 let opponentIndex=new Map();
 let chartData=null, monthPage=0;
 const formSelection={},matchupSelection={};
+function updateStatsJump(){
+  const nav=$('stats-jump');
+  const short={
+    'stats-record':tx('Your record'),
+    'stats-time':t('Playing time','Spielzeit','Temps de jeu','Tiempo de juego'),
+    'stats-months':t('Months','Monate','Mois','Meses'),
+    'stats-recent':t('Recent matches','Letzte Partien','Matchs récents','Partidos recientes'),
+    'stats-sports':tx('By sport'),
+    'stats-opponents':t('Opponent records','Gegnerbilanzen','Bilans adversaires','Balances por rival'),
+    'stats-partners':t('Partner records','Partnerbilanzen','Bilans partenaires','Balances por pareja'),
+  };
+  const previous=document.activeElement?.dataset?.statsTarget;
+  nav.replaceChildren();
+  for(const card of document.querySelectorAll('#statistics .stats-disclosure')){
+    if(card.hidden)continue;
+    const summary=card.querySelector('summary');
+    const label=card.dataset.statsShort|| (short[card.id]||summary.querySelector('.stats-card-title').textContent);
+    const button=node('button',label,'secondary stats-jump-button');
+    button.type='button';button.dataset.statsTarget=card.id;button.setAttribute('aria-controls',card.id);
+    button.addEventListener('click',()=>{
+      card.open=true;summary.focus({preventScroll:true});card.scrollIntoView({block:'start'});
+    });
+    nav.append(button);
+    if(previous===card.id)button.focus({preventScroll:true});
+  }
+}
+function staticStatPreview(id,caption,...shares){
+  preview($(id).querySelector('summary'),caption,...shares);
+}
 function renderInsight(container, render, options){
   const element=$(container);
   try {render(element,options);}
@@ -258,7 +288,7 @@ function renderStats(){
   const insightOptions={rows:insightRows,sport,mode,eventFor,eventRows,activeEvent:event,
     catalog:directory,onMatch:id=>showMatches('*','all',id),
     partial:originals.size<Number(snapshot.totalResults)};
-  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection});
+  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:updateStatsJump});
   renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
@@ -269,6 +299,26 @@ function renderStats(){
   renderSquashTime(recordedTime(squash),squash.length);
   chartData=monthlyStatistics(selected,period);
   monthPage=renderMonthChart(chartData,monthPage);
+  const overall=statistics(selected);
+  const record=stat=>stat.played?stat.winRate+'% · '+tx('{0} won · {1} lost',stat.won,stat.lost):tx('No matches in this selection.');
+  staticStatPreview('stats-record',record(overall),overall.winRate);
+  const recent=Array.from($('recent-form').querySelectorAll('button'));
+  const wins=recent.filter(b=>b.classList.contains('win')).length;
+  staticStatPreview('stats-recent',recent.length?tx('{0} won · {1} lost',wins,recent.length-wins):tx('No matches in this selection.'),
+    recent.length?100*wins/recent.length:null);
+  staticStatPreview('stats-time',$('squash-time').textContent);
+  const latestMonthKey=chartData.records.size?Math.max(...chartData.records.keys()):null;
+  const latestMonth=chartData.records.get(latestMonthKey);
+  staticStatPreview('stats-months',latestMonth?new Intl.DateTimeFormat(language(),{month:'short',year:'numeric',timeZone:'UTC'}).format(Date.UTC(Math.floor(latestMonthKey/12),latestMonthKey%12,1))+' · '+tx('{0} matches',latestMonth.played):tx('No matches in this selection.'));
+  const sportCount=new Set(rowsBySport.map(rowSport)).size;
+  staticStatPreview('stats-sports',sportCount?tx('{0} matches',rowsBySport.length):tx('No matches in this selection.'));
+  for(const [id,list] of [['stats-opponents','opponent-balances'],['stats-partners','partner-balances']]){
+    const first=$(list).querySelector('.record-row');
+    const name=first?.querySelector('.record-label strong')?.textContent;
+    const tally=first?.querySelector('.record-label small')?.textContent;
+    staticStatPreview(id,name?[name,tally].filter(Boolean).join(' · '):$(list).textContent);
+  }
+  updateStatsJump();
 }
 function stagedNames() {
   return snapshot&&(JSON.stringify(catalog)!==JSON.stringify(snapshot.opponents)||changeCurrent&&current!==(snapshot.currentOpponentId||'')||myName!==(snapshot.myName||''));
@@ -494,8 +544,6 @@ for(const id of ['opponent-filter','role-filter','outcome-filter','event-filter'
   if(id==='opponent-filter') $('role-filter').value='all';
   renderResults();
 });
-for(const [id,section] of [['jump-form','insights-form'],['jump-matchups','insights-matchups']])
-  $(id).addEventListener('click',()=>{$(section).focus({preventScroll:true});$(section).scrollIntoView({block:'start'});});
 for(const [id,step] of [['prev-results',-1],['next-results',1]]) $(id).addEventListener('click',()=>{
   resultPage+=step;renderResults(false);$('history-heading').focus({preventScroll:true});$('history-heading').scrollIntoView({block:'start'});
 });

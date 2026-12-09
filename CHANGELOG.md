@@ -1,5 +1,11 @@
 # Releases
 
+## Web journal · 2026-12-09 · visual Statistics overview
+
+- Each Statistics section starts with a compact result and can be expanded. The shortcut bar links to every section shown for the current filters.
+- Compare win rates and event records with bars. Close squash games show their share, with readable score tiles grouped by match instead of a wide grid.
+- No changes to the watch APK, match calculations, private transfer data, or audience view.
+
 ## v0.23.19 · 2026-12-09 · direct APK code 62
 
 - Quick stats in Results and player profiles use read-only 0–100% bars for the match, game, set and point shares. The counts stay visible; arrows show which side has the higher count, not a trend. Missing point scores do not turn into zeroes.

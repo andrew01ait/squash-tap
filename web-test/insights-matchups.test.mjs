@@ -1,3 +1,4 @@
+import {InsightNode as Node} from './insight-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groupedOpponents,groupedDoubles,matchupWindows} from '../public/insights-matchups.mjs';
@@ -84,22 +85,15 @@ test('doubles matrix uses unordered opposing stable IDs and never merges unknown
 
 test('renders both doubles layouts, thin history and accessible score browsing',async()=>{
   const {renderMatchupInsights}=await import('../public/insights-matchups.mjs');
-  class Node {
-    constructor(tag){this.tag=tag;this.children=[];this.label='';this.listeners={};this.attributes={};}
-    append(...children){this.children.push(...children);}
-    replaceChildren(...children){this.children=[...children];}
-    set textContent(value){this.label=value;this.children=[];}
-    get textContent(){return this.label+this.children.map(n=>n.textContent).join(' ');}
-    setAttribute(name,value){this.attributes[name]=value;}
-    addEventListener(name,fn){this.listeners[name]=fn;}
-    all(){return [this,...this.children.flatMap(n=>n.all())];}
-  }
   const doc=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
   try{
     const container=new Node('main');let chosen=null;
     renderMatchupInsights(container,{rows:[tennis(1),tennis(2,{opp2:''})],sport:'tennis',
       catalog:new Map([['op',{name:'Rival'}]]),partial:true,onMatch:id=>chosen=id});
     const tree=container.all();
+    assert.equal(tree.find(n=>n.id==='stats-opponent').open,false);
+    assert.equal(tree.find(n=>n.id==='stats-doubles').open,false);
+    assert.ok(tree.some(n=>n.tag==='meter'&&n.value===100));
     assert.ok(tree.some(n=>n.className==='insight-matrix'));
     assert.ok(tree.some(n=>n.className==='insight-partner-picker'));
     assert.match(container.textContent,/six meetings/);

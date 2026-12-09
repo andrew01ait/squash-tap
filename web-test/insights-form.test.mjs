@@ -1,3 +1,4 @@
+import {InsightNode as Element} from './insight-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {formScopes,compareForm,compareEvents,closeSquashGames} from '../public/insights-form.mjs';
@@ -51,18 +52,8 @@ test('squash counts only completed games, separating 11–9 from extended play',
   assert.deepEqual(result.matches[2].games.slice(0,3).map(x=>x.kind),['close','extended','extended']);
 });
 
-test('form renders filtered match data, an all-event comparison, and a lazy accessible game heatmap',async()=>{
+test('form renders filtered match data, an all-event comparison, and collapsed cards and lazy responsive game tiles',async()=>{
   const {renderFormInsights}=await import('../public/insights-form.mjs');
-  class Element {
-    constructor(tag){ this.tag=tag;this.children=[];this.handlers={};this.dataset={}; }
-    append(...children){this.children.push(...children);}
-    replaceChildren(...children){this.children=children;}
-    addEventListener(name,fn){this.handlers[name]=fn;}
-    createTHead(){const h=new Element('thead');this.append(h);return h;}
-    createTBody(){const h=new Element('tbody');this.append(h);return h;}
-    insertRow(){const r=new Element('tr');this.append(r);return r;}
-    get lastElementChild(){return this.children.at(-1);}
-  }
   const doc=globalThis.document;globalThis.document={createElement:tag=>new Element(tag)};
   try{
     const rows=[squash(1,{scores:[[11,9],[12,10]]})], other=squash(2,{won:false});
@@ -72,16 +63,19 @@ test('form renders filtered match data, an all-event comparison, and a lazy acce
     renderFormInsights(container,{rows,eventRows:[...rows,other],sport:'squash',mode:'singles',
       eventFor:r=>r[1]==='m1'?'Tuesday':'League',activeEvent:'Tuesday',onMatch:id=>{opened=id;}});
     let all=flatten(container);
-    assert.ok(all.some(e=>e.textContent==='Form'));
-    assert.ok(all.some(e=>e.textContent==='1 of 10 matches'));
+    assert.equal(all.find(e=>e.id==='stats-form').open,false);
+    assert.ok(all.some(e=>e.textContent==='100% · 1 match'));
     assert.ok(all.some(e=>e.textContent==='League'));
     assert.ok(all.some(e=>e.textContent==='Shown across events, ignoring the event filter above.'));
-    assert.ok(all.some(e=>e.textContent==='2 of 2 completed games were decided by two points.'));
-    const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Show game-by-game heatmap');
+    assert.ok(all.some(e=>e.textContent==='100% · 2 of 2 games'));
+    const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Game-by-game scores');
+    assert.equal(heatmap.querySelectorAll('.stats-game-tile').length,0);
     heatmap.open=true;heatmap.handlers.toggle();
     all=flatten(heatmap);
     assert.ok(all.some(e=>e.dataset.kind==='close'));
     assert.ok(all.some(e=>e.dataset.kind==='extended'));
+    assert.ok(all.some(e=>e.className?.split(' ').includes('stats-game-heading')));
+    assert.ok(all.every(e=>e.tag!=='table'));
     all.find(e=>e.tag==='button'&&e.textContent.includes('Match 1')).handlers.click();
     assert.equal(opened,'m1');
   }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
