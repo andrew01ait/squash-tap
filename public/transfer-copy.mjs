@@ -2,6 +2,11 @@ import {language, t} from './locale.mjs';
 import {rowWinner, localMoment} from './interchange.mjs?v=0.16.0';
 
 const messages = {
+  "Jump to analysis": ["Zur Analyse springen", "Aller à l’analyse", "Ir al análisis"],
+  "Form & events": ["Form & Veranstaltungen", "Forme et événements", "Forma y eventos"],
+  "Opponents & doubles": ["Gegner & Doppel", "Adversaires et doubles", "Rivales y dobles"],
+  "This analysis could not be displayed.": ["Diese Analyse konnte nicht angezeigt werden.", "Cette analyse n’a pas pu être affichée.", "No se pudo mostrar este análisis."],
+  "Details & sharing": ["Details & Teilen", "Détails et partage", "Detalles y opciones para compartir"],
   "Event": ["Veranstaltung", "Événement", "Evento"],
   "New event": ["Neue Veranstaltung", "Nouvel événement", "Nuevo evento"],
   "No event": ["Ohne Veranstaltung", "Sans événement", "Sin evento"],
@@ -138,6 +143,8 @@ const messages = {
   'Me': ['Ich','Moi','Yo'],
   'Saved players': ['Gespeicherte Spieler','Joueurs enregistrés','Jugadores guardados'],
   'New player': ['Neuer Spieler','Nouveau joueur','Nuevo jugador'],
+  'Add new player': ['Neuen Namen hinzufügen','Ajouter un joueur','Añadir jugador nuevo'],
+  'New player name': ['Neuer Name','Nom du nouveau joueur','Nombre del jugador nuevo'],
   'Player name': ['Name des Spielers','Nom du joueur','Nombre del jugador'],
   'Add player': ['Hinzufügen','Ajouter','Añadir'],
   'Include archived players': ['Archivierte Spieler anzeigen','Afficher les joueurs archivés','Mostrar jugadores archivados'],

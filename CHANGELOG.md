@@ -1,13 +1,91 @@
 # Releases
 
+## v0.23.20 · direct APK code 64 · Play candidate 0.23.20-play.1 / code 65
+
+- **Watch → Settings → Vitals:** Optional match recording for heart rate, steps, estimated distance and energy where the watch supplies the data. A prepared match can opt out before its first start without changing the general setting. Recording pauses during breaks and ends when play is finished or cancelled.
+- See timelines and period summaries in Results, and a personal reference in Players → Me. Relative intensity uses only sufficiently complete, comparable recordings; unavailable values are not estimated from other sensors.
+- **Phone journal → Statistics → Vitals:** When separately authorized on the watch, selected match summaries appear in the existing journal. Raw measurement traces remain local. The audience can optionally see a short-lived personal effort level, never numerical readings; that choice defaults off for each stream.
+- Landing page and privacy policy explain how vitals work and what is shared. Pilot storage is separate and is not copied into the regular edition.
+
+## Web journal · 2026-12-09 · Recent activity and matchups
+
+- Results adds a match-volume panel for the last four rolling weeks that follows the current result filters.
+- Players adds a 30-day breakdown of the most-played named opponents across sports, with meetings, wins, losses and win rate. Strongest and toughest recent matchups require at least three meetings; tapping an opponent opens the matching Results history.
+- The public landing page shows mobile previews of the three journal screens using fictional match data.
+
+## Web journal · 2026-12-09 · Compare Statistics periods
+
+- Compare this month, recent calendar months, previous full months, or all time with two independent selectors. Win/loss counts, actual dates and arrows show the percentage-point difference without treating overlapping periods as independent.
+- Narrow-screen headings stay consistent across tabs in each supported language.
+
+## Web journal · 2026-12-09 · Consistent headers and a distinct Results banner
+
+- Results, Statistics, Players, and the Files pages use the same title, expiry and tab layout.
+- Results highlights the latest result matching the active filters, with the match score, outcome and a direct link that preserves those filters. Statistics retains aggregate win rate, form and average match duration.
+
+## Web journal · 2026-12-09 · Compare all games and close games
+
+- Compare win rates and won/lost counts for all completed squash games and the two-point subset. The overall record labels game and set counts as wins and losses rather than for and against.
+
+## Web journal · 2026-12-09 · Results, Players and deeper squash analysis
+
+- Results and Players get their own visual overview banners. The Results and Statistics banners show average match duration from usable recorded timestamps.
+- Close squash games now break down wins and losses and link only the relevant scores to their matches. Best-of-five squash matches show how many finished in three, four or five games.
+- Watch, Play, match data, private transfer and audience view remain unchanged.
+
+## Web journal · 2026-12-09 · dashboard-first Statistics
+
+- Lead with a large win-rate ring, win/loss counts, and chronological form strips with clearly labeled comparison windows.
+- Put sport, mode, period, and event into one Filters panel; keep one compact jump selector for the detailed breakdowns.
+- No changes to the APK, data, relay contracts, or audience view.
+
+## Web journal · 2026-12-09 · visual Statistics overview
+
+- Each Statistics section starts with a compact result and can be expanded. The shortcut bar links to every section shown for the current filters.
+- Compare win rates and event records with bars. Close squash games show their share, with readable score tiles grouped by match instead of a wide grid.
+- No changes to the watch APK, match calculations, private transfer data, or audience view.
+
+## v0.23.19 · 2026-12-09 · direct APK code 62
+
+- Quick stats in Results and player profiles use read-only 0–100% bars for the match, game, set and point shares. The counts stay visible; arrows show which side has the higher count, not a trend. Missing point scores do not turn into zeroes.
+- Average match duration remains a separate value, with coverage shown when some matches have no usable timing. The web journal and audience broadcast are unchanged.
+
+## v0.23.18 · 2026-12-09 · direct APK code 60
+
+- Watch Results and player profiles add completed games and sets, known points, and average recorded duration to the match record. Missing data is not counted as zero.
+- The private Phone Link journal adds Form (last 10 vs. preceding 10), Opponent Lab, event comparisons, close squash games, and responsive doubles combinations.
+- Open a saved result to replay real recorded rallies when available. Older or manually entered results without point history do not offer replay. The live audience never receives this private replay data.
+
+## Phone journal action styling · 2026-12-09
+
+- Unified primary, secondary and destructive buttons across the phone journal. Added consistent outline icons with visible labels for common actions.
+
+## Phone journal result cards · 2026-12-09
+
+- Made the match score and game breakdown easier to scan on phones. Editing actions share one style; timing and sharing sit behind a details control.
+
+## Phone journal QR startup · 2026-12-09
+
+- Fixed a statistics rendering error that displayed a transfer failure after a successful QR scan.
+
+## v0.23.17 · 2026-12-09 · direct APK code 58
+
+- Results shows matches played, wins, losses and win rate for the current filters. A player profile shows the head-to-head record against that player. More detailed statistics stay in the phone journal.
+
+## v0.23.16 · 2026-12-09 · direct APK code 55
+
+- Save the actual rally order in new watch results, respecting Undo. Old and manually entered results do not get invented points.
+- Optionally choose or create an event while starting a match on the watch.
+- First released on the sideload channel for testing. Google Play remains unchanged; web replay is not included.
+
+## Phone journal result editing · 2026-12-09
+
+- Select a saved player or add a new name directly when editing a singles or doubles result. Edits still require confirmation on the watch.
+- See Won and Lost at the top of each result card, with distinct text and symbols.
+
 ## Phone journal player sorting · 2026-12-06
 
 - Sort saved players by head-to-head win rate or matches played in either direction. Sorting by match count displays totals that include doubles partners and opponents.
-
-## Play build configuration · 2026-12-05
-
-- Track the Google Play internal-test package and version 0.23.15-play.2/code 56. Build and verify the Play bundle from the same source as the Sideload edition.
-- Restore the internal-test Privacy policy action and its bilingual page draft from the Play release packet.
 
 ## Phone journal statistics layout · 2026-12-01
 

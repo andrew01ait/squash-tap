@@ -59,6 +59,74 @@ public class StatisticsAndTimingUiTest {
     @Test public void emptyStatisticsHaveHelpfulTextAndNoMisleadingWinRate(){
         close();save(new MatchBook(new MatchState("empty",3)));launch();stats();assertTrue(text().contains("No saved matches yet"));assertTrue(text().contains("Played: 0"));assertTrue(text().contains("Win rate: —"));assertFalse(text().contains("NaN"));
     }
+    private List<QuickStatBar> bars(){
+        List<QuickStatBar> result=new ArrayList<>();
+        for(View view:views())if(view instanceof QuickStatBar)result.add((QuickStatBar)view);
+        return result;
+    }
+    private void assertQuickStatBars(){
+        List<QuickStatBar> result=bars();assertEquals(3,result.size());
+        assertEquals(.5,result.get(0).share,0.0);
+        assertEquals(.4,result.get(1).share,0.0);
+        assertEquals(27.0/70,result.get(2).share,0.0);
+        for(QuickStatBar bar:result){
+            assertFalse(bar.isClickable());
+            assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO,bar.getImportantForAccessibility());
+        }
+        assertTrue(views().stream().anyMatch(v->"Points: Won 27 · Lost 43 · 39%".contentEquals(
+            v.getContentDescription()==null?"":v.getContentDescription())));
+    }
+    @Test public void visualSharesDistinguishTheEndpointsFromUnknownData(){
+        assertEquals(0.0,new QuickStatBar(activity,0,12).share,0.0);
+        assertEquals(1.0,new QuickStatBar(activity,12,0).share,0.0);
+        assertTrue(Double.isNaN(new QuickStatBar(activity,0,0).share));
+    }
+    @Test public void resultsSummaryFollowsFiltersAndDoesNotShowAnEmptyWinRate(){
+        activity.action(TouchTargets.MENU);click("Results (2)");
+        assertTrue(text().contains("Match summary\nWin rate\n1–1 · 50%"));
+        assertTrue(text().contains("Games\n↓ 2–3 · 40%"));
+        assertTrue(text().contains("Points\n↓ 27–43 · 39%"));
+        assertQuickStatBars();
+        assertTrue(text().contains("Avg. duration\n45 min 0 sec\n(1/2 timed)"));
+        assertTrue(button("More stats on phone").isEnabled());
+        click("Filters");click("Opponent: All");click("Martin");click("Back to Results");
+        assertTrue(text().contains("Filtered matches\nWin rate\n1–1 · 50%"));
+        click("Reset all filters");click("Filters");click("Opponent: All");click("Unnamed");click("Back to Results");
+        assertTrue(text().contains("No matches fit"));
+        assertFalse(text().contains("Win rate\n"));
+        assertTrue(bars().isEmpty());
+    }
+    @Test public void playerProfileShowsCompactHeadToHeadAndRetainsRecentResults(){
+        String saved=preferences.getString("match_book","");
+        activity.action(TouchTargets.MENU);click("Players");
+        for(View v:views())if(v instanceof Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith("Martin.")){v.performClick();break;}
+        assertTrue(text().contains("Against this player\nWin rate\n1–1 · 50%"));
+        assertTrue(text().contains("Recent results"));
+        assertTrue(button("View all results").isEnabled());
+        assertTrue(text().contains("Games\n↓ 2–3 · 40%"));
+        assertTrue(text().contains("Points\n↓ 27–43 · 39%"));
+        assertQuickStatBars();
+        assertTrue(text().contains("Avg. duration\n45 min 0 sec\n(1/2 timed)"));
+        assertTrue(button("More stats on phone").isEnabled());
+        assertEquals(saved,preferences.getString("match_book",""));
+    }
+    @Test public void playerStatsExcludeDoublesMatchesWithThePlayerAsPartner(){
+        close();
+        MatchBook book=history(false);
+        MatchFormat doubles=new MatchFormat("badminton",true,21,"advantage",false);
+        book.importResult(new MatchResult("partners","2026-11-08",1,3,new int[][]{{21,4},{21,7}},0,0,"",-1,doubles,null));
+        OpponentDirectory names=new OpponentDirectory();
+        String martin=names.add("Martin");
+        names.assign("won",martin);
+        names.assign("lost",martin);
+        names.assignTeam("partners",names.add("Robin"),martin,"");
+        preferences.edit().putString("match_book",book.encode()).putString("opponent_book",names.encode()).commit();
+        launch();activity.action(TouchTargets.MENU);click("Players");
+        for(View v:views())if(v instanceof Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith("Martin.")){v.performClick();break;}
+        assertTrue(text().contains("Against this player\nWin rate\n1–1 · 50%"));
+        assertTrue(text().contains("Points\n↓ 27–43 · 39%"));
+        assertQuickStatBars();
+    }
     @Test public void existingResultFiltersDoNotNarrowOverallStatisticsOrGetReset(){
         activity.action(TouchTargets.MENU);click("Results (2)");click("Filters");click("Opponent: All");click("Unnamed");click("Back to Results");assertTrue(text().contains("No matches fit"));click("Back to Menu");click("Statistics");assertTrue(text().contains("Played: 2"));assertTrue(text().contains("Date/player filters do not apply"));click("Results (2)");assertTrue(text().contains("No matches fit"));
     }

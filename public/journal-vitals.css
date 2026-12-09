@@ -1,0 +1,26 @@
+.vitals-slot {
+  margin-block: 1rem;
+  padding: .8rem 1rem;
+  background: var(--surface, #162435);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.vitals-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,8.6rem),1fr));
+  gap: .55rem;
+  margin: .75rem 0;
+}
+.vitals-tile {
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+}
+.vitals-tile dt, .vitals-tile small { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.vitals-tile dd { margin: .3rem 0 0; font-size: 1.16rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.vitals-matches { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .4rem; }
+.vitals-match { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .6rem; width: 100%; text-align: start; min-height: 44px; }
+.vitals-match span { color: var(--muted); font-size: .9rem; }
+.vitals-intensity { display: grid; gap: .55rem; margin-block: .55rem; }
+.vitals-match strong, .vitals-match span { overflow-wrap: anywhere; min-width: 0; }

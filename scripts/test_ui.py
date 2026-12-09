@@ -48,7 +48,7 @@ def dependencies():
         libraries.append(expanded/'classes.jar')
     return libraries
 
-def run(version, play=False):
+def run(version, play=False, only=None):
     libraries=dependencies()
     sdk=CACHE/'ui-sdk';sdk.mkdir(exist_ok=True)
     sdk_files=[]
@@ -69,6 +69,9 @@ def run(version, play=False):
     cp=str(app_classes)+os.pathsep+cp
     tests=sorted((ROOT/'android/ui-test').rglob('*Test.java'))
     if play:tests+=sorted((ROOT/'android/play-test').rglob('*Test.java'))
+    if only:
+        tests=[test for test in tests if test.stem in only]
+        if set(only)!={test.stem for test in tests}:raise RuntimeError('Missing requested UI test')
     command(['java','com.sun.tools.javac.Main','--release','8','-classpath',cp,'-d',test_classes,*tests])
     config=test_classes/'com/android/tools/test_config.properties';config.parent.mkdir(parents=True,exist_ok=True)
     manifest = work/'AndroidManifest.xml' if play else ROOT/'android/AndroidManifest.xml'
@@ -83,4 +86,4 @@ def run(version, play=False):
     (CACHE/'ui-dependency-checksums.json').write_text(json.dumps(inventory,indent=2)+'\n')
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.9.0');parser.add_argument('--play',action='store_true');args=parser.parse_args();run(args.version,args.play)
+    parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.9.0');parser.add_argument('--play',action='store_true');parser.add_argument('--only',action='append');args=parser.parse_args();run(args.version,args.play,args.only)

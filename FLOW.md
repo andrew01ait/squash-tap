@@ -1,6 +1,8 @@
-# Navigation and match flows — v0.23.15
+# Navigation and match flows — v0.23.19
 
 The separate Play preparation candidate retains these scoring/navigation flows. Its Settings → Check for updates opens a Google Play explanation, Open Google Play and Back to Settings. All website update/download/install/setup entry points route there in that build; a missing Store produces an actionable message and keeps the match. The public direct-APK release keeps its existing updater. See [PLAY_RELEASE.md](PLAY_RELEASE.md).
+
+Results keeps the most recent card and filter controls first. A small summary covers all matches in the current selection, not just the current page. Player profiles show a record against the player, not doubles matches played together. More stats on phone opens the existing private journal only when tapped.
 
 ## NFC watch and browser handover
 
@@ -18,7 +20,7 @@ The idle launcher shows the Keep Score logo, app name and a first-name greeting 
 
 Results and Statistics use the chosen sport. Eligible sports offer All modes / Singles / Doubles. Result player filters include all team roles; date/player filters do not narrow Statistics. Delete all results deletes the selected sport only and preserves other sports, current state, daily counters and deletion markers. Phone Results/Statistics have their own shared sport/mode selectors; the Players catalog is global.
 
-New match opens explicit, ticked lists for mode, scoring system, deuce, deciding set and match length. Opening a picker, Cancel, hardware Back and swipe leave the draft unchanged. Selecting one option returns to the previous setup scroll position. Choices appear before help text, and selecting the current choice preserves serving data. New match stages sport-specific rules, length, optional opponent/partner/opponent-2 and optional first-server choices. Padel stays doubles; squash stays singles. Duplicate people in different slots are rejected. Tennis/padel games advance automatically; NEXT remains explicit between sets. Rules are locked to the match; changing new-match defaults does not reinterpret old results. [RULES.md](RULES.md) lists formats and service choices.
+New match opens explicit, ticked lists for mode, scoring system, deuce, deciding set and match length. Opening a picker, Cancel, hardware Back and swipe leave the draft unchanged. Selecting one option returns to the previous setup scroll position. Choices appear before help text, and selecting the current choice preserves serving data. New match stages sport-specific rules, length, optional opponent/partner/opponent-2, optional first-server choices and an optional event. No event is the default; choose a recent event or create one before saving. Padel stays doubles; squash stays singles. Duplicate people in different slots are rejected. Tennis/padel games advance automatically; NEXT remains explicit between sets. Rules are locked to the match; changing new-match defaults does not reinterpret old results. [RULES.md](RULES.md) lists formats and service choices.
 
 Players shows small vector sport badges only for associated saved results as partner or opponent. No-result players have no badges. Delete/Undo, import and role reassignment are reflected on the next render. Search, Last 30 days and Sort share a control group above Saved players. Player rows have a person icon and a tinted surface. Add player, Your name and Edit names on phone are grouped under Manage names. Names remain optional. Removing a player archives selection, and renaming follows their stable ID across sports.
 
@@ -110,6 +112,8 @@ After saving, Score next set live advances and activates/resumes play. Enter nex
 Results → Options → Add past match → choose BO3/BO5, optional saved name and Today/Yesterday/date wheels → enter/edit valid sets → Save match result. This appends independent history without replacing current score/person/timing/Undo/session. Date and score controls need no keyboard. Cancel adds nothing; repeated Save callbacks add only once. Historical start/finish stay unknown. B4/B5 and M3/M4 score-only storage, B1/B2/B3/B4 and O1 recovery backups, counters and deletion markers are preserved.
 
 ## Results and statistics
+
+Quick stats in Results and player profiles use read-only 0–100% bars for the match, game, set and point shares. The counts stay visible; arrows show which side has the higher count, not a trend. Missing point scores do not turn into zeroes.
 
 Results opens at the first matching scorecard. The card shows the outcome and score, opponents or teams and recorded date. Filters and Options follow the first card on each page. Remaining matches and the page controls follow below. A fresh visit starts at the top. The watch shows at most 10 results per page with Page X of Y and Older/Newer results controls; the phone shows 25 per page. Filters apply across the complete selected history before pagination. Filters combine opponent/unnamed and inclusive dates. Result details, opponent selection and delete cancellation return to the same filtered page and restore its scroll position. Results opened from Statistics returns there; the root shortcut returns to Menu.
 
@@ -233,3 +237,9 @@ Time statistics use elapsed time between the recorded start and finish. The dura
 ## Pairing and removing devices
 
 Use the same ten-character code for every player watch. Each receiving watch opens Live sharing & referee → Join with watch code. A referee scans the dedicated phone QR. In a new v0.20.0 room the host opens Live sharing & referee → Share with watches → Connected devices, matches the short device identifier, selects a device and confirms Remove device. Refresh obtains the latest contact times. The referee page shows its identifier below the match and a player watch shows its identifier in Live sharing & referee. Offline devices can still display cached scores. A removed device cannot fetch updates or upload buffered points when it next connects. Disabling new joins closes new watch admissions. Rooms created before v0.20.0 keep the previous sharing controls.
+
+### Phone journal buttons
+Use one filled primary button for the next important action, outlined buttons for editing, notes, sharing and downloads, and quiet controls for navigation or optional actions. Red is reserved for destructive actions or errors. Use the same 44 px minimum target and outline icons with visible text labels. Icons are hidden from assistive technology so labels are not announced twice.
+
+### Journal analysis and replay
+The Statistics tab puts Form and Events alongside Opponents and Doubles; use the sport, mode, period and event controls to set the analysis scope. Form never pools sports or modes. The doubles partner picker is shown at phone widths; the matrix is shown on wider screens. In Results, expand a recorded match to use Point-by-point replay. An older or manually entered score without a recorded sequence has no replay. Only the encrypted private journal carries optional recorded rally history; audience links and CSV are unchanged. Watch quick statistics show saved match, set/game and known point balances plus the mean of usable durations.

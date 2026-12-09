@@ -11,7 +11,9 @@ public final class MatchBook {
     public static final int MAX_RESULTS=10000;
     private static final int MAX_BOOK_SIZE=5_000_000;
     private static final int MAX_NOTES_BYTES=512*1024;
-    static final int MAX_ENCODED_SIZE=MAX_BOOK_SIZE+4*((MAX_NOTES_BYTES+4)/3+1);
+    private static final int MAX_ANNOTATED_SIZE=MAX_BOOK_SIZE+4*((MAX_NOTES_BYTES+4)/3+1);
+    // Bit-packed rally history shares the same atomic backup / preferences unit.
+    static final int MAX_ENCODED_SIZE=9_000_000;
     private MatchState current;
     private final Clock clock;
     private long startedAt,finishedAt;
@@ -148,7 +150,7 @@ public final class MatchBook {
         boolean onScoreboard = current.id().equals(value.id);
         MatchState corrected = onScoreboard ? current.corrected(value) : null;
         int number = old.date.equals(value.date) ? old.number : nextNumber(value.date);
-        MatchResult saved = value.renumber(number);
+        MatchResult saved = value.renumber(number).keepRecordedFrom(old,false);
         if (onScoreboard) {
             current = corrected;
             completionDate = saved.date;
@@ -162,12 +164,14 @@ public final class MatchBook {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(bytes);
             String currentState=current.encode();
             boolean multi=currentState.startsWith("M4|")||currentState.startsWith("M5|");for(MatchResult result:results.values())if(!result.format.legacy())multi=true;
-            boolean annotated=!notes.isEmpty();
-            if(annotated)out.writeBoolean(multi);
+            boolean annotated=!notes.isEmpty(),points=false;
+            for(MatchResult result:results.values())if(result.hasRecordedRallies()){points=true;break;}
+            if(points){out.writeBoolean(multi);out.writeBoolean(annotated);}
+            else if(annotated)out.writeBoolean(multi);
             if(multi){byte[] state=currentState.getBytes(java.nio.charset.StandardCharsets.UTF_8);out.writeInt(state.length);out.write(state);}else out.writeUTF(currentState);out.writeUTF(completionDate);out.writeInt(completionNumber);out.writeBoolean(deletedCurrent);
             out.writeLong(startedAt);out.writeLong(finishedAt);out.writeUTF(zoneId);out.writeBoolean(timingEligible);
             out.writeInt(dailyNumbers.size());for(Map.Entry<String,Integer> entry:dailyNumbers.entrySet()){out.writeUTF(entry.getKey());out.writeInt(entry.getValue());}
-            out.writeInt(results.size());for(MatchResult result:results.values()){if(multi)result.writeExtended(out);else result.write(out);}
+            out.writeInt(results.size());for(MatchResult result:results.values()){if(multi)result.writeExtended(out);else result.write(out);if(points)result.writePointRecords(out);}
             if(annotated){
                 out.writeInt(notes.size());
                 for(Map.Entry<String,MatchNotes> entry:notes.entrySet()){
@@ -176,7 +180,7 @@ public final class MatchBook {
                 }
             }
             out.flush();
-            String prefix=annotated?"B6:":multi?"B5:":"B4:";
+            String prefix=points?"B7:":annotated?"B6:":multi?"B5:":"B4:";
             return prefix+Base64.getEncoder().encodeToString(bytes.toByteArray());
         }catch(IOException error){throw new IllegalStateException("Cannot serialize match history",error);}
     }
@@ -184,12 +188,13 @@ public final class MatchBook {
     public static MatchBook decode(String encoded,Clock clock){
         try{
             if(encoded==null||encoded.length()<3||encoded.charAt(0)!='B'||encoded.charAt(1)<'1'
-                ||encoded.charAt(1)>'6'||encoded.charAt(2)!=':')throw new IOException("Unknown match history");
-            boolean annotated=encoded.startsWith("B6:");
-            if(encoded.length()>(annotated?MAX_ENCODED_SIZE:MAX_BOOK_SIZE))throw new IOException("Oversized match history");
+                ||encoded.charAt(1)>'7'||encoded.charAt(2)!=':')throw new IOException("Unknown match history");
+            boolean points=encoded.startsWith("B7:"),legacyNotes=encoded.startsWith("B6:");
+            if(encoded.length()>(points?MAX_ENCODED_SIZE:legacyNotes?MAX_ANNOTATED_SIZE:MAX_BOOK_SIZE))throw new IOException("Oversized match history");
             DataInputStream in=new DataInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(encoded.substring(3))));
-            boolean multi=annotated?in.readBoolean():encoded.startsWith("B5:");
-            boolean entered=annotated||multi||encoded.startsWith("B4:");
+            boolean multi=points||legacyNotes?in.readBoolean():encoded.startsWith("B5:");
+            boolean annotated=points?in.readBoolean():legacyNotes;
+            boolean entered=points||annotated||multi||encoded.startsWith("B4:");
             boolean retirements=entered||encoded.startsWith("B3:"),timed=!encoded.startsWith("B1:");
             String state;if(multi){int size=in.readInt();if(size<1||size>75000)throw new IOException("Invalid current match length");byte[] data=new byte[size];in.readFully(data);state=new String(data,java.nio.charset.StandardCharsets.UTF_8);}else state=in.readUTF();
             MatchBook book=new MatchBook(MatchState.decode(state),clock);book.completionDate=in.readUTF();book.completionNumber=in.readInt();book.deletedCurrent=in.readBoolean();
@@ -209,6 +214,7 @@ public final class MatchBook {
             HashSet<String> references=new HashSet<>();
             for(int i=0;i<count;i++){
                 MatchResult result=MatchResult.read(in,timed,retirements,multi);
+                if(points)result=result.readPointRecords(in);
                 if(book.results.put(result.id,result)!=null||!references.add(result.date+"/"+result.number)
                     ||!book.dailyNumbers.containsKey(result.date)||book.dailyNumbers.get(result.date)<result.number)throw new IOException("Invalid result identity");
             }

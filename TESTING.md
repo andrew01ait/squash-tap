@@ -1,16 +1,10 @@
 # Testing and verification
 
-Current watch release: **v0.23.15 / code 54**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.19 / code 62**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
 ## Phone journal player sorting · 2026-12-06
 
 `node --test web-test/*.test.mjs` passed 123 web and relay tests. The roster cases cover both directions, alphabetical ties, a true zero win rate, players without an opponent result, legacy singles and both doubles roles. All 354 shared-core tests also passed. All 51 published watch APK hashes match the release manifest.
-
-## Play build source sync · 2026-12-05
-
-`python3 scripts/verify_play.py` passed 354 core, 302 Sideload UI, 320 Play UI and 121 web and relay tests. The Play UI tests check the Play Store package and the Settings privacy link on API 34 and 35.
-
-The rebuilt unsigned Play bundle matched the tested build 56 manifest and packaged resource paths. Validation checked the Play application ID, SDK, watch feature and removal of the website installer. The public Sideload APK checksum and signing certificate were verified separately.
 
 ## Phone journal statistics layout · 2026-12-01
 
@@ -23,6 +17,26 @@ The synthetic journal showed Matches, Games and Points in one row at 320 and 393
 The browser downloaded and rendered head-to-head PNGs from Statistics and Players with synthetic data. Coverage includes a single tennis match with unknown points, a squash record across nine playing months with a rising win rate, and the same opponent with sport, singles, period and event filters applied. The card reflects the selected counts and uses a generic filter label. The download control fits a simulated 320 CSS pixel phone viewport.
 
 All 121 web and relay checks and 302 direct watch UI checks passed. The native UI rerun includes the small round Home and player-profile layouts. Physical watch fit still needs a device check.
+
+## Direct v0.23.19 · 2026-12-09
+
+- 363 core, 309 direct watch UI and 139 browser/relay tests passed. The new checks exercise both summary entry points, the known shares, the 0% and 100% endpoints and the missing-data state.
+- Verified package, APK signer and alignment, and every retained APK checksum. Physical watch testing is still pending.
+
+## Direct v0.23.18 · 2026-12-09
+
+- 363 core, 308 direct watch UI and 139 browser/relay tests passed.
+- Verified package, APK signer and alignment, and every retained APK checksum. Physical watch testing is still pending.
+
+## Direct v0.23.17 · 2026-12-09
+
+- 360 core tests, 306 direct watch UI tests and 123 browser/relay tests passed.
+- Verified package, APK signer and alignment, and every retained APK checksum. Physical watch testing is still pending.
+
+## Direct v0.23.16 · 2026-12-09
+
+- 360 core tests, 304 direct watch UI tests and 123 browser/relay tests passed.
+- Verified package, APK signer and alignment, and every retained APK checksum. Physical watch testing is still pending.
 
 ## Direct v0.23.15 · 2026-12-01
 

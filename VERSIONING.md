@@ -1,8 +1,16 @@
 # Versions and compatibility
 
-Current official watch release: **v0.23.15**, Android version code **54**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
+Current official watch release: **v0.23.20**, Android version code **64**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
 
 The optional `spoken_scores` boolean is included in full backups. An older backup without the setting restores the default, Off. The app reads all earlier match books. B6 carries personal annotations, and rally encodings and CSV retain their existing formats.
+
+In 0.23.20, private journal links can additionally include a per-result `matchVitals` map when explicitly enabled. Older transfers still open normally, scores and CSV/backup formats are unchanged, and the isolated pilot storage is not imported. Audience frames optionally include a temporary categorical `vitalIntensity`, never the readings or personal reference data.
+
+The 0.23.19 quick-stat redesign changes watch presentation only. Scoring, saved data, backup and transfer schemas are unchanged.
+
+## Watch v0.23.16: recorded point order
+
+A result may retain the actual rally order for each game or set. Storage writes B7 only when at least one result has a recorded sequence, and continues to read B1–B6. B7 adds bit-packed per-game histories, original service choices for pickleball, and validation against the saved score. Undo removes the reverted rally from the history; entering a score manually or changing a game in a result correction never invents missing rallies. Unchanged games keep their recordings. Confirmed shared results use the selected player's perspective. Complete backups from a B7 watch require a B7-capable version of either edition for restore; a CSV remains a score summary and does not transfer rally histories. The 0.23.18 private journal can receive bounded recorded rally history and play it back. Older snapshots still open without replay; CSV and audience links do not include this history. The Play release and both package identities remain unchanged.
 
 ## Independent version numbers
 
@@ -21,7 +29,7 @@ The v0.23.15/code 54 release derives player histories, balances and phone charts
 
 ## Current formats
 
-Read B1–B6 books. B4 stores unannotated squash-only history. B5 adds multisport rules and extended results. When notes exist, B6 records whether the scores use B4 or B5, then appends a bounded map of personal details by match ID. Complete schema 1 backups carry the encoded book. Restore a B6 backup using v0.23.12 or later. From v0.23.13, the B6 reader consumes the former club field and the writer leaves its slot empty. Notes and event names decode the same way from previous books and backups. Preserve old M1/M2/M3 squash encodings; M4 stores format/initial service data. M5 preserves the actual rallies behind a corrected partial retirement score. O1 remains readable, O2 separates team roles, and both use the same stable player catalog. Retain once-only B1/B2/B3/B4/O1 backups. CSV schemas 1/2 remain squash-compatible; schema 3 adds explicit sport/mode/rules, seven-game results, team roles and known point/tie-break details. Schema 3 requires the updated watch. Ordinary envelope-1 encryption/session direction remains unchanged; envelope 2 adds bounded complete-backup payloads with separate version-bound AAD. See [RULES.md](RULES.md) for frozen rule presets.
+Read B1–B7 books. B4 stores unannotated squash-only history. B5 adds multisport rules and extended results. When notes exist, B6 records whether the scores use B4 or B5, then appends a bounded map of personal details by match ID. Complete schema 1 backups carry the encoded book. Restore a B6 backup using v0.23.12 or later. From v0.23.13, the B6 reader consumes the former club field and the writer leaves its slot empty. Notes and event names decode the same way from previous books and backups. Preserve old M1/M2/M3 squash encodings; M4 stores format/initial service data. M5 preserves the actual rallies behind a corrected partial retirement score. O1 remains readable, O2 separates team roles, and both use the same stable player catalog. Retain once-only B1/B2/B3/B4/O1 backups. CSV schemas 1/2 remain squash-compatible; schema 3 adds explicit sport/mode/rules, seven-game results, team roles and known point/tie-break details. Schema 3 requires the updated watch. Ordinary envelope-1 encryption/session direction remains unchanged; envelope 2 adds bounded complete-backup payloads with separate version-bound AAD. See [RULES.md](RULES.md) for frozen rule presets.
 
 Older versions may not understand new preferences or retirement/manual CSV. Do not promise safe downgrades. For corrections, normally deliver a higher-version-code APK with compatible readers and the same package/key. Never fabricate legacy timing, rally order, winning sets or reused references during migration.
 
@@ -53,11 +61,9 @@ The v0.16.3/code 21 release adds alphabetical sport presentation, a bounded opti
 
 The v0.16.4/code 22 release changes result-filter presentation/reset only: player/date/mode clear together while sport and stored data remain intact. Phone statistics refresh after reset. No scoring, book, backup, CSV, relay or database migration changes accompany this patch; retain all prior APKs unchanged.
 
-## Google Play edition
+## Play preparation candidate
 
-`play-release.json` records **v0.23.15-play.2 / code 56** for the separate Play application ID `at.andrew.squashtap.play`. The two editions have independent Android version codes and separate signing identities. The common Git commit identifies the shared source for a pair of builds. Allocate a higher version code for each update within its channel and retain existing release files. Use the same backup schema across editions. See [Google Play distribution](PLAY_RELEASE.md).
-
-Code 23 was used for the earlier 0.17.0-play.1 preparation build, targeting API 35 with minimum API 30. The direct release at that time was v0.16.4/code 22/API 34.
+The separate `play-release.json` reserves 0.17.0-play.1/code 23 for a preparation-only Play AAB targeting API 35/minimum API 30. The historical direct release at the time of that preparation was v0.16.4/code 22/API 34. This is a distribution profile, not a package rename or data/schema migration. Future official versions across both channels must use monotonically increasing codes; do not publish a different app under code 23 or overwrite an existing APK. Play App Signing must retain the original app certificate for existing installations. Physical APK-to-Play upgrade and Console review remain pending; see [PLAY_RELEASE.md](PLAY_RELEASE.md).
 
 ## Linked matches release
 

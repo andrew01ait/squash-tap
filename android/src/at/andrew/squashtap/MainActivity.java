@@ -96,10 +96,23 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private static final int MENU_SURFACE=0xff080d17, ROW_RADIUS_DP=15, ROW_GAP_DP=5;
     private boolean sharedArea,scoreMenu;
     private boolean panelShortcut;
+    private static final String NOTIFICATION_PERMISSION="android.permission.POST_NOTIFICATIONS";
+    private static final String NOTIFICATION_ASKED="asked_match_notification";
+    private static final int SETTINGS_NOTIFICATION_REQUEST=71, SETUP_NOTIFICATION_REQUEST=72;
+    private Runnable pendingMatchNotifications;
+    private MatchSensorPilot matchSensors;
+    private final Runnable sensorObserver=()->{refreshPilotSensors();refreshSharedIntensity();};
+    private android.app.Dialog sensorRequestedFrom;
+    private TextView pilotStatus,pilotCurrent;
+    private LinearLayout pilotTimelinePanel;
+    private PilotSensorChartView[] pilotCharts;
+    private PilotVitalProfile pilotLiveProfile;
+    private android.app.Dialog pilotCurrentPanel;
+    private android.app.Dialog pilotPanel;
     private Runnable playersReturn=this::showMenu,settingsReturn=this::showMenu,matchControlsReturn=this::showMenu;
     private String matchControlsReturnLabel="Back to Menu";
     private String playersReturnLabel="Back to Menu",settingsReturnLabel="Back to Menu";
-    private String newMatchOpponent="";
+    private String newMatchOpponent="",newMatchEvent="";
     private int newMatchBestOf=3,resultsPage;
     private boolean sportMenuFromSelector;
     private String selectedSport="squash",newMatchPartner="",newMatchOther="";
@@ -150,7 +163,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(savedBook!=null&&savedBook.startsWith("B3:")&&!preferences.contains("match_book_v3_backup"))preferences.edit().putString("match_book_v3_backup",savedBook).commit();
         if(preferences.getString("opponent_book","").startsWith("O1:")&&!preferences.contains("opponent_book_v1_backup"))preferences.edit().putString("opponent_book_v1_backup",preferences.getString("opponent_book","")).commit();
         try{opponents=OpponentDirectory.decode(preferences.getString("opponent_book",null));}catch(Exception damaged){preferences.edit().putString("opponent_book_recovery",preferences.getString("opponent_book","")).putString("diagnostic","Saved opponent data could not be read. A recovery copy was retained.").commit();opponents=new OpponentDirectory();}
-        persistScore();counter=new ScoreView(this,book.current(),this);setContentView(counter);rooms=new MatchRooms(this);
+        persistScore();counter=new ScoreView(this,book.current(),this);setContentView(counter);rooms=new MatchRooms(this);matchSensors=MatchSensorPilot.get(this);
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE);
         AppDiagnostics.record(this,"Activity create");
         if(!BuildConfig.PLAY_DISTRIBUTION)updater=new UpdateClient(this);
@@ -195,25 +208,46 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             ambientObserver=null;ambientUnavailable=true;AppDiagnostics.record(this,"Ambient support unavailable: "+unavailable.getClass().getSimpleName()+" "+unavailable.getMessage());
         }
     }
-    @Override protected void onStart(){super.onStart();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START);}
+    @Override protected void onStart(){super.onStart();if(matchSensors!=null)matchSensors.addObserver(sensorObserver);lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START);}
     @Override protected void onResume(){
-        super.onResume();resumed=true;checkFinishedReview();configureSpeech();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);updateDisplay();
+        super.onResume();resumed=true;if(matchSensors!=null)matchSensors.recover();checkFinishedReview();configureSpeech();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);updateDisplay();checkPilotWorkout();
         if(updatePanel)showUpdates();
         if(rooms!=null)rooms.resume();
         if(panelPage.equals("Live scoreboard"))onLiveStatusChanged(live.status());
         AppDiagnostics.record(this,"Activity resume; ambient="+ambient+" paused="+preferences.getBoolean("match_paused",false));
-        requestMatchNotification();
     }
-    private void requestMatchNotification(){
-        if(sessionOngoing()&&resumed&&Build.VERSION.SDK_INT>=33&&!preferences.getBoolean("asked_match_notification",false)){
-            preferences.edit().putBoolean("asked_match_notification",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},71);
-        }
+    private boolean canOfferMatchNotification(){
+        return Build.VERSION.SDK_INT>=33&&checkSelfPermission(NOTIFICATION_PERMISSION)!=PackageManager.PERMISSION_GRANTED
+            &&!preferences.getBoolean(NOTIFICATION_ASKED,false);
+    }
+    /** Optional one-time setup step. First point, resume and remote scoring never prompt. */
+    private void finishMatchSetup(String id,Runnable created){
+        if(!canOfferMatchNotification()||!resumed){created.run();return;}
+        // Treat denial, system dismissal and a process recreation as an attempted offer.
+        if(!preferences.edit().putBoolean(NOTIFICATION_ASKED,true).commit()){created.run();return;}
+        pendingMatchNotifications=()->{if(book.current().id().equals(id)&&!isFinishing()&&!isDestroyed())created.run();};
+        try{requestPermissions(new String[]{NOTIFICATION_PERMISSION},SETUP_NOTIFICATION_REQUEST);}
+        catch(RuntimeException e){completeMatchNotificationOffer();}
+    }
+    private void completeMatchNotificationOffer(){
+        Runnable next=pendingMatchNotifications;
+        pendingMatchNotifications=null;
+        if(next!=null)next.run();
     }
     @Override protected void onPause(){reviewTimer.removeCallbacks(reviewDeadline);speech.close();if(nfc!=null)nfc.pause();if(rooms!=null)rooms.pause();AppDiagnostics.record(this,"Activity pause; page="+panelPage+" screenFlag="+((getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0)+" ambient="+ambient+" finishing="+isFinishing());persistScore();resumed=false;updateDisplay();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);super.onPause();}
-    @Override protected void onStop(){lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP);AppDiagnostics.record(this,"Activity stop; finishing="+isFinishing()+" changingConfig="+isChangingConfigurations());super.onStop();}
-    @Override protected void onDestroy(){reviewTimer.removeCallbacks(reviewDeadline);speech.close();if(nfc!=null)nfc.clear();if(rooms!=null)rooms.destroy();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);AppDiagnostics.record(this,"Activity destroy; finishing="+isFinishing());if(live!=null)live.listener(null);tasks.shutdownNow();super.onDestroy();}
+    @Override protected void onStop(){if(matchSensors!=null)matchSensors.removeObserver(sensorObserver);lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP);AppDiagnostics.record(this,"Activity stop; finishing="+isFinishing()+" changingConfig="+isChangingConfigurations());super.onStop();}
+    @Override protected void onDestroy(){pendingMatchNotifications=null;reviewTimer.removeCallbacks(reviewDeadline);speech.close();if(matchSensors!=null)matchSensors.removeObserver(sensorObserver);if(nfc!=null)nfc.clear();if(rooms!=null)rooms.destroy();lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);AppDiagnostics.record(this,"Activity destroy; finishing="+isFinishing());if(live!=null)live.listener(null);tasks.shutdownNow();super.onDestroy();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(!handleWidgetIntent(intent)){if(!inNewSetup())openStart();}updateDisplay();AppDiagnostics.record(this,"Returned through match shortcut");}
-    @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){super.onRequestPermissionsResult(code,names,grants);if(code==71){AppDiagnostics.record(this,"Notification permission result "+(grants.length>0?grants[0]:-1));updateDisplay();}}
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
+        super.onRequestPermissionsResult(code,names,grants);
+        if(code==MatchSensorPilot.PERMISSION_CODE&&pilotPanel==panel){showMatchSensors();return;}
+        if(code==MatchSensorPilot.PERMISSION_CODE&&"settings-vitals".equals(panelScrollKey)){showMatchSensorPrivacy();return;}
+        if(code==SETTINGS_NOTIFICATION_REQUEST||code==SETUP_NOTIFICATION_REQUEST){
+            AppDiagnostics.record(this,"Notification permission result "+(grants.length>0?grants[0]:-1));
+            if(code==SETUP_NOTIFICATION_REQUEST)completeMatchNotificationOffer();
+            updateDisplay();
+        }
+    }
     private boolean inNewSetup(){
         for(MenuLocation step=location;step!=null;step=step.parent)
             if(step.key.equals("new-match-setup")||step.key.equals("home-new-sport"))return true;
@@ -281,11 +315,11 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(active)edit.putString(MatchDisplayPolicy.ACTIVE_MATCH,book.current().id()).putString("match_ready_id",book.current().id());else edit.remove(MatchDisplayPolicy.ACTIVE_MATCH);
         edit.commit();
         AppDiagnostics.record(this,(active?"Match activated":paused?"Match paused":"Match idle")+"; battery "+BatterySnapshot.describe(this));
-        if(active)requestMatchNotification();
     }
     private void updateDisplay(){
         if(counter==null||book==null)return;
         boolean paused=preferences.getBoolean("match_paused",false);
+        if(matchSensors!=null){matchSensors.matchChanged(book.current(),rooms==null||!rooms.readOnly(),paused);refreshPilotSensors();}
         boolean ongoing=sessionOngoing();updateAmbientSession(ongoing);
         boolean awake=MatchDisplayPolicy.keepAwake(book.current(),preferences.getString(MatchDisplayPolicy.ACTIVE_MATCH,""),paused,preferences.getBoolean("match_keep_awake_v3",true),resumed,panel!=null,ambient);
         if(rooms!=null && rooms.readOnly())awake=rooms.displayed()!=null && !rooms.finalScore() && preferences.getBoolean("match_keep_awake_v3",true) && resumed && panel==null && !ambient;
@@ -305,17 +339,21 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     @Override public void action(int target){
+        if(pendingMatchNotifications!=null)return;
         if(rooms!=null && rooms.readOnly()){rooms.menu();return;}
         switch(target){
             case TouchTargets.BLUE:case TouchTargets.RED:
                 if(needsResume()){openMatchControls(this::closePanel,"Back to score");return;}
                 if(book.current().format().pickleball()&&book.current().firstServer(book.current().gameCount()-1)<0){showServing();return;}
                 MatchState beforePoint=MatchState.decode(book.current().encode());
+                boolean first=!beforePoint.hasPoints()&&book.currentStartedAt()<=0;
                 if(book.add(target)){
                     MatchHaptics.play(this,preferences.getString("haptic_mode","milestones"),MatchReminders.milestone(beforePoint,book.current()));
                     if(preferences.getBoolean("match_reminders",false))counter.reminder(MatchReminders.transition(beforePoint,book.current()));
-                    if(!sessionOngoing()&&!book.current().complete())setSession(true,false);
+                    boolean activated=!sessionOngoing()&&!book.current().complete();
+                    if(activated)setSession(true,false);
                     if(!afterMatchChange())return;
+                    if(activated)startPilotAutomatically(first);
                     speakLocalScore(beforePoint, false);
                     if(book.current().complete()){
                         if(book.result(book.current().id())!=null)showFinishedResult(book.current().id());
@@ -393,7 +431,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
 
         if(!finished){
             String action=ongoing?"Pause match":needsResume()?"Resume match":"Start match";
-            primaryButton(menu,tr(action),()->{setSession(!ongoing,ongoing);closePanel();updateDisplay();});
+            primaryButton(menu,tr(action),()->{setSession(!ongoing,ongoing);closePanel();updateDisplay();if(!ongoing)startPilotAutomatically(false);});
         }else if(unsavedFinish()){
             primaryButton(menu,tr("Save match result"),this::saveCurrentResult);
             navigationButton(menu,tr("New match"),()->showNewMatch(this::showMatchControls));
@@ -403,14 +441,40 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             if(reviewing()&&match.id().equals(FinishedMatchReview.result(preferences,book).id))secondaryButton(menu,tr("Mark match as done"),()->markMatchDone(match.id()));
         }
 
+        if(canChooseMatchVitals()){
+            boolean record=!matchSensors.disabledFor(match.id());
+            secondaryButton(menu,ui.pick("Vitals for this match","Vitalwerte für diese Partie","Données vitales pour ce match","Datos vitales para este partido")
+                +" · "+tr(record?"On":"Off"),()->{
+                    if(!canChooseMatchVitals()||!match.id().equals(book.current().id()))return;
+                    matchSensors.disableFor(match.id(),record);
+                    showMatchControls();
+                });
+        }
         section(menu,finished?"Match summary":"Score");
         String left=match.format().doubles?teamName(match.id(),0):ownName();
         String right=match.format().doubles?teamName(match.id(),1):opponentName(match.id());
-        String tally=ui.periodUnit(match.format(),true)+"  "+match.gamesWon(0)+"–"+match.gamesWon(1);
-        if(!finished && !match.nextReady()){
-            tally+=" · "+tr("Points")+"  "+tr(match.game().displayPoint(0))+"–"+tr(match.game().displayPoint(1));
+        LinearLayout score=vitalBox(menu);
+        TextView statusLabel=paragraph(score,tr(status)+tr(" · Best of ")+match.bestOf());
+        statusLabel.setTextSize(11);
+        LinearLayout sides=ManualEntryUi.row(score);
+        for(int side=0;side<2;side++){
+            LinearLayout team=new LinearLayout(this);
+            team.setOrientation(LinearLayout.VERTICAL);
+            sides.addView(team,new LinearLayout.LayoutParams(0,-2,1));
+            TextView player=paragraph(team,side==0?left:right);
+            player.setTextSize(12);player.setMaxLines(2);player.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView games=paragraph(team,Integer.toString(match.gamesWon(side)));
+            games.setTextSize(30);games.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            games.setTextColor(side==0?0xff96caff:0xffffa6b0);
         }
-        paragraph(menu,tr(status)+tr(" · Best of ")+match.bestOf()+"\n"+left+" – "+right+"\n"+tally);
+        paragraph(score,ui.periodUnit(match.format(),true)+(finished||match.nextReady()?"":"  ·  "+tr("Points")+"  "+tr(match.game().displayPoint(0))+"–"+tr(match.game().displayPoint(1)))).setTextSize(12);
+        if(!finished&&matchSensors!=null&&matchSensors.enabled()){
+            LinearLayout vitals=vitalBox(menu);
+            pilotCurrentPanel=panel;
+            pilotCurrent=paragraph(vitals,matchSensors.enabled()?pilotPanelStatus():tr("Off"));
+            pilotCurrent.setTextSize(12);
+            navigationButton(vitals,vitalsTitle(),this::showMatchSensors);
+        }
         if(!finished)navigationButton(menu,tr("Enter set score"),this::enterCurrentSet);
         navigationButton(menu,tr("Match details"),this::showCurrentMatch);
 
@@ -463,14 +527,19 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         navigationButton(menu,tr("Announce score")+" · "+tr(spokenScores() ? "On" : "Off"),this::chooseSpokenScores);
         navigationButton(menu,tr("Court and interval reminders: ")+(preferences.getBoolean("match_reminders",false)?tr("On"):tr("Off")),this::chooseReminders);
         section(menu,"Data");navigationButton(menu,tr("Backup & restore"),this::showBackup);
+        section(menu,vitalsTitle());
+        navigationButton(menu,ui.pick("Recording & sensors","Messung & Sensoren","Mesure et capteurs","Medición y sensores")+" · "+tr(matchSensors.enabled()?"On":"Off"),this::showMatchSensorPrivacy);
         section(menu,"Watch shortcuts");
         navigationButton(menu,tr("Watch tile & face score"),()->{LinearLayout c=panel("Quick access");paragraph(c,tr("Add the Keep Score tile from your watch’s tile picker. On a compatible watch face, add Keep Score · Match score as a complication. Tapping either opens the match without changing its score or pause state."));backButton(c,"Back to Settings",this::showSettings);});
-        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED)
-            secondaryButton(menu,tr("Enable match shortcut"),()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},71));
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(NOTIFICATION_PERMISSION)!=PackageManager.PERMISSION_GRANTED)
+            secondaryButton(menu,tr("Enable match shortcut"),()->{
+                preferences.edit().putBoolean(NOTIFICATION_ASKED,true).apply();
+                requestPermissions(new String[]{NOTIFICATION_PERMISSION},SETTINGS_NOTIFICATION_REQUEST);
+            });
         section(menu,"App");
         navigationButton(menu,tr("About me"),this::showAboutMe);
-        if(BuildConfig.PLAY_DISTRIBUTION) navigationButton(menu,tr("Privacy policy"),this::openPrivacyPolicy);
         navigationButton(menu,tr("Check for updates"),()->{showUpdates();checkUpdates();});
+        navigationButton(menu,ui.pick("Privacy policy","Datenschutzerklärung","Politique de confidentialité","Política de privacidad"),this::openPrivacyPolicy);
         navigationButton(menu,tr("Diagnostics"),this::showDiagnostics);backButton(menu,settingsReturnLabel,settingsReturn);
     }
     private void openPrivacyPolicy(){
@@ -609,7 +678,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }else undoAndAnnounce();
     }
     private void undoAndAnnounce() {
+        final String reopened=book.current().complete()?book.current().id():null;
         if (book.undo() && afterMatchChange()) {
+            if(reopened!=null&&matchSensors!=null)matchSensors.delete(reopened);
             closePanel();
             speakLocalScore(null, true);
         }
@@ -747,6 +818,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
                 MatchBook next=MatchBook.decode(before);OpponentDirectory names=OpponentDirectory.decode(namesBefore);String old=next.current().id();
                 next.discardCurrent(UUID.randomUUID().toString());names.forgetMatch(old);
                 if(!preferences.edit().putString("match_book",next.encode()).putString("opponent_book",names.encode()).remove(MatchDisplayPolicy.ACTIVE_MATCH).remove("match_ready_id").putBoolean("match_paused",false).commit())throw new IllegalStateException(tr("The watch did not confirm saving. Your match is kept."));
+                if(matchSensors!=null){if(matchSensors.isActive(old))matchSensors.stop(false);matchSensors.delete(old);}
                 if(live!=null)live.discard();book=next;opponents=names;manualMatch=null;restoreLocalScore();showSportAfterDiscard();
             }catch(Exception error){message(tr("Match not cancelled"),safe(error),this::showMatchControls);}
         });
@@ -765,7 +837,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     private void quickRematch(){
         MatchState m=book.current();if(!m.complete()){showMatchControls();return;}
-        selectSport(m.format().sport);newMatchFormat=m.format();newMatchBestOf=m.bestOf();newMatchOpponent=availablePlayer(opponents.roleId(m.id(),0));newMatchPartner=availablePlayer(opponents.roleId(m.id(),1));newMatchOther=availablePlayer(opponents.roleId(m.id(),2));newFirstServer=m.firstServer(0);newFirstReceiver=m.firstReceiver(0);newMatchReturn=this::showMatchControls;startMatch(newMatchBestOf,newMatchOpponent);
+        selectSport(m.format().sport);newMatchFormat=m.format();newMatchBestOf=m.bestOf();newMatchOpponent=availablePlayer(opponents.roleId(m.id(),0));newMatchPartner=availablePlayer(opponents.roleId(m.id(),1));newMatchOther=availablePlayer(opponents.roleId(m.id(),2));newFirstServer=m.firstServer(0);newFirstReceiver=m.firstReceiver(0);newMatchReturn=this::showMatchControls;newMatchEvent="";startMatch(newMatchBestOf,newMatchOpponent);
     }
     private String availablePlayer(String id){OpponentDirectory.Entry e=opponents.get(id);return e==null||e.archived?"":id;}
     private MatchPresets presets(){return MatchPresets.decode(preferences.getString("favourite_formats",""));}
@@ -829,7 +901,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         scrollPositions.remove("new-match-setup");
         newMatchReturn=back;try{newMatchFormat=MatchFormat.decode(preferences.getString("last_format_"+selectedSport,MatchFormat.defaults(selectedSport).encode()));if(!newMatchFormat.sport.equals(selectedSport))newMatchFormat=MatchFormat.defaults(selectedSport);}catch(Exception invalid){newMatchFormat=MatchFormat.defaults(selectedSport);}
         newMatchBestOf=preferences.getInt("last_best_"+selectedSport,selectedSport.equals("squash")?preferences.getInt("last_best_of",book.current().format().sport.equals("squash")?book.current().bestOf():5):3);try{newMatchFormat.validateBest(newMatchBestOf);}catch(Exception invalid){newMatchBestOf=3;}
-        newMatchOpponent=newMatchPartner=newMatchOther="";newFirstServer=newMatchFormat.pickleball()?0:-1;newFirstReceiver=newMatchFormat.pickleball()?1:-1;showNewMatchOptions();
+        newMatchOpponent=newMatchPartner=newMatchOther=newMatchEvent="";newFirstServer=newMatchFormat.pickleball()?0:-1;newFirstReceiver=newMatchFormat.pickleball()?1:-1;showNewMatchOptions();
     }
     private void showNewMatchOptions(){
         OpponentDirectory.Entry chosen=opponents.get(newMatchOpponent);if(chosen==null||chosen.archived)newMatchOpponent="";
@@ -847,8 +919,18 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         section(content,newMatchFormat.pickleball()?"Starting servers":"Serving · optional");
         navigationButton(content,tr("First server: ")+slotName(newFirstServer,null),()->chooseServer(newMatchFormat,null,newFirstServer,slot->{if(slot!=newFirstServer){newFirstServer=slot;newFirstReceiver=newMatchFormat.pickleball()?1-slot%2:-1;}showNewMatchOptions();},this::showNewMatchOptions));
         if(newMatchFormat.doubles&&newFirstServer>=0)navigationButton(content,(newMatchFormat.nested()||newMatchFormat.pickleball()?tr("Next opposing server: "):tr("First receiver: "))+slotName(newFirstReceiver,null),()->chooseReceiver(newMatchFormat,null,newFirstServer,newFirstReceiver,slot->{newFirstReceiver=slot;showNewMatchOptions();},this::showNewMatchOptions));
+        navigationButton(content,tr("Event: ")+(newMatchEvent.isEmpty()?tr("No event"):newMatchEvent),()->{
+            java.util.LinkedHashSet<String> recent=new java.util.LinkedHashSet<>();
+            for(MatchResult result:book.newestFirst()){
+                String event=book.notes(result.id).event;
+                if(!event.isEmpty())recent.add(event);
+            }
+            chooseEvent(new java.util.ArrayList<>(recent),newMatchEvent,false,0,
+                event->{newMatchEvent=event;showNewMatchOptions();},this::showNewMatchOptions);
+        });
         primaryButton(content,newMatchCreateLabel==null?tr("Create match"):newMatchCreateLabel,()->confirmNewMatch(newMatchBestOf));
         paragraph(content,tr("Tap the first point to start play and timing."));
+        if(canOfferMatchNotification())paragraph(content,tr("The watch may ask to show a shortcut back to the match. You can play without it."));
         section(content,"Match presets");
         paragraph(content,tr("Mode, scoring rules and match length for future matches."));
         navigationButton(content,tr("Load preset"),()->showPresets(true));
@@ -868,18 +950,19 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         startMatch(bestOf,opponentId,this::closePanel);
     }
     private void startMatch(int bestOf,String opponentId,Runnable created){
-        if(!allowSport(newMatchFormat.sport))return;
+        if(pendingMatchNotifications!=null||!allowSport(newMatchFormat.sport))return;
         MatchBook next;OpponentDirectory names;
         try{
             OpponentDirectory.Entry selected=opponents.get(opponentId);if(!opponentId.isEmpty()&&(selected==null||selected.archived))throw new IllegalArgumentException(tr("Choose a saved opponent or No name"));
             next=MatchBook.decode(book.encode());names=OpponentDirectory.decode(opponents.encode());next.newMatch(UUID.randomUUID().toString(),bestOf,newMatchFormat);names.assignTeam(next.current().id(),opponentId,newMatchPartner,newMatchOther);next.current().serving(newFirstServer,newFirstReceiver);
+            if(!newMatchEvent.isEmpty())next.setNotes(next.current().id(),new MatchNotes("",newMatchEvent));
         }catch(Exception error){message(tr("Match not started"),safe(error),this::showNewMatchOptions);return;}
         if(!preferences.edit().putString("match_book",next.encode()).putString("opponent_book",names.encode()).putString("match_ready_id",next.current().id()).putInt("last_best_of",newMatchFormat.sport.equals("squash")?bestOf:preferences.getInt("last_best_of",3)).putInt("last_best_"+newMatchFormat.sport,bestOf).putString("last_format_"+newMatchFormat.sport,newMatchFormat.encode()).remove(MatchDisplayPolicy.ACTIVE_MATCH).putBoolean("match_paused",false).commit()){
             message(tr("Match not created"),tr("The watch did not confirm saving. Your previous match is kept."),this::showNewMatchOptions);return;
         }
         book=next;opponents=names;counter.match(book.current());updateDisplay();
         newMatchCreated=this::closePanel;newMatchCreateLabel=null;
-        created.run();
+        finishMatchSetup(next.current().id(),created);
     }
     private String currentGamesText(){
         MatchState match=book.current();StringBuilder text=new StringBuilder();
@@ -974,8 +1057,11 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             historyCard(content,items.get(start),page);
         }
         resultTools(content,filtered);
+        navigationButton(content,tr("Vitals history"),()->showSensorHistory(items,0,()->showResults(page),"Back to Results",null));
         if(!items.isEmpty()){
             if(filtered)secondaryButton(content,tr("Reset all filters"),this::resetResultFilters);
+            quickStatsCard(content,filtered?"Filtered matches":"Match summary",MatchStatistics.from(items));
+            journalStatsLink(content,()->showResults(page),"Back to Results");
             if(start+1<end)section(content,"More matches");
             for(int i=start+1;i<end;i++)historyCard(content,items.get(i),page);
             paragraph(content,items.size()+tr(" of ")+book.count()+tr(" saved\nPage ")+(page+1)+tr(" of ")+pages);
@@ -1031,12 +1117,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         backButton(content,"Back to Menu",this::showMenu);
     }
     private static String signed(long value){return value>0?"+"+value:Long.toString(value);}
-    private void statisticsCard(LinearLayout content,String title,String text){
+    private LinearLayout statisticsSurface(LinearLayout content,String title){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(8),dp(10),dp(8));
         GradientDrawable shape=new GradientDrawable();shape.setCornerRadius(dp(16));shape.setColor(MENU_CARD_SURFACE);card.setBackground(shape);
         TextView heading=paragraph(card,title);heading.setTextSize(16);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextColor(location.section.accent);heading.setAccessibilityHeading(true);
-        TextView values=paragraph(card,text);values.setTextSize(14);values.setTextColor(0xffedf4ff);
         LinearLayout.LayoutParams position=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);position.bottomMargin=dp(10);content.addView(card,position);
+        return card;
+    }
+    private void statisticsCard(LinearLayout content,String title,String text){
+        TextView values=paragraph(statisticsSurface(content,title),text);values.setTextSize(14);values.setTextColor(0xffedf4ff);
     }
     private void showFinishedResult(String id){
         checkFinishedReview();
@@ -1065,6 +1154,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         paragraph(content,tr(result.format.name())+" · "+ui.rules(result.format));
         resultDetailCard(content,result);paragraph(content,tr("Set scores: ")+ownName()+"–"+opponentName(result.id));
+        if(matchSensors!=null&&matchSensors.has(id))navigationButton(content,matchVitalsTitle(),()->showMatchSensorReport(result,again));
         navigationButton(content,tr("Share result card"),()->openPhone("results",false,again,"Back to Result",id));
         section(content,"Manage result");
         matchNotesButton(content,id,again,"Back to Result");
@@ -1077,6 +1167,373 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         MatchNotes notes=book.notes(id);
         navigationButton(content,tr(notes.isEmpty()?"Add match notes":"Match notes"),()->showMatchNotes(id,back,backLabel));
     }
+    private String vitalsTitle(){return ui.pick("Vitals","Vitalwerte","Données vitales","Datos vitales");}
+    private String matchVitalsTitle(){return ui.pick("Vitals for this match","Vitalwerte dieser Partie","Données vitales du match","Datos vitales del partido");}
+    private String myVitalsTitle(){return ui.pick("My vitals","Meine Vitalwerte","Mes données vitales","Mis datos vitales");}
+    private boolean canChooseMatchVitals(){
+        return pilotLocalMatch()&&matchSensors.enabled()
+            &&book.current().id().equals(preferences.getString("match_ready_id",""))
+            &&!sessionOngoing()&&!needsResume()&&book.currentStartedAt()<=0
+            &&!book.current().hasPoints()&&!book.current().hasEnteredSets();
+    }
+    private boolean pilotLocalMatch(){return matchSensors!=null&&book!=null&&!book.current().complete()&&(rooms==null||!rooms.readOnly());}
+    private void checkPilotWorkout(){
+        if(resumed&&!ambient&&panel==null&&pilotLocalMatch()&&matchSensors.enabled()&&!matchSensors.disabledFor(book.current().id())&&matchSensors.selected())matchSensors.checkConflict(book.current().id());
+    }
+    private void startPilotAutomatically(boolean first){
+        if(resumed&&!ambient&&!downloading&&pilotLocalMatch()&&sessionOngoing()&&!book.current().nextReady())
+            matchSensors.requestAutoStart(this,book.current(),first);
+    }
+    private LinearLayout vitalBox(LinearLayout parent){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(9),dp(5),dp(9),dp(5));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xff141e2b);bg.setCornerRadius(dp(14));bg.setStroke(dp(1),0xff34465b);card.setBackground(bg);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);
+        parent.addView(card,lp);return card;
+    }
+    private void refreshPilotSensors(){
+        if(counter==null||book==null||matchSensors==null)return;
+        String id=book.current().id();
+        boolean recording=matchSensors.isRecording(id);
+        MatchSensorSummary m=matchSensors.liveSummary(id);
+        String hr=matchSensors.live(id);
+        boolean validHr=hr.endsWith(" bpm");
+        List<String> bits=new ArrayList<>();
+        if(recording&&validHr)bits.add(hr);
+        if(recording&&m!=null&&m.steps>=0){bits.add(m.steps+" "+tr("Steps"));bits.add(distanceLabel(m.distanceMeters()));}
+        else if(recording&&m!=null&&m.calories>=0)bits.add(vitalNumber(m.calories,0)+" kcal");
+        String metrics=android.text.TextUtils.join(" · ",bits);
+        String conflict=pilotLocalMatch()&&matchSensors.enabled()&&!matchSensors.disabledFor(id)&&matchSensors.workoutConflict(id)
+            ?ui.pick("OTHER WORKOUT ACTIVE","ANDERES TRAINING AKTIV","AUTRE ENTRAÎNEMENT ACTIF","OTRO ENTRENAMIENTO ACTIVO"):"";
+        counter.pilotDisplay(recording,metrics,conflict);
+        if(recording&&sensorRequestedFrom!=null&&panel==sensorRequestedFrom&&resumed&&!ambient)sensorRequestedFrom=null;
+        if(panel!=null&&panel==pilotCurrentPanel&&pilotCurrent!=null)pilotCurrent.setText(matchSensors.enabled()?pilotPanelStatus():tr("Off"));
+        if(panel!=null&&panel==pilotPanel&&pilotStatus!=null){
+            pilotStatus.setText(pilotPanelStatus());
+            if(pilotTimelinePanel!=null)renderPilotCharts(pilotTimelinePanel,pilotCharts,m,pilotLiveProfile,
+                matchSensors.liveStartedAt(id),matchSensors.liveZoneId(id),book.currentStartedAt(),book.currentZoneId());
+        }
+    }
+    private String pilotPanelStatus(){
+        String id=book.current().id();
+        if(matchSensors.disabledFor(id))return ui.pick("Off for this match.","Für diese Partie ausgeschaltet.","Désactivé pour ce match.","Desactivado para este partido.");
+        String message=matchSensors.message(id);
+        String status=matchSensors.isActive(id)?pilotLiveText():message.isEmpty()
+            ?ui.pick("Starts with the match when enabled.","Startet mit der Partie, wenn aktiviert.","Démarre avec le match si activé.","Empieza con el partido si está activada."):tr(message);
+        String steps=matchSensors.stepsStatus(id);
+        return steps==null||steps.isEmpty()?status:status+"\n"+tr(steps);
+    }
+    private String pilotLiveText(){
+        String id=book.current().id();String pulse=matchSensors.live(id);
+        String status=matchSensors.isRecording(id)?tr("Recording"):ui.pick("On a break","Messpause","Mesure en pause","Medición en pausa");
+        if(pulse.endsWith(" bpm"))status+=" · "+pulse;
+        else if(pulse.equals("HR …")&&matchSensors.isRecording(id))status=tr("Recording · waiting for heart rate");
+        else if(pulse.equals("HR —")&&matchSensors.isRecording(id))status=tr("Recording · heart-rate signal stale");
+        MatchSensorSummary summary=matchSensors.liveSummary(id);
+        if(summary==null)return status;
+        if(summary.steps>=0)status+="\n"+summary.steps+" "+tr("Steps")+" · "+distanceLabel(summary.distanceMeters());
+        if(summary.calories>=0)status+="\n"+calorieLabel(summary.calories);
+        return status;
+    }
+    private String vitalNumber(double value,int decimals){
+        java.text.NumberFormat f=java.text.NumberFormat.getNumberInstance(ui.locale);
+        f.setMaximumFractionDigits(decimals);return f.format(value);
+    }
+    private String distanceLabel(double meters){return "≈ "+vitalNumber(meters/1000,2)+" km";}
+    private void showMatchSensors(){
+        if(matchSensors==null||book.current().complete()){showMatchControls();return;}
+        LinearLayout c=panel(vitalsTitle(),"running-vitals",MenuSection.CURRENT_MATCH);pilotPanel=panel;
+        pilotStatus=paragraph(vitalBox(c),pilotPanelStatus());
+        pilotLiveProfile=pilotProfile(book.current().format(),null);
+        pilotTimelinePanel=new LinearLayout(this);pilotTimelinePanel.setOrientation(LinearLayout.VERTICAL);
+        pilotCharts=new PilotSensorChartView[4];referenceToggle(c,this::refreshPilotSensors);c.addView(pilotTimelinePanel);
+        refreshPilotSensors();
+        if(!matchSensors.enabled()||!matchSensors.selected()){
+            paragraph(c,tr("Enable measurement and choose a sensor in Settings."));
+            navigationButton(c,tr("Sensor settings"),this::showMatchSensorPrivacy);
+        }else if(matchSensors.disabledFor(book.current().id())){
+            // The per-match opt-out also blocks manual measurement.
+        }else if(matchSensors.isActive(book.current().id())){
+            secondaryButton(c,tr("End sensor measurement"),()->{matchSensors.stop(true);showMatchControls();});
+        }else if(!matchSensors.has(book.current().id())&&!book.current().hasEnteredSets()){
+            boolean canStart=matchSensors.permitted();
+            if(matchSensors.permissions().length>0){
+                Runnable grant=()->requestPermissions(matchSensors.permissions(),MatchSensorPilot.PERMISSION_CODE);
+                if(canStart)secondaryButton(c,tr("Choose sensor permissions"),grant);
+                else primaryButton(c,tr("Choose sensor permissions"),grant);
+            }
+            Runnable start=()->{
+                if(!resumed||book.current().complete()||rooms!=null&&rooms.readOnly())return;
+                if(downloading){pilotStatus.setText(tr("Finish the app update before measuring."));return;}
+                if(preferences.getBoolean("match_paused",false)){pilotStatus.setText(tr("Resume the match before starting measurement."));return;}
+                if(!sessionOngoing()&&!book.current().hasPoints()){
+                    pilotStatus.setText(ui.pick("Start the match first.","Starte zuerst die Partie.","Lancez d’abord le match.","Inicia primero el partido."));return;
+                }
+                sensorRequestedFrom=panel;
+                matchSensors.requestStart(this,book.current());
+            };
+            if(canStart)primaryButton(c,tr("Start sensor measurement"),start);
+            else secondaryButton(c,tr("Start sensor measurement"),start);
+        }else paragraph(c,tr(matchSensors.has(book.current().id())?"A measurement is saved for this match. Start a new match to record again.":"A new measurement is not available for this match."));
+        paragraph(c,tr("End other workouts before starting."));
+        paragraph(c,ui.pick("Readings stay on this watch unless you choose to share.","Die Vitalwerte bleiben auf der Uhr, außer du gibst sie frei.","Les données restent sur la montre sauf si vous les partagez.","Los datos se quedan en el reloj salvo que los compartas."));
+        navigationButton(c,tr("About this measurement"),()->{
+            LinearLayout info=panel("About this measurement");
+            paragraph(info,ui.pick("Recording pauses during breaks and resumes with play.","In Spielpausen pausiert die Messung. Beim Weiterspielen läuft sie weiter.","La mesure s’interrompt pendant les pauses et reprend avec le jeu.","La medición se pausa y se reanuda con el juego."));
+            paragraph(info,tr("Only one workout can run on the watch. End other workouts before starting. Do not start another workout at the same time."));
+            paragraph(info,ui.pick("No GPS. Sharing is off by default.","Kein GPS. Die Freigabe ist standardmäßig aus.","Sans GPS. Le partage est désactivé par défaut.","Sin GPS. El uso compartido está desactivado por defecto."));
+            backButton(info,"Back",this::showMatchSensors);
+        });
+        backButton(c,"Back to Current match",this::showMatchControls);
+    }
+    private void showMatchSensorPrivacy(){
+        LinearLayout c=panel(vitalsTitle(),"settings-vitals",MenuSection.SETTINGS);
+        primaryButton(c,tr("Measurement")+": "+tr(matchSensors.enabled()?"On":"Off"),
+            ()->{matchSensors.enabled(!matchSensors.enabled());showMatchSensorPrivacy();});
+        if(matchSensors.enabled()){
+            secondaryButton(c,tr("Heart rate")+": "+tr(matchSensors.wantHeart()?"On":"Off"),
+                ()->{matchSensors.wantHeart(!matchSensors.wantHeart());showMatchSensorPrivacy();});
+            secondaryButton(c,tr("Steps")+": "+tr(matchSensors.wantSteps()?"On":"Off"),
+                ()->{matchSensors.wantSteps(!matchSensors.wantSteps());showMatchSensorPrivacy();});
+            secondaryButton(c,tr("Calorie estimate")+": "+tr(matchSensors.wantCalories()?"On":"Off"),
+                ()->{matchSensors.wantCalories(!matchSensors.wantCalories());showMatchSensorPrivacy();});
+            if(!matchSensors.selected())paragraph(c,tr("Choose at least one sensor to measure a match."));
+            if(matchSensors.permissions().length>0)secondaryButton(c,tr("Choose sensor permissions"),()->requestPermissions(matchSensors.permissions(),MatchSensorPilot.PERMISSION_CODE));
+        }
+        paragraph(c,ui.pick("This watch keeps up to 40 summaries. Backups exclude them. Private web transfer and live intensity sharing are each off by default.",
+            "Die Uhr speichert bis zu 40 Zusammenfassungen. Sie sind nicht im Backup enthalten. Privater Webtransfer und Live-Anzeige sind jeweils standardmäßig aus.",
+            "La montre conserve jusqu’à 40 résumés, exclus des sauvegardes. Le transfert web privé et l’intensité en direct sont désactivés par défaut.",
+            "El reloj guarda hasta 40 resúmenes, excluidos de las copias de seguridad. La transferencia web privada y la intensidad en vivo están desactivadas por defecto."));
+        deleteButton(c,tr("Delete all sensor summaries"),()->{
+            LinearLayout confirmation=panel("Delete all sensor summaries");
+            paragraph(confirmation,tr("This clears the history used for your personal range. Match scores are not changed."));
+            deleteButton(confirmation,tr("Delete"),()->{matchSensors.stop(false);matchSensors.erase();showMatchSensorPrivacy();});
+            backButton(confirmation,"Cancel",this::showMatchSensorPrivacy);
+        });
+        backButton(c,"Back to Settings",this::showSettings);
+    }
+    private void showSensorHistory(List<MatchResult> source,int requested,Runnable back,String backLabel,String opponent){
+        List<MatchResult> recorded=new ArrayList<>();
+        for(MatchResult result:source)if(matchSensors.has(result.id))recorded.add(result);
+        recorded.sort((a,b)->b.date.compareTo(a.date));
+        int page=Math.max(0,Math.min(requested,Math.max(0,(recorded.size()-1)/6)));
+        LinearLayout c=panel("Vitals history","sensor-history:"+page,MenuSection.RESULTS);
+        paragraph(c,opponent==null?tr("Only your watch readings from matches you opted into."):
+            tr("Your watch readings while playing against")+": "+opponent+". "+tr("These are not the other player’s readings."));
+        if(recorded.isEmpty())paragraph(c,tr("No measured matches in this view."));
+        else{
+            List<Integer> readings=new ArrayList<>();int low=0,peak=0,stepsSessions=0;long sum=0,steps=0;
+            for(MatchResult result:recorded){
+                MatchSensorPilot.Report report=matchSensors.report(result.id);
+                if(report==null)continue;
+                MatchSensorSummary m=report.totals;
+                if(m.steps>=0){steps+=m.steps;stepsSessions++;}
+                if(report.finished&&m.reliable()){
+                    readings.add(m.average);sum+=m.average;low=low==0?m.minimum:Math.min(low,m.minimum);peak=Math.max(peak,m.peak);
+                }
+            }
+            if(!readings.isEmpty()){
+                section(c,"Heart-rate trend");
+                paragraph(c,tr("Low / average / peak")+": "+low+" / "+Math.round(sum/(double)readings.size())+" / "+peak+" bpm");
+                paragraph(c,readings.size()+"/"+recorded.size()+" "+tr("matches with enough readings"));
+                String sport=recorded.get(0).format.sport;
+                List<Integer> trend=new ArrayList<>();
+                for(MatchResult result:recorded)if(result.format.sport.equals(sport)&&trend.size()<6){
+                    MatchSensorPilot.Report report=matchSensors.report(result.id);
+                    trend.add(report!=null&&report.finished&&report.totals.reliable()?report.totals.average:0);
+                }
+                java.util.Collections.reverse(trend);
+                int[] points=new int[trend.size()];int observed=0;List<String> aria=new ArrayList<>();
+                for(int i=0;i<trend.size();i++){points[i]=trend.get(i);if(points[i]>0)observed++;aria.add(points[i]>0?points[i]+" bpm":tr("No reliable readings"));}
+                if(observed>=2){
+                    String caption=tr(MatchFormat.name(sport))+" · "+tr("Recent match averages");
+                    paragraph(c,caption);
+                    c.addView(new PilotPulseTrend(this,points,caption+": "+android.text.TextUtils.join(", ",aria)),new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(33)));
+                    paragraph(c,tr("Oldest → newest"));
+                }
+            }
+            if(stepsSessions>0)paragraph(c,tr("Watch-counted steps")+": "+steps+" · "+stepsSessions+"/"+recorded.size()+" "+tr("sessions"));
+            section(c,"Measured matches");
+            for(int i=page*6;i<Math.min(recorded.size(),page*6+6);i++){
+                MatchResult result=recorded.get(i);
+                MatchSensorPilot.Report report=matchSensors.report(result.id);
+                if(report==null)continue;
+                MatchSensorSummary m=report.totals;
+                String value=m.samples==0?tr("No heart-rate readings."):m.reliable()?m.average+" bpm "+tr("average"):tr("Sparse readings");
+                navigationButton(c,ui.date(LocalDate.parse(result.date))+" · "+tr(result.format.name())+"\n"+value,()->showMatchSensorReport(result,()->showSensorHistory(source,page,back,backLabel,opponent)));
+            }
+            if(page>0)secondaryButton(c,tr("Newer results"),()->showSensorHistory(source,page-1,back,backLabel,opponent));
+            if((page+1)*6<recorded.size())secondaryButton(c,tr("Older results"),()->showSensorHistory(source,page+1,back,backLabel,opponent));
+        }
+        backButton(c,backLabel,back);
+    }
+    private String calorieLabel(double kcal){return tr("Estimated total energy")+": "+java.text.NumberFormat.getIntegerInstance(ui.locale).format(kcal)+" kcal";}
+    private static long vitalDate(MatchResult result){
+        return result.startedAt>0?result.startedAt:java.time.LocalDate.parse(result.date).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+    }
+    private PilotVitalProfile pilotProfile(MatchFormat matchScope,MatchResult before){
+        List<MatchResult> recent=new ArrayList<>(book.newestFirst());
+        recent.sort((a,b)->{int date=Long.compare(vitalDate(b),vitalDate(a));return date!=0?date:Integer.compare(b.number,a.number);});
+        PilotVitalProfile profile=new PilotVitalProfile();
+        for(MatchResult match:recent){
+            if(profile.matches>=PilotVitalProfile.WINDOW)break;
+            if(matchScope!=null&&(!matchScope.sport.equals(match.format.sport)||matchScope.doubles!=match.format.doubles))continue;
+            if(before!=null&&(match.id.equals(before.id)||vitalDate(match)>vitalDate(before)
+                    ||vitalDate(match)==vitalDate(before)&&match.number>=before.number))continue;
+            MatchSensorPilot.Report report=matchSensors.report(match.id);
+            profile.add(report!=null&&report.finished?report.totals:null);
+        }
+        return profile;
+    }
+    private void showMyVitals(){
+        LinearLayout c=panel(myVitalsTitle(),"my-vitals",MenuSection.PLAYERS);
+        personButton(c,tr("Your name: ")+ownName(),()->editOwnName(this::showMyVitals));
+        PilotVitalProfile profile=pilotProfile(null,null);
+        paragraph(c,ui.pick("Your last 10 completed matches","Deine letzten 10 abgeschlossenen Partien","Vos 10 derniers matchs terminés","Tus últimos 10 partidos completados"));
+        profileTile(c,tr("Heart rate"),"bpm",profile.heart,profile.matches,0);
+        profileTile(c,tr("Steps"),"",profile.steps,profile.matches,0);
+        if(profile.steps.count()>0)paragraph(c,ui.pick("Median estimated distance","Geschätzte Distanz (Median)","Distance estimée médiane","Distancia estimada mediana")+" · "+distanceLabel(profile.steps.median()*MatchSensorSummary.ESTIMATED_METERS_PER_STEP));
+        profileTile(c,tr("Calorie estimate"),"kcal/min",profile.energyRate,profile.matches,1);
+        navigationButton(c,tr("Measured matches"),()->showSensorHistory(book.newestFirst(),0,this::showMyVitals,"Back",null));
+        backButton(c,"Back to Players",this::showOpponents);
+    }
+    private void profileTile(LinearLayout c,String label,String unit,PilotVitalProfile.Distribution v,int total,int decimals){
+        LinearLayout card=vitalBox(c);
+        paragraph(card,label).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        if(v.count()>0){
+            String suffix=unit.isEmpty()?"":" "+unit;
+            paragraph(card,ui.pick("Mean","Mittelwert","Moyenne","Media")+"  "+vitalNumber(v.mean(),decimals)+suffix
+                +"\n"+ui.pick("Median","Median","Médiane","Mediana")+"  "+vitalNumber(v.median(),decimals)+suffix
+                +"\n"+ui.pick("Min–max","Min–max","Min–max","Mín–máx")+"  "+vitalNumber(v.quantile(0),decimals)+"–"+vitalNumber(v.quantile(1),decimals)+suffix).setTextSize(12);
+        }
+        paragraph(card,v.count()+"/"+total+" "+ui.pick("matches with data","Partien mit Daten","matchs avec données","partidos con datos")).setTextSize(11);
+    }
+    private String clockLabel(long epoch,String zone){
+        return epoch>0&&!zone.isEmpty()?MatchResult.formatMoment(epoch,zone,"HH:mm"):"";
+    }
+    private void referenceToggle(LinearLayout c,Runnable render){
+        android.widget.CheckBox box=new android.widget.CheckBox(this);
+        box.setMinHeight(dp(48));box.setTextSize(12);box.setTextColor(0xffdde7f4);
+        box.setText(ui.pick("Show my usual values","Meine üblichen Werte","Afficher mes valeurs habituelles","Mostrar mis valores habituales"));
+        box.setButtonTintList(android.content.res.ColorStateList.valueOf(0xffa4d6db));
+        box.setChecked(preferences.getBoolean("pilot_vital_reference",true));
+        box.setOnCheckedChangeListener((v,checked)->{
+            preferences.edit().putBoolean("pilot_vital_reference",checked).apply();render.run();
+        });
+        c.addView(box,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private String pilotMetricTitle(int metric){
+        if(metric==0)return tr("Heart rate")+" · bpm";
+        if(metric==1)return tr("Steps");
+        if(metric==2)return ui.pick("Estimated distance","Geschätzte Distanz","Distance estimée","Distancia estimada")+" · km";
+        return tr("Calorie estimate")+" · kcal/min";
+    }
+    private float pilotChartValue(MatchSensorSummary.ChartPoint p,int metric){
+        if(metric==0)return p.bpm==null?Float.NaN:p.bpm;
+        if(metric==1)return p.steps==null?Float.NaN:p.steps;
+        if(metric==2)return p.steps==null?Float.NaN:(float)(MatchSensorSummary.estimatedMeters(p.steps)/1000);
+        return p.calories==null?Float.NaN:p.calories.floatValue();
+    }
+    private void renderPilotCharts(LinearLayout target,PilotSensorChartView[] charts,MatchSensorSummary summary,
+            PilotVitalProfile profile,long measurementStart,String measurementZone,long matchStart,String matchZone){
+        String origin=clockLabel(measurementStart,measurementZone);
+        String matchClock=clockLabel(matchStart,matchZone);
+        String sourceCaption=matchClock.isEmpty()?"":tr("Start")+": "+matchClock;
+        if(!origin.isEmpty())
+            sourceCaption+=(sourceCaption.isEmpty()?"":" · ")+ui.pick("Recording","Messung","Mesure","Medición")+": "+origin;
+        TextView clock=(TextView)target.getTag();
+        if(clock==null){clock=paragraph(target,sourceCaption);clock.setTextSize(11);target.setTag(clock);}
+        clock.setText(sourceCaption);clock.setVisibility(sourceCaption.isEmpty()?View.GONE:View.VISIBLE);
+        final int[] colors={0xffffaeb4,0xff9adacd,0xffa0c9ff,0xffffd093};
+        boolean showReference=profile!=null&&preferences.getBoolean("pilot_vital_reference",true);
+        for(int metric=0;metric<charts.length;metric++){
+            List<Float> entries=new ArrayList<>();List<Long> times=new ArrayList<>();
+            MatchSensorSummary.ChartPoint previous=null;
+            int pairs=0;
+            if(summary!=null)for(MatchSensorSummary.ChartPoint point:summary.chart()){
+                float value=pilotChartValue(point,metric);if(!Float.isFinite(value))continue;
+                if(previous!=null){
+                    if(previous.segment!=point.segment||point.millis-previous.millis>PilotVitalProfile.MAX_INTERVAL_MS){
+                        entries.add(Float.NaN);times.add((previous.millis+point.millis)/2);
+                    }else if(point.millis>previous.millis&&value>=pilotChartValue(previous,metric))pairs++;
+                }
+                entries.add(value);times.add(point.millis);previous=point;
+            }
+            boolean visible=metric==3?pairs>0:!entries.isEmpty();
+            PilotSensorChartView view=charts[metric];
+            if(!visible){if(view!=null){view.setVisibility(View.GONE);((View)view.getTag()).setVisibility(View.GONE);}continue;}
+            long duration=Math.max(1,summary.millis);
+            String atEnd="+"+clockDuration(duration);
+            String start=origin.isEmpty()?"0:00":origin;
+            float reference=Float.NaN;
+            if(showReference&&metric==0&&profile.heart.count()>=3)reference=(float)profile.heart.median();
+            if(showReference&&metric==3&&profile.energyRate.count()>=3)reference=(float)profile.energyRate.median();
+            String title=pilotMetricTitle(metric);
+            String ref=Float.isFinite(reference)?ui.pick("Usual","Üblich","Habituel","Habitual")+" "+vitalNumber(reference,metric==3?1:0):"";
+            String spoken=title+" · "+start+" · "+atEnd+(ref.isEmpty()?"":" · "+ref);
+            float[] series=new float[entries.size()];long[] elapsed=new long[times.size()];
+            for(int i=0;i<series.length;i++){series[i]=entries.get(i);elapsed[i]=times.get(i);}
+            if(view==null){
+                TextView heading=paragraph(target,title);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                view=new PilotSensorChartView(this,spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
+                view.setTag(heading);charts[metric]=view;target.addView(view,new LinearLayout.LayoutParams(-1,-2));
+            }else{
+                view.setVisibility(View.VISIBLE);((View)view.getTag()).setVisibility(View.VISIBLE);
+                view.update(spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
+            }
+        }
+    }
+    private String clockDuration(long millis){
+        long secs=millis/1000;return (secs/60)+":"+String.format(java.util.Locale.ROOT,"%02d",secs%60);
+    }
+    private void showMatchSensorReport(MatchResult result,Runnable back){
+        MatchSensorPilot.Report report=matchSensors.report(result.id);
+        LinearLayout c=panel(matchVitalsTitle(),"result-vitals:"+result.id,MenuSection.RESULTS);
+        if(report==null){paragraph(c,tr("No readings available."));backButton(c,"Back to Result",back);return;}
+        LinearLayout head=vitalBox(c);
+        if(!report.finished)paragraph(head,tr("Partial session. Only measured time is shown.")).setTextSize(11);
+        sensorReading(head,report.totals);
+        if(report.totals.steps>=0)paragraph(head,report.totals.steps+" "+tr("Steps")+" · "+distanceLabel(report.totals.distanceMeters()));
+        if(report.totals.calories>=0)paragraph(head,calorieLabel(report.totals.calories));
+        PilotVitalProfile profile=pilotProfile(result.format,result);
+        PilotVitalProfile.Level level=profile.rate(report.finished?report.totals:null);
+        LinearLayout rating=vitalBox(c);
+        paragraph(rating,ui.pick("Relative match intensity","Relative Matchbelastung","Intensité relative du match","Intensidad relativa del partido")).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        String view;
+        switch(level){
+            case LOWER:view=ui.pick("↓ Below usual","↓ Unter deinem üblichen Bereich","↓ Sous votre niveau habituel","↓ Por debajo de lo habitual");break;
+            case HIGHER:view=ui.pick("↑ Above usual","↑ Über deinem üblichen Bereich","↑ Au-dessus de votre niveau habituel","↑ Por encima de lo habitual");break;
+            case TYPICAL:view=ui.pick("● As usual","● In deinem üblichen Bereich","● Dans votre zone habituelle","● Dentro de lo habitual");break;
+            default:view=ui.pick("Not enough reliable pulse data","Noch nicht genug verlässliche Pulswerte","Pas assez de mesures fiables","No hay suficientes datos fiables");
+        }
+        TextView badge=paragraph(rating,view);
+        badge.setTextColor(level==PilotVitalProfile.Level.HIGHER?0xffffd093:level==PilotVitalProfile.Level.LOWER?0xffa0c9ff:0xff9adacd);
+        paragraph(rating,ui.pick("Average pulse vs your last 10 matches in this sport and mode (5 usable needed). Not a health rating.",
+            "Mittlerer Puls im Vergleich zu deinen letzten 10 Partien in Sport und Modus (mind. 5 mit Messwerten). Keine Gesundheitsbewertung.",
+            "Pouls moyen comparé à vos 10 derniers matchs de ce sport et mode (5 mesures valides). Pas un avis médical.",
+            "Pulso medio frente a tus últimos 10 partidos del mismo deporte y modo (5 válidos). No es una evaluación médica.")).setTextSize(11);
+        if(!report.totals.chart().isEmpty()){
+            LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);
+            PilotSensorChartView[] charts=new PilotSensorChartView[4];
+            Runnable draw=()->renderPilotCharts(timeline,charts,report.totals,profile,report.startedAt,report.zoneId,result.startedAt,result.zoneId);
+            referenceToggle(c,draw);c.addView(timeline);draw.run();
+        }
+        for(int i=0;i<result.gameCount();i++){
+            MatchSensorSummary part=report.sets.get(i);
+            if(part==null||part.samples==0)continue;
+            LinearLayout card=vitalBox(c);paragraph(card,ui.periodUnit(result.format,false)+" "+(i+1)).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);sensorReading(card,part);
+        }
+        backButton(c,"Back to Result",back);
+    }
+    private void sensorReading(LinearLayout c,MatchSensorSummary value){
+        if(value.samples>0){
+            paragraph(c,tr("Low / average / peak")+"\n"+value.minimum+" / "+value.average+" / "+value.peak+" bpm");
+            paragraph(c,value.samples+" "+tr("readings")+" · "+value.buckets+"/"+value.totalBuckets+" "+tr("15-second windows sampled"));
+            if(!value.reliable())paragraph(c,tr("Sparse readings. Do not compare this average."));
+        }else paragraph(c,tr("No heart-rate readings."));
+    }
+
     private void showMatchNotes(String id,Runnable back,String backLabel){
         if(!book.canAnnotate(id)){back.run();return;}
         MatchNotes notes=book.notes(id);
@@ -1178,14 +1635,14 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         LinearLayout content=panel("Delete result?");paragraph(content,ui.scoreTerms(result.title())+"\n"+ui.scoreTerms(result.summary())+tr("\n\nThis cannot be undone. Other results and your active match are kept."));
         deleteButton(content,tr("Delete result"),()->{
             String before=book.encode();book.delete(id);
-            if(persistScore())back.run();else{book=MatchBook.decode(before);showDeleteFailure(back,backLabel);}
+            if(persistScore()){if(matchSensors!=null)matchSensors.delete(id);back.run();}else{book=MatchBook.decode(before);showDeleteFailure(back,backLabel);}
         });backButton(content,tr("Cancel"),cancel);
     }
     private void confirmDeleteAll(int page){
         LinearLayout content=panel("Delete all results?");paragraph(content,tr("Delete ")+sportResults(-1).size()+" "+tr(MatchFormat.name(selectedSport))+tr(" saved results? This cannot be undone. Your active scoreboard is kept, and match numbers will not be reused."));
         deleteButton(content,tr("Delete all"),()->{
             String before=book.encode();for(MatchResult result:sportResults(-1))book.delete(result.id);
-            if(persistScore())showResults(0);else{book=MatchBook.decode(before);showDeleteFailure(()->showResults(page),"Back to results");}
+            if(persistScore()){if(matchSensors!=null)for(MatchResult result:MatchBook.decode(before).newestFirst())if(result.format.sport.equals(selectedSport))matchSensors.delete(result.id);showResults(0);}else{book=MatchBook.decode(before);showDeleteFailure(()->showResults(page),"Back to results");}
         });backButton(content,tr("Cancel"),this::showResultOptions);
     }
     private void showDeleteFailure(Runnable back,String backLabel){counter.match(book.current());LinearLayout content=panel("Delete was not saved");paragraph(content,tr("The watch could not save the deletion. Your results have been kept. Free storage and retry."));backButton(content,backLabel,back);}
@@ -1555,6 +2012,67 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         void record(MatchResult result){if(result.winner()==0)won++;else lost++;}
         boolean played(){return won+lost>0;}
     }
+    private void quickStatsCard(LinearLayout content,String title,MatchStatistics stats){
+        long played=stats.matchesPlayed();
+        if(played==0)return;
+        LinearLayout card=statisticsSurface(content,tr(title));
+        quickStatRow(card,tr("Win rate"),stats.matchesWon,stats.matchesLost);
+        boolean flat=stats.nestedMatches<played,nested=stats.nestedMatches>0;
+        if(flat)quickStatRow(card,tr("Games"),stats.flatGamesWon,stats.flatGamesLost);
+        if(nested){
+            quickStatRow(card,tr("Sets"),stats.nestedSetsWon,stats.nestedSetsLost);
+            quickStatRow(card,tr(flat?"Tennis/padel games":"Games"),stats.gamesFor,stats.gamesAgainst);
+        }
+        quickStatRow(card,tr("Points"),stats.knownPointSegments==0?0:stats.pointsFor,
+            stats.knownPointSegments==0?0:stats.pointsAgainst);
+        if(stats.knownPointSegments>0&&stats.unknownPointMatches>0)
+            quickStatCaption(card,tr("Some points not recorded"));
+        long seconds=stats.averageDurationSeconds(),hours=seconds/3600,minutes=seconds/60%60;
+        String duration=seconds<0?"—":ui.scoreTerms((hours>0?hours+" h ":"")
+            +(hours>0||minutes>0?minutes+" min ":"")+seconds%60+" sec");
+        quickStatHeader(card,tr("Avg. duration"),duration);
+        if(seconds>=0&&stats.timedMatches<played)
+            quickStatCaption(card,ui.fill(tr("({0}/{1} timed)"),stats.timedMatches,played));
+    }
+    private LinearLayout quickStatHeader(LinearLayout card,String label,CharSequence value){
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0,dp(3),0,0);
+        card.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        TextView name=new TextView(this);
+        name.setText(label);name.setTextSize(12);name.setTextColor(0xffedf4ff);
+        header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView number=new TextView(this);
+        number.setText(value);number.setTextSize(12);number.setTextColor(0xffedf4ff);
+        number.setGravity(Gravity.END);number.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        number.setPaddingRelative(dp(4),0,0,0);
+        header.addView(number,new LinearLayout.LayoutParams(-2,-2));
+        return header;
+    }
+    private void quickStatRow(LinearLayout card,String label,long won,long lost){
+        QuickStatBar bar=new QuickStatBar(this,won,lost);
+        boolean known=!Double.isNaN(bar.share);
+        android.text.SpannableStringBuilder value=new android.text.SpannableStringBuilder();
+        if(known){
+            if(won!=lost)appendColor(value,won>lost?"↑ ":"↓ ",won>lost?PlayerBalanceBorder.WON:PlayerBalanceBorder.LOST);
+            value.append(won+"–"+lost+" · "+Math.round(bar.share*100)+"%");
+        }else value.append("—");
+        LinearLayout header=quickStatHeader(card,label,value);
+        header.setContentDescription(label+": "+(known?ui.fill(tr("Won {0} · Lost {1}"),won,lost)
+            +" · "+Math.round(bar.share*100)+"%":tr("Not recorded")));
+        header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        for(int i=0;i<header.getChildCount();i++)
+            header.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        card.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+    }
+    private void quickStatCaption(LinearLayout card,String value){
+        TextView view=paragraph(card,value);
+        view.setTextSize(11);view.setGravity(Gravity.END);view.setPadding(0,0,0,dp(2));
+    }
+    private void journalStatsLink(LinearLayout content,Runnable back,String backLabel){
+        navigationButton(content,tr("More stats on phone"),()->openPhone("journal",false,back,backLabel));
+    }
     private String balanceText(PlayerBalance balance){
         return balance.played()?ui.fill(tr("Against this player · Won {0}, lost {1}"),balance.won,balance.lost)
             :tr("No matches against this player");
@@ -1602,6 +2120,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private void showOpponents(){
         LinearLayout content=panel("Players","opponents",MenuSection.PLAYERS);
         Runnable again=this::showOpponents;
+        personButton(content,tr("Me")+" · "+ownName(),this::showMyVitals);
         Map<String,PlayerBalance> balances=playerBalances();
         PlayerBalance empty=new PlayerBalance();
         if(playerList(content,false,(rows,entry)->playerButton(rows,entry,ButtonKind.PLAYER_LINK,
@@ -1632,19 +2151,22 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(matches.isEmpty()){
             paragraph(content,tr("No saved results yet"));
         }else{
-            PlayerBalance balance=new PlayerBalance();
+            List<MatchResult> headToHead=new ArrayList<>();
             for(MatchResult match:matches){
-                if(id.equals(opponents.opponentId(match.id))||id.equals(opponents.roleId(match.id,2)))balance.record(match);
+                if(id.equals(opponents.opponentId(match.id))||id.equals(opponents.roleId(match.id,2)))headToHead.add(match);
             }
-            if(balance.played()){
+            MatchStatistics stats=MatchStatistics.from(headToHead);
+            if(stats.matchesPlayed()>0){
                 View frame=(View)panelScroll.getParent();
-                frame.setForeground(new PlayerBalanceBorder(roundMenu(),dp(4),dp(3),MENU_SURFACE,balance.won,balance.lost));
+                frame.setForeground(new PlayerBalanceBorder(roundMenu(),dp(4),dp(3),MENU_SURFACE,(int)stats.matchesWon,(int)stats.matchesLost));
                 panelScroll.setVerticalScrollBarEnabled(false);
-                paragraph(content,ui.fill(tr("Won {0} · Lost {1}"),balance.won,balance.lost));
-            }else paragraph(content,balanceText(balance));
+                quickStatsCard(content,"Against this player",stats);
+                navigationButton(content,tr("My sensors against this player"),()->showSensorHistory(headToHead,0,profile,"Back to player",entry.name));
+            }else paragraph(content,tr("No matches against this player"));
             section(content,"Recent results");
             playerResultCard(content,matches.get(0),profile,"Back to player");
             primaryNavigationButton(content,tr("View all results"),()->showPlayerResults(id,0));
+            journalStatsLink(content,profile,"Back to player");
             for(int i=1;i<Math.min(3,matches.size());i++)playerResultCard(content,matches.get(i),profile,"Back to player");
         }
         section(content,"Manage names");
@@ -1754,6 +2276,32 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(filterFrom!=null)from.setText(filterFrom.toString());if(filterTo!=null)to.setText(filterTo.toString());
         primaryButton(content,tr("Apply dates"),()->{try{LocalDate a=from.getText().toString().trim().isEmpty()?null:LocalDate.parse(from.getText().toString().trim()),b=to.getText().toString().trim().isEmpty()?null:LocalDate.parse(to.getText().toString().trim());if(a!=null&&b!=null&&a.isAfter(b))throw new IllegalArgumentException(tr("From date must not follow To date"));filterFrom=a;filterTo=b;showResults(0);}catch(Exception invalid){from.setError(tr("Check both dates: YYYY-MM-DD, From before To"));}});backButton(content,tr("Cancel"),this::showResultFilters);
     }
+    private String intensityProfileLink="";
+    private PilotVitalProfile intensityProfile;
+    private org.json.JSONObject lastSharedIntensity;
+    private org.json.JSONObject sharedIntensity(LiveScoreClient.Session activeLink,MatchState m)throws Exception{
+        if(!activeLink.id.equals(intensityProfileLink)){
+            intensityProfileLink=activeLink.id;
+            intensityProfile=pilotProfile(m.format(),null);
+            lastSharedIntensity=null;
+        }
+        MatchSensorPilot.FreshPulse pulse=matchSensors==null?null:matchSensors.freshPulse(m.id());
+        long now=System.currentTimeMillis();
+        if(pulse==null){lastSharedIntensity=null;return null;}
+        String level=VitalSharing.level(intensityProfile.rateBpm(pulse.bpm));
+        if(level.isEmpty()){lastSharedIntensity=null;return null;}
+        if(lastSharedIntensity==null||pulse.sampledAtMs-lastSharedIntensity.optLong("sampledAtMs")>=10_000L||
+                now-lastSharedIntensity.optLong("sampledAtMs")>=VitalSharing.LIVE_MAX_AGE_MS){
+            lastSharedIntensity=VitalSharing.freshLiveIntensity(new org.json.JSONObject()
+                .put("level",level).put("sampledAtMs",pulse.sampledAtMs),now);
+        }
+        return lastSharedIntensity;
+    }
+    private void refreshSharedIntensity(){
+        LiveScoreClient.Session session=live==null?null:live.session();
+        if(session==null||!session.sharesIntensity||!session.matchId.equals(book.current().id()))return;
+        try{live.offer(liveSnapshot());}catch(Exception ignored){}
+    }
     private org.json.JSONObject liveSnapshot()throws Exception{
         boolean remote=rooms!=null && rooms.isHost() && rooms.displayed()!=null;
         MatchState m=remote?rooms.displayed():book.current();String phase=m.complete()?"finished":m.nextReady()?"interval":remote?"playing":needsResume()?"paused":sessionOngoing()?"playing":"ready";org.json.JSONArray scores=new org.json.JSONArray();for(int i=0;i<m.gameCount();i++)scores.put(new org.json.JSONObject().put("a",m.game(i).blue()).put("b",m.game(i).red()).put("matchTie",m.matchTie(i)).put("complete",m.game(i).winner()>=0));
@@ -1763,6 +2311,11 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         HeadToHead history=HeadToHead.from(m,book.newestFirst(),opponents);
         if(history!=null){MatchResult last=history.last;org.json.JSONArray previous=new org.json.JSONArray();for(int i=0;i<last.gameCount();i++)previous.put(new org.json.JSONObject().put("a",last.points(i,0)).put("b",last.points(i,1)).put("matchTie",last.isMatchTie(i)).put("complete",last.setComplete(i)));
             snapshot.put("headToHead",new org.json.JSONObject().put("won",history.won).put("lost",history.lost).put("last",new org.json.JSONObject().put("date",last.date).put("sets",new org.json.JSONArray().put(last.gamesWon(0)).put(last.gamesWon(1))).put("scores",previous).put("winner",last.winner()).put("retiredPlayer",last.retiredPlayer)));}
+        LiveScoreClient.Session activeLink=live==null?null:live.session();
+        if(activeLink!=null&&activeLink.sharesIntensity&&activeLink.matchId.equals(m.id())&&!remote&&"playing".equals(phase)){
+            org.json.JSONObject intensity=sharedIntensity(activeLink,m);
+            if(intensity!=null)snapshot.put("vitalIntensity",intensity);
+        }else lastSharedIntensity=null;
         return snapshot;
     }
 
@@ -1875,13 +2428,42 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }else if(liveText!=null)liveText.setText(tr(live.status()));
     }
     private void showAudienceQr(LiveScoreClient.Session s){if(s!=live.session()||!s.ready||!s.matchId.equals(book.current().id()))return;showQr(s.link(),tr("Scan to follow live"),this::showLive,"Back to Live scoreboard");}
+    private boolean allowLiveIntensity(){
+        return matchSensors!=null&&matchSensors.enabled()&&matchSensors.wantHeart()&&
+            !book.current().complete()&&!matchSensors.disabledFor(book.current().id())&&
+            (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
+    }
+    private void startAudience(boolean shareIntensity){
+        try{
+            live.start(liveSnapshot(),shareIntensity&&allowLiveIntensity());
+            refreshSharedIntensity();
+            LiveScoreClient.Session started=live.session();
+            if(started!=null&&started.ready)showAudienceQr(started);else showLive();
+        }catch(Exception e){message(tr("Cannot share"),safe(e),this::showLive);}
+    }
     void showLive(){
         if(rooms.readOnly()&&!rooms.isHost()){rooms.hub();return;}
         LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=paragraph(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
-        if(s!=null){if(s.ready){primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s));
-            if(nfc.canSend())navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard"));
-            paragraph(c,tr("Anyone with this link can view this match’s score, names and previous-meeting summary. Live links last up to eight hours; final results remain for ten minutes after completion. Audience members cannot change the score."));}else paragraph(c,tr("Creating your audience link… The QR will open when it is ready."));secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();});}
-        else{primaryButton(c,tr("Start live sharing"),()->{try{live.start(liveSnapshot());LiveScoreClient.Session started=live.session();if(started!=null&&started.ready)showAudienceQr(started);else showLive();}catch(Exception e){message(tr("Cannot share"),safe(e),this::showLive);}});paragraph(c,tr("Share this match’s score, names and head-to-head summary with an audience. Previous meetings use the same sport and saved players; doubles requires both teams to match. Start with an internet connection, then share the QR link. Offline scores and final results retry when the connection returns."));}
+        if(s!=null){
+            if(s.ready){
+                primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s));
+                if(nfc.canSend())navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard"));
+                paragraph(c,tr("Anyone with this link can view this match’s score, names and previous-meeting summary. Live links last up to eight hours; final results remain for ten minutes after completion. Audience members cannot change the score."));
+            }else paragraph(c,tr("Creating your audience link… The QR will open when it is ready."));
+            if(s.sharesIntensity)secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();});
+            secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();});
+        }else{
+            primaryButton(c,tr("Start live sharing"),()->startAudience(false));
+            paragraph(c,tr("Share this match’s score, names and head-to-head summary with an audience. Previous meetings use the same sport and saved players; doubles requires both teams to match. Start with an internet connection, then share the QR link. Offline scores and final results retry when the connection returns."));
+            if(allowLiveIntensity()){
+                paragraph(c,ui.pick(
+                    "Optional: Anyone with the audience link, including a forwarded copy, can see your effort level compared with past matches. No pulse values are shared. Stopping cannot recall copies viewers made.",
+                    "Optional: Alle mit dem Zuschauerlink sehen deine Belastungsstufe im Vergleich zu früheren Partien, auch wenn der Link weitergeleitet wurde. Pulswerte bleiben privat. Ausschalten löscht keine Kopien der Zuschauer.",
+                    "Facultatif : toute personne ayant reçu le lien peut voir ton niveau d’effort, même si le lien a été transféré. Le pouls reste privé. L’arrêt ne supprime pas les copies des spectateurs.",
+                    "Opcional: cualquiera con el enlace puede ver tu nivel de esfuerzo, aunque se lo reenvíen. El pulso es privado. Dejar de compartir no borra las copias guardadas."));
+                secondaryButton(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),()->startAudience(true));
+            }
+        }
         if(s!=null && s.ready && !book.current().complete())rooms.watchInvitesFromLive(c);
         backButton(c,rooms.backToSharing(),rooms::hub);
     }
@@ -1912,14 +2494,48 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(transferBusy)return;
         final boolean includeNotes=transferView.equals("journal");
         if(transfer!=null&&!transfer.expired()){
-            if(transfer.includesNotes!=includeNotes)message(tr("Transfer already open"),tr("End the current phone link to open this one."),this::showTransfer);
+            if(transfer.includesNotes!=includeNotes||transfer.includesVitals&&!transferResultId.isEmpty())message(tr("Transfer already open"),tr("End the current phone link to open this one."),this::showTransfer);
             else if(transferSnapshotBackup!=transferView.equals("backup")||transferView.equals("backup")&&!transferBackupOverride.equals(backupOverride)||filtered||transferSnapshotFiltered&&!transferView.equals("opponents"))message(tr("Transfer already open"),tr("End the current transfer first, then export your selected results. This keeps its existing phone changes available until you finish."),this::showTransfer);
             else showTransfer();return;
         }
-        final String saved=book.encode(),names=opponents.encode(),myName=preferences.getString("my_name","");final boolean backupMode=transferView.equals("backup");final String backupCopy=backupOverride;final java.util.Map<String,String> backupSettings=backupSettings();final List<MatchResult> selected=backupMode?java.util.Collections.emptyList():filtered?new java.util.ArrayList<>(filteredResults()):ResultFilter.select(book,opponents,null,null,null);
+        final boolean backupMode=transferView.equals("backup");
+        final List<MatchResult> selected=backupMode?java.util.Collections.emptyList():filtered?new java.util.ArrayList<>(filteredResults()):ResultFilter.select(book,opponents,null,null,null);
+        if(includeNotes&&transferResultId.isEmpty()&&matchSensors!=null&&hasJournalVitals(selected)){
+            confirmJournalVitals(filtered,selected);return;
+        }
+        createPhoneTransfer(filtered,selected,null);
+    }
+    private boolean hasJournalVitals(List<MatchResult> selected){
+        for(MatchResult result:selected){
+            MatchSensorPilot.Report report=matchSensors.report(result.id);
+            if(VitalSharing.hasCompleteJournalReport(report))return true;
+        }
+        return false;
+    }
+    private void confirmJournalVitals(boolean filtered,List<MatchResult> selected){
+        LinearLayout content=panel(phoneTitle(),"phone-vitals-choice",phoneSection());
+        primaryButton(content,ui.pick("Continue without vitals","Ohne Vitalwerte fortfahren","Continuer sans mesures","Continuar sin datos vitales"),
+            ()->createPhoneTransfer(filtered,selected,null));
+        paragraph(content,ui.pick(
+            "Optional: Include your own saved match summaries for pulse, steps, estimated calories and personal intensity. Anyone who gets this phone link before it expires can see the summaries. Only use it on your own devices.",
+            "Optional: Teile deine eigenen Zusammenfassungen zu Puls, Schritten, geschätzten Kalorien und persönlicher Intensität. Wer den Handy-Link vor Ablauf erhält, kann diese Daten sehen. Nutze ihn nur auf deinen eigenen Geräten.",
+            "Facultatif : inclure tes résumés du pouls, des pas, des calories estimées et de l’intensité. Toute personne qui reçoit le lien avant son expiration peut les voir. Utilise-le sur tes appareils uniquement.",
+            "Opcional: incluye tus resúmenes de pulso, pasos, calorías estimadas e intensidad. Cualquiera que reciba el enlace antes de que caduque puede verlos. Úsalo solo en tus dispositivos."));
+        secondaryButton(content,ui.pick("Include vitals in this link","Vitalwerte in diesem Link teilen","Inclure les mesures dans ce lien","Incluir datos vitales en este enlace"),()->{
+            try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result)));}
+            catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
+        });
+        backButton(content,transferReturnLabel,transferReturn);
+    }
+    private void createPhoneTransfer(boolean filtered,List<MatchResult> selected,org.json.JSONObject vitals){
+        if(transferBusy)return;
+        final boolean includeNotes=transferView.equals("journal"),backupMode=transferView.equals("backup");
+        final String saved=book.encode(),names=opponents.encode(),myName=preferences.getString("my_name","");final String backupCopy=backupOverride;
+        final String sport=selectedSport;final boolean includeVitals=includeNotes&&transferResultId.isEmpty();
+        final java.util.Map<String,String> backupSettings=backupSettings();
         transferBusy=true;LinearLayout content=panel("Preparing phone link","phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());paragraph(content,tr("Creating an encrypted phone link. Both devices need internet."));backButton(content,transferReturnLabel,transferReturn);
         final Dialog waiting=panel;
-        tasks.execute(()->{try{TransferClient.Session created=TransferClient.create(MatchBook.decode(saved),OpponentDirectory.decode(names),selected,selectedSport,myName,backupMode?(backupCopy.isEmpty()?BackupArchive.create(MatchBook.decode(saved),OpponentDirectory.decode(names),backupSettings):backupCopy):null,includeNotes);onUi(()->transferCreated(created,filtered,backupMode,backupCopy,waiting));}catch(Exception error){onUi(()->{transferBusy=false;if(panel==waiting)message(tr("Transfer unavailable"),safe(error),transferReturn);});}});
+        tasks.execute(()->{try{TransferClient.Session created=TransferClient.create(MatchBook.decode(saved),OpponentDirectory.decode(names),selected,sport,myName,backupMode?(backupCopy.isEmpty()?BackupArchive.create(MatchBook.decode(saved),OpponentDirectory.decode(names),backupSettings):backupCopy):null,includeNotes,includeVitals?vitals:null);onUi(()->transferCreated(created,filtered,backupMode,backupCopy,waiting));}catch(Exception error){onUi(()->{transferBusy=false;if(panel==waiting)message(tr("Transfer unavailable"),safe(error),transferReturn);});}});
     }
     private void transferCreated(TransferClient.Session created,boolean filtered,boolean backupMode,String backupCopy,Dialog waiting){transferBusy=false;transfer=created;transferBackupOverride=backupCopy;transferSnapshotFiltered=filtered;transferSnapshotBackup=backupMode;if(panel==waiting)showTransfer();}
     private MenuSection phoneSection(){
@@ -1936,11 +2552,12 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             paragraph(content,tr("No active phone link. Create a new encrypted link."));
             primaryButton(content,tr("Create phone link"),()->{transfer=null;beginTransfer(transferFiltered);});
         }else{
-            if(transfer.includesNotes==transferView.equals("journal")&&transferSnapshotBackup==transferView.equals("backup")){
+            if(transfer.includesNotes==transferView.equals("journal")&&transferSnapshotBackup==transferView.equals("backup")&&(!transfer.includesVitals||transferResultId.isEmpty())){
                 primaryNavigationButton(content,tr("Show phone QR"),()->showQr(phoneLink(),tr("Scan with phone"),this::showTransfer,"Back to phone link"));
                 if(nfc.canSend())navigationButton(content,tr("Share page via NFC"),
                     ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
                 String purpose=transferView.equals("backup")?tr("Download a complete backup, or select a backup file to restore. Restore requires a separate watch confirmation."):transferView.equals("opponents")?tr("Edit saved names in your phone browser."):transferView.equals("import")?tr("Select a Keep Score CSV in your phone browser."):transfer.includesNotes?tr("Use this link to edit results and personal match notes on your phone."):tr("Add or edit results, browse statistics or download CSV in your browser.");
+                if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
                 paragraph(content,purpose+tr("\n\nExpires ")+java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+tr(". Send edits on the phone, then receive them here."));
             }else{
                 paragraph(content,tr("End the current phone link to open this one."));
@@ -2755,5 +3372,5 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         updateBar=null;
         updateSpinner=null;
     }
-    void closePanel(){if(nfc!=null)nfc.clear();rememberPanelScroll();if(panel!=null){panel.dismiss();panel=null;}location=null;panelScroll=null;panelScrollKey=null;panelPage="Scoreboard";resetUpdatePanel();updateDisplay();}
+    void closePanel(){if(nfc!=null)nfc.clear();rememberPanelScroll();if(panel!=null){panel.dismiss();panel=null;}location=null;panelScroll=null;panelScrollKey=null;panelPage="Scoreboard";resetUpdatePanel();updateDisplay();checkPilotWorkout();}
 }

@@ -11,8 +11,10 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=14">
-  <script type="module" src="/transfer.mjs?v=17"></script>
+  <link rel="stylesheet" href="/transfer.css?v=24">
+  <link rel="stylesheet" href="/journal-banners.css?v=2">
+  <link rel="stylesheet" href="/journal-vitals.css?v=1">
+  <script type="module" src="/transfer.mjs?v=30"></script>
 </head>
 <body>
 <main>
@@ -39,7 +41,8 @@
         </div>
       </details>
     </nav>
-    <div class="sport-scope">
+    <span id="sport-scope-home" hidden></span>
+    <div id="shared-sport-scope" class="sport-scope">
       <label><span data-i="Sport">Sport</span><select id="sport-select"></select></label>
       <label><span data-i="Mode">Mode</span><select id="mode-select">
         <option value="all" data-i="All modes">All modes</option><option value="singles" data-i="Singles">Singles</option><option value="doubles" data-i="Doubles">Doubles</option>
@@ -47,6 +50,8 @@
     </div>
 
     <section id="results" data-menu-colour="results" aria-labelledby="history-heading">
+      <div class="journal-overview"><div id="results-banner"></div><div id="recent-results"></div></div>
+      <div id="results-sport-slot"></div>
       <div class="results-layout">
         <details id="result-filters" class="disclosure filter-panel">
           <summary><span data-i="Filters">Filters</span><span id="filters-applied"></span></summary>
@@ -75,24 +80,46 @@
     </section>
 
     <section id="statistics" data-menu-colour="statistics" aria-labelledby="stats-title" hidden>
-      <div class="section-head"><h2 id="stats-title" data-i="Your record">Your record</h2></div>
-      <div class="stats-filters">
-        <label id="stats-event-field" hidden><span data-i="Event">Event</span><select id="stats-event"></select></label>
-        <label><span data-i="Period">Period</span><select id="stats-period">
-          <option value="all" data-i="All time">All time</option>
-          <option value="recent" data-i="Last 30 days">Last 30 days</option>
-        </select></label>
+      <h2 id="stats-title" class="sr-only" data-i="Your record">Your record</h2>
+      <div id="stats-dashboard" class="stats-dashboard"></div>
+      <div class="stats-toolbar">
+        <details id="stats-filter-panel" class="disclosure">
+          <summary><span data-i="Filters">Filters</span></summary>
+          <div class="stats-filter-body">
+            <div id="stats-sport-slot"></div>
+            <div class="stats-filters">
+              <label id="stats-event-field" hidden><span data-i="Event">Event</span><select id="stats-event"></select></label>
+              <label><span data-i="Period">Period</span><select id="stats-period">
+                <option value="all" data-i="All time">All time</option>
+                <option value="recent" data-i="Last 30 days">Last 30 days</option>
+              </select></label>
+            </div>
+            <p id="statistics-scope" class="muted" aria-live="polite"></p>
+          </div>
+        </details>
+        <label class="sr-only" for="stats-jump" data-i="Jump to analysis">Jump to analysis</label>
+        <select id="stats-jump"><option value="">Jump to analysis</option></select>
       </div>
-      <p id="statistics-scope" class="muted" aria-live="polite"></p>
-      <div id="overall-summary" class="metric-grid"></div>
-      <div class="stat-panel squash-time-panel">
-        <h3 data-i="Total squash playing time">Total squash playing time</h3>
+      <div id="insights-period" class="insight-stack"></div>
+      <div id="insights-vitals" class="insight-stack"></div>
+      <h3 id="stats-breakdowns" class="stats-breakdown-title"></h3>
+      <div class="stats-breakdown-grid">
+      <details class="stats-disclosure" id="stats-record">
+        <summary><span class="stats-card-title" data-i="Your record">Your record</span></summary>
+        <div class="stats-disclosure-body"><div id="overall-summary" class="metric-grid"></div></div>
+      </details>
+      <div id="insights-form" class="insight-stack" tabindex="-1"></div>
+      <div id="insights-matchups" class="insight-stack" tabindex="-1"></div>
+      <details class="stats-disclosure squash-time-panel" id="stats-time">
+        <summary><span class="stats-card-title" data-i="Total squash playing time">Total squash playing time</span></summary>
+        <div class="stats-disclosure-body">
         <strong id="squash-time"></strong>
         <p id="squash-time-coverage" class="muted"></p>
-      </div>
-      <div class="stat-panel monthly-panel">
-        <div class="month-chart-head">
-          <h3 id="month-chart-title" data-i="Month by month">Month by month</h3>
+        </div>
+      </details>
+      <details class="stats-disclosure monthly-panel" id="stats-months">
+        <summary><span class="stats-card-title" id="month-chart-title" data-i="Month by month">Month by month</span></summary>
+        <div class="stats-disclosure-body"><div class="month-chart-head">
           <label id="month-metric-field"><span data-i="Metric">Metric</span><select id="month-metric">
             <option value="played" data-i="Matches">Matches</option>
             <option value="won" data-i="Wins">Wins</option>
@@ -108,21 +135,26 @@
         <div id="month-pages" class="pagination" hidden>
           <button type="button" class="secondary" id="older-months" data-i="Older">Older</button><span id="month-page" aria-live="polite"></span><button type="button" class="secondary" id="newer-months" data-i="Newer">Newer</button>
         </div>
-      </div>
+        </div>
+      </details>
       <div class="stats-layout">
-        <div class="stat-panel">
-          <h3 data-i="Recent form">Recent form</h3><p class="muted" data-i="Last 12 matches, oldest first. Select a result for the score.">Last 12 matches, oldest first. Select a result for the score.</p>
+        <details class="stats-disclosure" id="stats-recent">
+          <summary><span class="stats-card-title" data-i="Recent form">Recent form</span></summary>
+          <div class="stats-disclosure-body"><p class="muted" data-i="Last 12 matches, oldest first. Select a result for the score.">Last 12 matches, oldest first. Select a result for the score.</p>
           <div id="recent-form" class="recent-form"></div>
           <div id="match-insights" class="insights"></div>
           <button id="view-all-history" class="quiet" data-i="See match history">See match history</button>
-        </div>
-        <div class="stat-panel"><h3 data-i="By sport">By sport</h3><div id="sport-records" class="record-list"></div></div>
-        <div class="stat-panel"><h3 data-i="Against each opponent">Against each opponent</h3><div id="opponent-balances" class="record-list"></div></div>
-        <div class="stat-panel"><h3 data-i="With each partner">With each partner</h3><div id="partner-balances" class="record-list"></div></div>
+          </div>
+        </details>
+        <details class="stats-disclosure" id="stats-sports"><summary><span class="stats-card-title" data-i="By sport">By sport</span></summary><div class="stats-disclosure-body"><div id="sport-records" class="record-list"></div></div></details>
+        <details class="stats-disclosure" id="stats-opponents"><summary><span class="stats-card-title" data-i="Against each opponent">Against each opponent</span></summary><div class="stats-disclosure-body"><div id="opponent-balances" class="record-list"></div></div></details>
+        <details class="stats-disclosure" id="stats-partners"><summary><span class="stats-card-title" data-i="With each partner">With each partner</span></summary><div class="stats-disclosure-body"><div id="partner-balances" class="record-list"></div></div></details>
+      </div>
       </div>
     </section>
 
     <section id="opponents" data-menu-colour="players" aria-label="Players" data-aria="Players" hidden>
+      <div class="journal-overview"><div id="players-banner"></div><div id="recent-opponents" class="recent-opponents"></div></div>
       <div class="roster-layout">
         <div class="roster-editor">
           <div id="your-name-section" class="profile" hidden>
@@ -204,11 +236,19 @@
               <label><span data-i="Points per game">Points per game</span><select id="entry-target"></select></label>
               <label><span data-i="Scoring">Scoring</span><select id="entry-deuce"></select></label>
               <label><span data-i="Deciding set">Deciding set</span><select id="entry-decider"></select></label>
-              <label class="entry-wide"><span data-i="Opponent">Opponent</span><input id="entry-opponent" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
-              <label><span data-i="Partner">Partner</span><input id="entry-partner" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
-              <label><span data-i="Opponent 2">Opponent 2</span><input id="entry-other" list="entry-names" autocomplete="off" maxlength="120" data-placeholder="Choose or type a name"></label>
+              <div class="entry-player entry-wide" data-entry-player>
+                <label><span data-i="Opponent">Opponent</span><select id="entry-opponent"></select></label>
+                <label id="entry-opponent-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-opponent-new" autocomplete="off" maxlength="120"></label>
+              </div>
+              <div class="entry-player" data-entry-player>
+                <label><span data-i="Partner">Partner</span><select id="entry-partner"></select></label>
+                <label id="entry-partner-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-partner-new" autocomplete="off" maxlength="120"></label>
+              </div>
+              <div class="entry-player" data-entry-player>
+                <label><span data-i="Opponent 2">Opponent 2</span><select id="entry-other"></select></label>
+                <label id="entry-other-new-field" hidden><span data-i="New player name">New player name</span><input id="entry-other-new" autocomplete="off" maxlength="120"></label>
+              </div>
             </div>
-            <datalist id="entry-names"></datalist>
           </fieldset>
           <fieldset><legend data-i="Score">Score</legend>
             <p class="muted" id="entry-score-help"></p>

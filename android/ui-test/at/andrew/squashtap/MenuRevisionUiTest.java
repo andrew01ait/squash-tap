@@ -59,7 +59,7 @@ public class MenuRevisionUiTest {
         playerSearch().setText("Ali");
         click("Alice");
         layout();
-        assertTrue(has("Won 12 · Lost 1"));
+        assertTrue(has("↑ 12–1 · 92%"));
         View screen=dialog().getWindow().getDecorView();
         int side=screen.getWidth(),center=side/2;
         int[] pixels=captureRoundScreen(screen,side,"player-profile-round");
@@ -525,7 +525,7 @@ public class MenuRevisionUiTest {
         click("Current match");assertEquals(Arrays.asList("Score","Players & options","Sharing","End match"),sections());
         click("Live sharing & referee");assertEquals(Arrays.asList("Share your match","Join another match"),sections());
         click("Join with watch code");assertTrue(sections().isEmpty());back();back();back();
-        click("Settings");assertEquals(Arrays.asList("Language & display","Feedback","Data","Watch shortcuts","App"),sections());
+        click("Settings");assertEquals(Arrays.asList("Language & display","Feedback","Data","Vitals","Watch shortcuts","App"),sections());
         click("Language · English");assertTrue(sections().isEmpty());back();back();
         click("Players");assertEquals(Arrays.asList("Search & sort","Saved players","Manage names"),sections());back();
         click("Results (17)");assertEquals(Arrays.asList("More matches"),sections());

@@ -1,0 +1,51 @@
+.journal-banner {
+  --banner-accent:#80e1d3;
+  --banner-glow:#1b3d43;
+  display:grid;
+  grid-template-columns:clamp(72px,24vw,136px) minmax(0,1fr);
+  align-items:center;
+  gap:clamp(9px,3vw,26px);
+  min-width:0;
+  margin:0;
+  padding:clamp(12px,3vw,24px);
+  border:1px solid #334d61;
+  border-radius:17px;
+  background:radial-gradient(ellipse at 9% 36%,var(--banner-glow),transparent 66%),#102030;
+}
+.journal-banner--players {
+  --banner-accent:#ddb8ff;
+  --banner-glow:#393151;
+  background:radial-gradient(ellipse at 9% 36%,var(--banner-glow),transparent 66%),#1b2134;
+  border-color:#4c4665;
+}
+.journal-banner__body,.journal-banner__metric { min-width:0; }
+.journal-banner__title { color:var(--ink,#f0f5ff); font-size:clamp(1.05rem,3.8vw,1.66rem); line-height:1.13; font-weight:790; letter-spacing:-.02em; margin:0; }
+.journal-banner__scope,.journal-banner__note { font-size:.8rem; color:#bbccda; line-height:1.33; margin:4px 0 0; overflow-wrap:anywhere; }
+.journal-banner__note { font-size:.74rem; margin-top:8px; }
+.journal-banner__graphic { position:relative; width:100%; aspect-ratio:1; }
+.journal-banner__graphic svg { display:block; width:100%; height:100%; }
+.journal-banner__people-orbit { fill:#2d2941; stroke:#63547e; stroke-width:2; }
+.journal-banner__person-main,.journal-banner__person-extra { fill:none; stroke:var(--banner-accent); stroke-width:3.3; stroke-linecap:round; stroke-linejoin:round; }
+.journal-banner__person-extra { opacity:.63; }
+.journal-banner__metrics { display:flex; flex-wrap:wrap; gap:9px clamp(9px,2.5vw,25px); margin:9px 0 0; }
+.journal-banner__metric { display:flex; flex-direction:column-reverse; gap:2px; }
+.journal-banner__metric dt { font-size:clamp(.70rem,2.3vw,.84rem); color:#d5e0e9; line-height:1.2; }
+.journal-banner__metric dd { margin:0; font-size:clamp(1.06rem,4.2vw,1.76rem); line-height:1.08; font-weight:760; font-variant-numeric:tabular-nums; }
+.journal-banner__metric--win dd,.journal-banner__metric--active dd { color:var(--banner-accent); }
+
+.journal-banner--results {
+  --banner-accent:#a8d7ff;
+  --banner-glow:#243c56;
+  grid-template-columns:minmax(75px,clamp(75px,24vw,136px)) minmax(0,1fr);
+}
+.journal-banner--empty { grid-template-columns:minmax(0,1fr); }
+.journal-banner__score {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:5px; text-align:center; min-height:82px; padding:10px 5px;
+  border:1px solid #476075; border-radius:12px; background:#142a40;
+}
+.journal-banner__digits { font-size:clamp(1.38rem,7vw,2.95rem); font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-.05em; }
+.journal-banner__outcome { font-size:.75rem; font-weight:700; line-height:1.2; color:#a0e9d8; overflow-wrap:anywhere; }
+.journal-banner--results[data-outcome="lost"] .journal-banner__outcome { color:#f5a2ba; }
+.journal-banner__opponent { margin:5px 0 0; line-height:1.27; font-weight:700; overflow-wrap:anywhere; }
+.journal-banner__open { margin-top:3px; min-height:44px; text-align:start; }

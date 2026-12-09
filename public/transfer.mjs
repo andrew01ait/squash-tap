@@ -1,13 +1,25 @@
+import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=1';
+import {vitalsFromSnapshot} from './vitals-data.mjs?v=1';
+import {renderRecentResults} from './journal-recent-results.mjs?v=1';
+import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
+import {renderPeriodInsights} from './insights-period.mjs?v=1';
+import {paintDashboard} from './stats-dashboard.mjs?v=2';
+import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=2';
+import {preview} from './insight-cards.mjs?v=1';
+import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
+import {formScopes,renderFormInsights} from './insights-form.mjs?v=4';
+import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
+import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
-import {mountResultEditor} from './result-editor.mjs?v=2';
+import {mountResultEditor} from './result-editor.mjs?v=3';
 import {entryChanges} from './result-entry.mjs?v=2';
-import {mountLanguage,language} from './locale.mjs';
+import {mountLanguage,language,t} from './locale.mjs';
 import {validateBackup,datedFile} from './backup.mjs?v=0.16.0';
-import {SPORTS,sportMarkup,rowSport} from './sports.mjs?v=0.16.3';
+import {SPORTS,sportMarkup,rowSport,rowMode} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
-import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
-import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=13';
-import {tx,errorText,sportText,momentText} from './transfer-copy.mjs?v=14';
+import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,matchDuration,newest,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
+import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=18';
+import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=17';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -22,13 +34,52 @@ let myName='', invalidOwnName=false, current='', changeCurrent=false, editPerson
 const ownerName=()=>myName||tx('Me');
 let notice=['On your watch, open Results → Options → View results on phone, or Players → Edit names on phone. Scan the QR code.'], error=false;
 const originals=new Map(),pendingResults=new Map();
-let originalNotes=new Map(),noteMatchId=null;
+let originalNotes=new Map(),pointReplays=new Map(),matchVitals=new Map(),noteMatchId=null;
 const pendingNotes=new Map(),noteDialog=$('notes-editor');
 const noteText=$('notes-text'),noteEvent=$('notes-event'),eventName=$('notes-event-name');
 let recentRanks=new Map();
 let matchCounts=new Map();
 let opponentIndex=new Map();
 let chartData=null, monthPage=0;
+const formSelection={},matchupSelection={},periodSelection={};
+function updateStatsJump(){
+  const nav=$('stats-jump');
+  const short={
+    'stats-record':tx('Your record'),
+    'stats-time':t('Playing time','Spielzeit','Temps de jeu','Tiempo de juego'),
+    'stats-months':t('Months','Monate','Mois','Meses'),
+    'stats-recent':t('Recent matches','Letzte Partien','Matchs récents','Partidos recientes'),
+    'stats-sports':tx('By sport'),
+    'stats-opponents':t('Opponent records','Gegnerbilanzen','Bilans adversaires','Balances por rival'),
+    'stats-partners':t('Partner records','Partnerbilanzen','Bilans partenaires','Balances por pareja'),
+  };
+  const first=node('option',tx('Jump to analysis'));first.value='';
+  nav.replaceChildren(first);
+  for(const card of document.querySelectorAll('#statistics .stats-disclosure')){
+    if(card.hidden)continue;
+    const summary=card.querySelector('summary');
+    const label=card.dataset.statsShort|| (short[card.id]||summary.querySelector('.stats-card-title').textContent);
+    const option=node('option',label);
+    option.value=card.id;nav.append(option);
+  }
+  nav.onchange=()=>{
+    const card=$(nav.value);
+    nav.selectedIndex=0;
+    if(!card)return;
+    card.open=true;
+    card.querySelector('summary').focus({preventScroll:true});
+    card.scrollIntoView({block:'start'});
+  };
+}
+
+function staticStatPreview(id,caption,...shares){
+  preview($(id).querySelector('summary'),caption,...shares);
+}
+function renderInsight(container, render, options){
+  const element=$(container);
+  try {render(element,options);}
+  catch {element.replaceChildren(node('p',tx('This analysis could not be displayed.'),'insight-note'));}
+}
 const editor=mountResultEditor($('result-editor'),row=>{
   if(!link||!snapshot||Date.now()>=expiry||sent||sending)throw Error('This transfer has expired. Scan a new QR code on your watch.');
   const id=row[1],base=originals.get(id);
@@ -140,37 +191,23 @@ function showEventName() {
 }
 function renderMatchNotes(card,actions,id) {
   const notes=notesForMatch(id);
-  const present=!sameMatchNotes(notes,EMPTY_MATCH_NOTES);
+  const present=Boolean(notes.text||notes.event);
   const editable=!sent&&!sending&&snapshot.matchNotes!==undefined&&originals.has(id);
   if(notes.event) card.querySelector('.match-meta').append(node('span',notes.event,'match-event'));
-  if(!present&&!editable) return;
-  const panel=node('div',undefined,'match-note-panel');
-  if(present){
-    const details=node('dl',undefined,'match-note-details');
-    for(const [key,label] of [['event','Event'],['text','Note']]){
-      if(!notes[key]) continue;
-      const field=node('div');
-      field.append(node('dt',tx(label)),node('dd',notes[key]));
-      details.append(field);
-    }
-    panel.append(details);
+  if(notes.text){
+    const note=node('div',undefined,'match-note-panel');
+    note.append(node('h4',tx('Note')),node('p',notes.text));
+    actions.before(note);
   }
   if(editable){
-    const buttons=node('div',undefined,'actions note-actions');
-    const edit=node('button',undefined,'journal-primary note-action');
-    if(!present) {
-      const plus=node('span','+','note-add-mark');plus.setAttribute('aria-hidden','true');edit.append(plus);
-    }
-    edit.append(node('span',tx(present?'Edit match notes':'Add match notes')));
-    edit.type='button';edit.onclick=()=>openNotesEditor(id);buttons.append(edit);
+    const edit=journalAction(node('button',undefined,'secondary note-action'),tx(present?'Edit match notes':'Add match notes'),'note');
+    edit.type='button';edit.onclick=()=>openNotesEditor(id);actions.append(edit);
     if(pendingNotes.has(id)){
-      const discard=node('button',tx('Discard note edit'),'journal-discard');discard.type='button';
+      const discard=journalAction(node('button',undefined,'journal-discard'),tx('Discard note edit'),'close');discard.type='button';
       discard.onclick=()=>{pendingNotes.delete(id);refreshNoteResult(id);};
-      buttons.append(discard);
+      actions.append(discard);
     }
-    panel.append(buttons);
   }
-  actions.before(panel);
 }
 function renderResults(reset=true) {
   const list=$('result-list'),context=contextRows();
@@ -182,10 +219,22 @@ function renderResults(reset=true) {
   $('filters-applied').textContent=active?tx('{0} selected',active):'';
   let selected;
   try {selected=visibleResults(context,f);} catch(err) {
+    $('results-banner').replaceChildren();$('recent-results').replaceChildren();
     list.replaceChildren();$('filtered-summary').textContent=errorText(err);$('count').hidden=true;
     $('result-pages').hidden=true;$('download').disabled=true;return;
   }
   $('download').disabled=!selected.length;
+  const mode=$('mode-select').value;
+  const resultScope=[sportText($('sport-select').value),mode==='all'?null:modeText(mode)].filter(Boolean).join(' · ');
+  const latest=(byEvent()?newest(selected):selected)[0];
+  const timing=latest?matchDuration(latest):null;
+  renderResultsBanner($('results-banner'),{row:latest?exportNames(latest):null,scope:resultScope,
+    durationSeconds:timing&&!timing.outlier?Math.round(timing.milliseconds/1000):null,onMatch:id=>{
+      const index=selected.findIndex(row=>row[1]===id);
+      if(index<0)return;
+      resultPage=Math.floor(index/PAGE_SIZE);renderResults(false);focusResult(id);
+    }});
+  renderRecentResults($('recent-results'),{rows:selected});
   if(reset) resultPage=0;
   const pages=Math.max(1,Math.ceil(selected.length/PAGE_SIZE));
   resultPage=Math.max(0,Math.min(resultPage,pages-1));
@@ -207,13 +256,24 @@ function renderResults(reset=true) {
     const r=exportNames(row),card=resultCard(r,r[5]||tx('Opponent'),ownerName());
     const actions=card.querySelector('.result-actions'),id=row[1];
     if(!sent&&!sending&&(snapshot.supportsResultEdits||!originals.has(id))){
-      const edits=node('div',undefined,'actions result-edits');
-      const edit=node('button',tx('Edit result'),'secondary');edit.type='button';edit.onclick=()=>openEntry(row);edits.append(edit);
+      const edit=journalAction(node('button',undefined,'secondary'),tx('Edit result'),'edit');edit.type='button';edit.onclick=()=>openEntry(row);actions.append(edit);
       if(pendingResults.has(id)){
-        const undo=node('button',tx('Discard change'),'journal-discard');undo.type='button';
-        undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};edits.append(undo);
+        const undo=journalAction(node('button',undefined,'journal-discard'),tx('Discard change'),'close');undo.type='button';
+        undo.onclick=()=>{pendingResults.delete(id);refreshEntries();};actions.append(undo);
       }
-      actions.prepend(edits);
+    }
+    const replay=pendingResults.has(id)?null:pointReplays.get(id);
+    if(replay){
+      const section=node('div',undefined,'replay-slot');
+      card.querySelector('.score-sheet')?.after(section);
+      if(!section.parentNode)actions.before(section);
+      try {renderReplay(section,r,replay);} catch {section.remove();}
+    }
+    const vitals=pendingResults.has(id)?null:matchVitals.get(id);
+    if(vitals){
+      const section=node('section',undefined,'vitals-slot');
+      renderMatchVitals(section,vitals);
+      actions.before(section);
     }
     renderMatchNotes(card,actions,id);
     if((pendingResults.has(id)||pendingNotes.has(id))&&!sent)card.querySelector('.match-meta').append(node('span',tx('Staged'),'entry-queued'));
@@ -225,19 +285,21 @@ function renderResults(reset=true) {
   $('next-results').textContent=tx(eventSort?'Next page':'Older');
   $('prev-results').disabled=resultPage===0;$('next-results').disabled=resultPage>=pages-1;
 }
-function showMatches(id='*',role='all',matchId=null) {
+function focusResult(id){
+  const detail=[...document.querySelectorAll('details.result')].find(card=>card.dataset.matchId===id);
+  if(!detail)return;
+  detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'start'});
+}
+function showMatches(id='*',role='all',matchId=null,{from='',to=''}={}) {
   $('opponent-filter').value=id;$('role-filter').value=role;
-  $('outcome-filter').value='all';$('from').value='';$('to').value='';
+  $('outcome-filter').value='all';$('from').value=from;$('to').value=to;
   $('event-filter').value='all';
   const index=matchId?visibleResults(contextRows(),filters()).findIndex(r=>r[1]===matchId):0;
   resultPage=Math.floor(Math.max(0,index)/PAGE_SIZE);
   if(id!=='*') $('result-filters').open=true;
   showTab('results');renderResults(false);
-  if(matchId) {
-    for(const detail of document.querySelectorAll('details.result')) if(detail.dataset.matchId===matchId){
-      detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'start'});
-    }
-  } else {
+  if(matchId) focusResult(matchId);
+  else {
     $('history-heading').focus({preventScroll:true});$('history-heading').scrollIntoView({block:'start'});
   }
 }
@@ -247,8 +309,36 @@ function renderStats(){
   const sport=$('sport-select').value,mode=$('mode-select').value;
   const recentOnly=$('stats-period').value==='recent',event=selectedEvent('stats-event');
   const period=recentOnly?last30Days():{};
-  const rowsBySport=filteredRows(inScope(rows,'all',mode),{...period,event,eventFor});
+  const scopedRows=inScope(rows,'all',mode);
+  const rowsBySport=filteredRows(scopedRows,{...period,event,eventFor});
   const selected=inScope(rowsBySport,sport,'all');
+  // Treat staged scores as proposals: comparisons use saved matches, not unsent edits.
+  const saved=inScope([...originals.values()],sport,mode);
+  const insightRows=filteredRows(saved,{...period,event,eventFor});
+  const eventRows=filteredRows(saved,period);
+  const insightOptions={rows:insightRows,sport,mode,eventFor,eventRows,activeEvent:event,
+    catalog:directory,onMatch:id=>showMatches('*','all',id),
+    partial:originals.size<Number(snapshot.totalResults)};
+  function dashboard(){
+    const groups=formScopes(eventRows,sport,mode);
+    const group=groups.find(entry=>entry.key===formSelection.cohort)||groups[0];
+    const formRows=group?insightRows.filter(row=>rowSport(row)===group.sport&&rowMode(row)===group.mode):[];
+    const context=[sportText(sport),mode==='all'?null:modeText(mode)];
+    if(event!==null)context.push($('stats-event').selectedOptions[0]?.textContent);
+    if(recentOnly)context.push(tx('Last 30 days'));
+    const formScope=group&&(sport==='all'||mode==='all')?sportText(group.sport)+' · '+modeText(group.mode):'';
+    const timing=recordedTime(selected);
+    paintDashboard($('stats-dashboard'),{rows:selected,formRows,scope:context.filter(Boolean).join(' · '),formScope,averageSeconds:timing.averageSeconds,timedCount:timing.timed});
+    $('stats-breakdowns').textContent=t('Explore the breakdowns','Details ansehen','Explorer les statistiques','Explorar los detalles');
+  }
+  renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:()=>{dashboard();updateStatsJump();}});
+  renderInsight('insights-period',renderPeriodInsights,{rows:filteredRows(saved,{event,eventFor}),
+    selection:periodSelection,partial:insightOptions.partial});
+  renderInsight('insights-vitals',renderVitalsInsights,{rows:insightRows,reports:matchVitals,onMatch:id=>showMatches('*','all',id),opponents:row=>{
+    const names=exportNames(row);
+    return [names[5],rowMode(row)==='doubles'?names[35]:null].filter(Boolean).join(' / ');
+  }});
+  renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
     comparisonOptions:{ownerName,mode,recentOnly,eventFiltered:event!==null},
@@ -258,6 +348,27 @@ function renderStats(){
   renderSquashTime(recordedTime(squash),squash.length);
   chartData=monthlyStatistics(selected,period);
   monthPage=renderMonthChart(chartData,monthPage);
+  const overall=statistics(selected);
+  const record=stat=>stat.played?stat.winRate+'% · '+tx('{0} won · {1} lost',stat.won,stat.lost):tx('No matches in this selection.');
+  staticStatPreview('stats-record',record(overall),overall.winRate);
+  const recent=Array.from($('recent-form').querySelectorAll('button'));
+  const wins=recent.filter(b=>b.classList.contains('win')).length;
+  staticStatPreview('stats-recent',recent.length?tx('{0} won · {1} lost',wins,recent.length-wins):tx('No matches in this selection.'),
+    recent.length?100*wins/recent.length:null);
+  staticStatPreview('stats-time',$('squash-time').textContent);
+  const latestMonthKey=chartData.records.size?Math.max(...chartData.records.keys()):null;
+  const latestMonth=chartData.records.get(latestMonthKey);
+  staticStatPreview('stats-months',latestMonth?new Intl.DateTimeFormat(language(),{month:'short',year:'numeric',timeZone:'UTC'}).format(Date.UTC(Math.floor(latestMonthKey/12),latestMonthKey%12,1))+' · '+tx('{0} matches',latestMonth.played):tx('No matches in this selection.'));
+  const sportCount=new Set(rowsBySport.map(rowSport)).size;
+  staticStatPreview('stats-sports',sportCount?tx('{0} matches',rowsBySport.length):tx('No matches in this selection.'));
+  for(const [id,list] of [['stats-opponents','opponent-balances'],['stats-partners','partner-balances']]){
+    const first=$(list).querySelector('.record-row');
+    const name=first?.querySelector('.record-label strong')?.textContent;
+    const tally=first?.querySelector('.record-label small')?.textContent;
+    if(id==='stats-partners')$(id).hidden=!first;
+    staticStatPreview(id,name?[name,tally].filter(Boolean).join(' · '):$(list).textContent);
+  }
+  dashboard();updateStatsJump();
 }
 function stagedNames() {
   return snapshot&&(JSON.stringify(catalog)!==JSON.stringify(snapshot.opponents)||changeCurrent&&current!==(snapshot.currentOpponentId||'')||myName!==(snapshot.myName||''));
@@ -271,7 +382,7 @@ function renderDraft() {
   const conflictingOpponent=changeCurrent&&pendingResults.has(snapshot.currentMatchId)&&pendingResults.get(snapshot.currentMatchId)[4]!==current;
   const edits=[pendingResults.size?tx('Results ready to send: {0}',pendingResults.size):'',pendingNotes.size?tx('Match notes ready to send: {0}',pendingNotes.size):'',names?tx('These names or assignments have been edited.'):'',importCsv?tx('CSV results ready to send: {0}',importRows.length):''].filter(Boolean).join(' ');
   $('changes').textContent=sent?tx('Changes sent.'):renaming?tx('Save or cancel the open name edit before sending.'):conflictingOpponent?tx('Choose the same opponent in Players and in the edited result.'):edits||tx('No changes prepared.');
-  $('send').textContent=tx(renaming?'Review name':'Send changes');
+  journalAction($('send'),tx(renaming?'Review name':'Send changes'),renaming?'edit':'upload');
   $('send').disabled=sent||sending||!renaming&&(!modified||invalidOwnName||conflictingOpponent);
   $('add-result').disabled=sent||sending;
   $('editor-upgrade').hidden=!!snapshot.supportsResultEdits||!originals.size;
@@ -306,7 +417,7 @@ function renderImportGames() {
   if(shown.length<importRows.length)preview.append(node('p',tx('Showing the first {0} of {1} matches.',shown.length,importRows.length),'muted'));
 }
 function makeAction(text,style,fn) {
-  const b=node('button',tx(text),style);b.type='button';b.disabled=sent||sending;
+  const b=journalAction(node('button',undefined,style),tx(text),journalIconFor[text]);b.type='button';b.disabled=sent||sending;
   b.addEventListener('click',()=>tryAction(fn));return b;
 }
 function applied() {editPerson=null;editValue='';fillPlayers();renderPeople();renderResults(false);renderStats();renderDraft();setNotice('Changes prepared for your watch.');}
@@ -315,10 +426,18 @@ function renderPeople() {
   const list=$('opponent-list'),query=searchKey($('player-search').value);
   const available=catalog.filter(e=>!e.archived||$('show-removed').checked);
   const order=$('player-sort').value;
-  const recent=$('played-recently').checked?playersInLast30Days(rows):null;
+  const now=new Date(),recentIds=playersInLast30Days(rows,now);
+  const recent=$('played-recently').checked?recentIds:null;
   const filtered=available.filter(e=>(!recent||recent.has(e.id))&&(!query||searchKey(e.name).includes(query)));
   const people=sortPlayers(filtered,order,{recentRanks,matchCounts,opponentIndex},language());
   const showMatchCount=order==='matches-high'||order==='matches-low';
+  const activePlayers=catalog.filter(e=>!e.archived);
+  renderPlayersBanner($('players-banner'),{visible:people.length,active:activePlayers.length,
+    recent:activePlayers.filter(e=>recentIds.has(e.id)).length,archived:catalog.length-activePlayers.length});
+  renderRecentOpponents($('recent-opponents'),{rows,catalog:directory,now,onOpponent:id=>{
+    $('sport-select').value='all';$('mode-select').value='all';monthPage=0;
+    renderStats();showMatches(id,'opponent',null,last30Days(now));
+  }});
   list.replaceChildren();
   $('player-count').textContent=query||recent?people.length+' / '+available.length:people.length;
   if(!people.length) list.append(node('p',tx(query?'No players match your search.':recent?'No players in the last 30 days.':catalog.length?'No active players.':'No saved players yet.'),'empty'));
@@ -364,6 +483,8 @@ function renderPeople() {
 function renderHeading() {
   const [title,subtitle]=snapshot?pageTitles[tabId]:['Match journal','Results from your watch'];
   $('page-title').textContent=tx(title);$('page-subtitle').textContent=tx(subtitle);
+  document.body.classList.toggle('journal-open',Boolean(snapshot));
+  $('page-subtitle').hidden=Boolean(snapshot);
   document.title='Keep Score · '+tx(title);
 }
 function showTab(id) {
@@ -374,7 +495,13 @@ function showTab(id) {
     if(tools.contains(document.activeElement)) tools.querySelector('summary').focus({preventScroll:true});
     tools.open=false;
   }
-  document.querySelector('.sport-scope').hidden=!['results','statistics'].includes(id);
+  const inStats=id==='statistics',scope=$('shared-sport-scope');
+  const slot=inStats?$('stats-sport-slot'):id==='results'?$('results-sport-slot'):null;
+  const target=slot||$('sport-scope-home').parentNode;
+  if(scope.parentNode!==target){
+    if(slot)slot.append(scope);else $('sport-scope-home').after(scope);
+  }
+  scope.hidden=!['results','statistics'].includes(id);
   for(const b of document.querySelectorAll('[data-tab]')) {
     const selected=b.dataset.tab===id;b.classList.toggle('selected',selected);
     if(selected) b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
@@ -384,7 +511,11 @@ function showTab(id) {
 }
 function renderLanguage() {
   document.documentElement.lang=language();
-  for(const el of document.querySelectorAll('[data-i]')) el.textContent=tx(el.dataset.i);
+  for(const el of document.querySelectorAll('[data-i]')) {
+    const label=tx(el.dataset.i),icon=journalIconFor[el.dataset.i];
+    if(icon&&el.matches('button,summary')) journalAction(el,label,icon);
+    else el.textContent=label;
+  }
   for(const el of document.querySelectorAll('[data-placeholder]')) el.placeholder=tx(el.dataset.placeholder);
   for(const el of document.querySelectorAll('[data-aria]')) el.setAttribute('aria-label',tx(el.dataset.aria));
   renderHeading();renderNotice();
@@ -412,7 +543,7 @@ async function api(path,options={}) {
   return response.json();
 }
 function expire(){
-  editor.close();originals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
+  editor.close();originals.clear();pointReplays.clear();matchVitals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
   if(noteDialog.open) noteDialog.close();
   originalNotes.clear();pendingNotes.clear();noteMatchId=null;$('notes-form').reset();noteEvent.replaceChildren();
   chartData=null;monthPage=0;
@@ -561,6 +692,9 @@ async function initialize(){
     const names=incoming.opponents.map(e=>({...e,name:name(e.name),archived:!!e.archived})),matches=parseCsv(incoming.csv);
     if(data.expiresAt<=Date.now()){expire();return;}
     originalNotes=notesFromSnapshot(incoming.matchNotes,new Set(matches.map(row=>row[1])));
+    try {pointReplays=replaysFromSnapshot(incoming.pointReplay,matches);} catch {pointReplays=new Map();}
+    matchVitals=vitalsFromSnapshot(incoming.matchVitals,matches);
+    delete incoming.matchVitals;
     for(const row of matches)originals.set(row[1],row);
     snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;refreshPlayerIndexes();current=snapshot.currentOpponentId||'';
     myName=snapshot.myName||'';$('my-name').value=myName;$('my-initial').textContent=initials(myName)||'●';

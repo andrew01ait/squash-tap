@@ -12,8 +12,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/match-web.css?v=0.18.1">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
-  <link rel="stylesheet" href="/live.css?v=2">
-  <script type="module" src="/live.mjs?v=2"></script>
+  <link rel="stylesheet" href="/live.css?v=3">
+  <script type="module" src="/live.mjs?v=3"></script>
 </head>
 <body>
 <header class="site-head"><div class="sheet-frame masthead">
@@ -49,6 +49,7 @@
           </div>
           </div>
           <p id="score-call"></p>
+          <p id="live-intensity" hidden></p>
         </section>
         <section class="panel panel-pad" aria-labelledby="sets-title">
           <div class="panel-heading"><h2 id="sets-title">Scorecard</h2></div>
@@ -81,7 +82,7 @@
       </aside>
     </div>
   </div>
-  <footer><details><summary>About this broadcast</summary><p>Read-only scoreboard. Updates arrive after scoring on the watch. If its connection drops, the last received score stays visible. Anyone with the complete audience link can view this match and any previous-meeting summary. Final results remain available for 10 minutes after completion; stopping sharing closes the link sooner.</p></details></footer>
+  <footer><details><summary>About this broadcast</summary><p>Read-only scoreboard. Updates arrive after scoring on the watch. If its connection drops, the last received score stays visible. Anyone with the complete audience link can view this match and any previous-meeting summary. Final results remain available for 10 minutes after completion; stopping sharing closes the link sooner.</p><p>If enabled by the person scoring, this link can show their current intensity relative to their own usual level. No individual measurements are shown.</p></details></footer>
 </main>
 </body>
 </html>

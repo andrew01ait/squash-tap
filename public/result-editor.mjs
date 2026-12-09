@@ -1,10 +1,13 @@
 import {SPORTS,rowRules,scorePairs} from './sports.mjs?v=0.16.3';
 import {localDate,name} from './interchange.mjs?v=0.16.0';
-import {tx,sportText,errorText} from './transfer-copy.mjs?v=5';
+import {tx,sportText,errorText} from './transfer-copy.mjs?v=15';
 import {node,orderedSports} from './transfer-view.mjs?v=6';
 import {bestOptions,defaultRules,entryWinners,resultFromEntry,todayLocal} from './result-entry.mjs?v=2';
 import {winMark} from './match-sheet.mjs?v=2';
 import {addName} from './transfer-state.mjs?v=2';
+
+const roles=['opponent','partner','other'];
+const newPlayer=':new:';
 
 export function mountResultEditor(dialog,onSave) {
   const field=id=>dialog.querySelector('#entry-'+id);
@@ -16,6 +19,21 @@ export function mountResultEditor(dialog,onSave) {
       const option=node('option',label);option.value=String(value);return option;
     }));
     select.value=String(selected);
+  }
+  function roleName(key) {
+    const value=field(key).value;
+    if(value===newPlayer)return field(key+'-new').value.trim();
+    return context.catalog.find(person=>person.id===value)?.name||'';
+  }
+  function showPlayerFields(key,moveFocus=false) {
+    const doublesRole=key!=='opponent';
+    const visible=!doublesRole||format.doubles;
+    field(key).closest('[data-entry-player]').hidden=!visible;
+    const show=visible&&field(key).value===newPlayer;
+    const input=field(key+'-new');
+    field(key+'-new-field').hidden=!show;
+    input.disabled=!show;input.required=show;
+    if(show&&moveFocus)input.focus();
   }
   function rebuildRules() {
     const s=format.sport,nested=format.nested;
@@ -35,7 +53,7 @@ export function mountResultEditor(dialog,onSave) {
     options('decider',[[0,tx('Full set')],[1,tx('Match tie-break')]],+format.finalTie);
     field('decider').closest('label').hidden=!nested;
     for(const key of ['sport','mode','best','target','deuce','decider'])field(key).disabled=!!original||field(key).options.length===1;
-    for(const key of ['partner','other'])field(key).closest('label').hidden=!format.doubles;
+    for(const key of roles)showPlayerFields(key);
     field('score-help').textContent=nested?tx('Enter games per set.'):s==='badminton'?tx('First to {0}, win by two, cap {1}.',format.target,format.target===21?30:21):tx('First to {0}, win by two.',format.target);
     drawScores();
   }
@@ -83,10 +101,13 @@ export function mountResultEditor(dialog,onSave) {
   function refreshTeams() {
     const heads=field('scores').querySelectorAll('.score-col-head');
     if(heads.length!==3)return;
-    heads[1].textContent=[context.myName||tx('Me'),format.doubles&&field('partner').value].filter(Boolean).join(' + ');
-    heads[2].textContent=[field('opponent').value||tx('Opponent'),format.doubles&&field('other').value].filter(Boolean).join(' + ');
+    heads[1].textContent=[context.myName||tx('Me'),format.doubles&&roleName('partner')].filter(Boolean).join(' + ');
+    heads[2].textContent=[roleName('opponent')||tx('Opponent'),format.doubles&&roleName('other')].filter(Boolean).join(' + ');
   }
-  for(const key of ['opponent','partner','other'])field(key).addEventListener('input',refreshTeams);
+  for(const key of roles){
+    field(key).addEventListener('change',()=>{showPlayerFields(key,true);refreshTeams();});
+    field(key+'-new').addEventListener('input',refreshTeams);
+  }
   field('sport').onchange=()=>{format=defaultRules(field('sport').value);best=3;rebuildRules();};
   field('mode').onchange=()=>{format.doubles=field('mode').value==='1';rebuildRules();};
   field('best').onchange=()=>{best=Number(field('best').value);rebuildRules();};
@@ -105,10 +126,16 @@ export function mountResultEditor(dialog,onSave) {
     field('date').disabled=timed;field('date').max=todayLocal();
     field('date').value=original?localDate(original):todayLocal();
     field('date-note').hidden=!timed;
-    const players=new Map(settings.catalog.map(p=>[p.id,p]));
-    field('names').replaceChildren(...settings.catalog.filter(p=>!p.archived).map(p=>{const o=node('option');o.value=p.name;return o;}));
-    for(const [i,key] of ['opponent','partner','other'].entries()){
-      const col=[4,32,34][i];field(key).value=original?(players.get(original[col])?.name||original[col+1]||''):'';
+    const catalog=settings.catalog.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+    for(const [i,key] of roles.entries()){
+      const col=[4,32,34][i],savedName=original?.[col+1]||'';
+      const current=catalog.find(person=>person.id===original?.[col])
+        ||(!original?.[col]&&savedName?catalog.find(person=>person.name===savedName):null);
+      const choices=catalog.filter(person=>!person.archived||person.id===current?.id)
+        .map(person=>[person.id,person.archived?tx('{0} (archived)',person.name):person.name]);
+      const pendingName=savedName&&!current?savedName:'';
+      options(key,[['',tx('No name')],[newPlayer,tx('Add new player')],...choices],current?.id||(pendingName?newPlayer:''));
+      field(key+'-new').value=pendingName;
     }
     field('retired').value=original?.[23]||'';field('retired').closest('label').hidden=!settings.retirement;
     rebuildRules();dialog.showModal();dialog.scrollTop=0;field('title').focus({preventScroll:true});
@@ -117,10 +144,12 @@ export function mountResultEditor(dialog,onSave) {
     ev.preventDefault();
     try {
       const catalog=context.catalog.map(person=>({...person}));
-      const players=['opponent','partner','other'].map((key,i)=>{
-        const raw=field(key).value.trim();
-        if(!raw||i>0&&!format.doubles)return null;
-        const value=name(raw),found=catalog.find(p=>p.name.toLowerCase()===value.toLowerCase());
+      const players=roles.map((key,i)=>{
+        const id=field(key).value;
+        if(!id||i>0&&!format.doubles)return null;
+        if(id!==newPlayer)return catalog.find(person=>person.id===id)||null;
+        const value=name(field(key+'-new').value);
+        const found=catalog.find(person=>person.name.toLowerCase()===value.toLowerCase());
         return found||addName(catalog,value);
       });
       const row=resultFromEntry({original,baseline:context.baseline||original,id:context.id,date:field('date').value,
@@ -134,6 +163,6 @@ export function mountResultEditor(dialog,onSave) {
       (input||error).focus();error.scrollIntoView({block:'nearest'});
     }
   });
-  dialog.addEventListener('close',()=>{context=null;original=null;scoreValues=[];form.reset();field('names').replaceChildren();field('scores').replaceChildren();});
+  dialog.addEventListener('close',()=>{context=null;original=null;scoreValues=[];form.reset();for(const key of roles)field(key).replaceChildren();field('scores').replaceChildren();});
   return {open,close:()=>{if(dialog.open)dialog.close();}};
 }

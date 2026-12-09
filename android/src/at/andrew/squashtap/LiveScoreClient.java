@@ -20,7 +20,7 @@ final class LiveScoreClient {
     static void stopIfPresent(){if(instance!=null)instance.stop(!instance.finished());}
     static final class Session {
         final String id=UUID.randomUUID().toString().replace("-",""),key=TransferCrypto.random(32),owner=TransferCrypto.random(32),viewer=TransferCrypto.random(32),matchId;
-        volatile long expiresAt;long completedAt;int revision=1;volatile boolean ready,discarded;boolean discardSending,completeSending;String last="",pending;boolean draining;
+        volatile long expiresAt;long completedAt;int revision=1;volatile boolean ready,discarded,sharesIntensity,hasLiveIntensity;boolean discardSending,completeSending;String last="",pending;boolean draining;
         Session(String matchId){this.matchId=matchId;}
         String link(){return BuildConfig.SITE_URL+"/live.html#id="+id+"&p="+viewer+"&k="+key;}
     }
@@ -41,16 +41,39 @@ final class LiveScoreClient {
         try{JSONObject copy=new JSONObject(score.toString());if("finished".equals(copy.optString("phase"))){if(s.completedAt==0){s.completedAt=initial?System.currentTimeMillis():copy.optLong("finishedAt",0);if(s.completedAt<=0)s.completedAt=System.currentTimeMillis();}}else s.completedAt=0;return copy.put("completedAt",s.completedAt).toString();}
         catch(Exception e){throw new IllegalArgumentException("Invalid live snapshot",e);}
     }
-    private JSONObject update(Session s,String score,int revision)throws Exception{return new JSONObject().put("revision",revision).put("cipher",TransferCrypto.seal(s.id,"out",s.key,score)).put("completedAt",new JSONObject(score).optLong("completedAt",0));}
+    private static String wire(Session s,String score,long now)throws Exception{
+        JSONObject copy=new JSONObject(score);
+        JSONObject intensity=s.sharesIntensity&&s.hasLiveIntensity&&"playing".equals(copy.optString("phase"))?
+            VitalSharing.freshLiveIntensity(copy.optJSONObject("vitalIntensity"),now):null;
+        if(intensity==null)copy.remove("vitalIntensity");else copy.put("vitalIntensity",intensity);
+        return copy.toString();
+    }
+    private JSONObject update(Session s,String score,int revision)throws Exception{
+        String allowed=wire(s,score,System.currentTimeMillis());
+        return new JSONObject().put("revision",revision).put("cipher",TransferCrypto.seal(s.id,"out",s.key,allowed)).put("completedAt",new JSONObject(allowed).optLong("completedAt",0));
+    }
+    synchronized void stopSharingIntensity(){
+        Session s=session;if(s==null||!s.sharesIntensity)return;
+        s.sharesIntensity=false;s.hasLiveIntensity=false;
+        try{
+            String cleared=wire(s,s.last,System.currentTimeMillis());
+            if(!cleared.equals(s.last)){s.last=cleared;s.pending=cleared;if(s.ready)schedule(s);}
+        }catch(Exception ignored){}
+    }
     private void status(String value){synchronized(this){status=value;}main.post(()->{Listener l;synchronized(this){l=listener;}if(l!=null)l.status(value);});}
     private void status(Session expected,String value){synchronized(this){if(session!=expected)return;status=value;}main.post(()->{Listener l;synchronized(this){if(session!=expected)return;l=listener;}if(l!=null)l.status(value);});}
     synchronized void start(JSONObject score){
-        if(session!=null)return;Session s=new Session(score.optString("matchId"));s.last=snapshot(s,score,true);final String initial=s.last;session=s;status("Starting live link…");
+        start(score,false);
+    }
+    synchronized void start(JSONObject score,boolean shareIntensity){
+        if(session!=null)return;Session s=new Session(score.optString("matchId"));s.sharesIntensity=shareIntensity;s.hasLiveIntensity=score.optJSONObject("vitalIntensity")!=null&&"playing".equals(score.optString("phase"));s.last=snapshot(s,score,true);final String initial=s.last;session=s;status("Starting live link…");
         if(connectivity!=null&&reconnect==null){reconnect=new ConnectivityManager.NetworkCallback(){@Override public void onAvailable(Network n){retry();}};try{connectivity.registerDefaultNetworkCallback(reconnect);}catch(RuntimeException e){reconnect=null;}}
-        network.execute(()->{try{JSONObject body=new JSONObject().put("id",s.id).put("ownerToken",s.owner).put("viewerToken",s.viewer).put("cipher",TransferCrypto.seal(s.id,"out",s.key,s.discarded?discardNotice():initial)).put("completedAt",s.discarded?0:new JSONObject(initial).optLong("completedAt",0));JSONObject result=transport.send("POST","",null,body);s.expiresAt=result.getLong("expiresAt");s.ready=true;boolean current,finalPending;synchronized(this){current=session==s;finalPending=completed.containsKey(s.id);}if(!current){if(s.discarded)scheduleDiscard(s);else if(finalPending)scheduleCompleted(s);else transport.send("DELETE","/"+s.id,s.owner,null);return;}status(s,"Live · audience link ready");drain(s);}catch(Exception e){boolean current;synchronized(this){current=session==s;if(current)session=null;completed.remove(s.id);}if(current){unregister();status("Could not start sharing. Check the connection and try again.");}else if(s.discarded){synchronized(this){discarded.remove(s.id);if(session==null)status("Match discarded");}unregister();}else unregister();}});
+        network.execute(()->{try{JSONObject body=new JSONObject().put("id",s.id).put("ownerToken",s.owner).put("viewerToken",s.viewer).put("cipher",TransferCrypto.seal(s.id,"out",s.key,s.discarded?discardNotice():wire(s,initial,System.currentTimeMillis()))).put("completedAt",s.discarded?0:new JSONObject(initial).optLong("completedAt",0));JSONObject result=transport.send("POST","",null,body);s.expiresAt=result.getLong("expiresAt");s.ready=true;boolean current,finalPending;synchronized(this){current=session==s;finalPending=completed.containsKey(s.id);}if(!current){if(s.discarded)scheduleDiscard(s);else if(finalPending)scheduleCompleted(s);else transport.send("DELETE","/"+s.id,s.owner,null);return;}status(s,"Live · audience link ready");drain(s);}catch(Exception e){boolean current;synchronized(this){current=session==s;if(current)session=null;completed.remove(s.id);}if(current){unregister();status("Could not start sharing. Check the connection and try again.");}else if(s.discarded){synchronized(this){discarded.remove(s.id);if(session==null)status("Match discarded");}unregister();}else unregister();}});
     }
     synchronized void offer(JSONObject score){
         Session s=session;if(s==null)return;if(!s.matchId.equals(score.optString("matchId"))){stop(!s.last.contains("\"phase\":\"finished\""));return;}String next=snapshot(s,score,false);
+        if("finished".equals(score.optString("phase")))s.sharesIntensity=false;
+        s.hasLiveIntensity=score.optJSONObject("vitalIntensity")!=null&&"playing".equals(score.optString("phase"));
         if(next.equals(s.last))return;s.last=next;s.pending=next;if(s.ready)schedule(s);
     }
     private synchronized void retry(){Session s=session;if(s!=null&&s.ready&&s.pending!=null)schedule(s);for(Session ending:new java.util.ArrayList<>(discarded.values()))if(ending.ready)scheduleDiscard(ending);for(Session ending:new java.util.ArrayList<>(completed.values()))if(ending.ready)scheduleCompleted(ending);}
@@ -61,12 +84,12 @@ final class LiveScoreClient {
             catch(Exception e){synchronized(this){if(session==s&&s.pending==null)s.pending=score;s.draining=false;}status(s,System.currentTimeMillis()>=s.expiresAt?"Live link expired. Stop and create a new link.":"Offline · latest score queued");return;}
         }
     }
-    void stop(boolean revoke){final Session ending;synchronized(this){ending=session;if(ending==null)return;session=null;if(!revoke){completed.put(ending.id,ending);while(completed.size()>8)completed.remove(completed.keySet().iterator().next());}}status("Sharing stopped");if(!revoke){if(ending.ready)scheduleCompleted(ending);return;}unregister();network.execute(()->{try{if(ending.ready)transport.send("DELETE","/"+ending.id,ending.owner,null);}catch(Exception e){synchronized(this){if(session==null)status("Stopped on watch · audience link expires automatically");}}});}
+    void stop(boolean revoke){final Session ending;synchronized(this){ending=session;if(ending==null)return;ending.sharesIntensity=false;session=null;if(!revoke){completed.put(ending.id,ending);while(completed.size()>8)completed.remove(completed.keySet().iterator().next());}}status("Sharing stopped");if(!revoke){if(ending.ready)scheduleCompleted(ending);return;}unregister();network.execute(()->{try{if(ending.ready)transport.send("DELETE","/"+ending.id,ending.owner,null);}catch(Exception e){synchronized(this){if(session==null)status("Stopped on watch · audience link expires automatically");}}});}
     private synchronized void scheduleCompleted(Session s){if(completed.get(s.id)!=s||s.completeSending)return;s.completeSending=true;network.execute(()->{try{final int revision;synchronized(this){revision=++s.revision;}if(System.currentTimeMillis()<s.expiresAt)transport.send("PUT","/"+s.id,s.owner,update(s,s.last,revision));synchronized(this){completed.remove(s.id);s.completeSending=false;}unregister();}catch(Exception e){synchronized(this){s.completeSending=false;if(System.currentTimeMillis()>=s.expiresAt)completed.remove(s.id);}unregister();}});}
     private static String discardNotice()throws Exception{return new JSONObject().put("schema",1).put("phase","discarded").toString();}
     /** Replace the shared snapshot with a notice containing no names, scores or history. */
     void discard(){
-        final Session ending;synchronized(this){ending=session;if(ending==null)return;ending.discarded=true;ending.last="";ending.pending=null;session=null;discarded.put(ending.id,ending);while(discarded.size()>8)discarded.remove(discarded.keySet().iterator().next());}
+        final Session ending;synchronized(this){ending=session;if(ending==null)return;ending.sharesIntensity=false;ending.discarded=true;ending.last="";ending.pending=null;session=null;discarded.put(ending.id,ending);while(discarded.size()>8)discarded.remove(discarded.keySet().iterator().next());}
         status("Match discarded · updating audience…");if(ending.ready)scheduleDiscard(ending);
     }
     private synchronized void scheduleDiscard(Session s){if(discarded.get(s.id)!=s||s.discardSending)return;s.discardSending=true;network.execute(()->publishDiscard(s));}

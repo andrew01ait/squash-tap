@@ -1,26 +1,14 @@
 # Keep Score distribution
 
-The current public watch release is **v0.23.15 / code 54**. Install it from the [official download page](https://squash-tap-andrew.endruuu.chatgpt.site/) or open Settings → Check for updates on a watch that already has the direct version.
+The current public watch release is **v0.23.20 / code 64**. Install it from the [official download page](https://squash-tap-andrew.endruuu.chatgpt.site/) or open Settings → Check for updates on a watch that already has the direct version.
 
-The Google Play internal test uses **v0.23.15-play.2 / code 56**, application ID **`at.andrew.squashtap.play`**, with minimum API 30 and target API 35. The public Sideload APK uses **`at.andrew.squashtap`**. Both editions use the same match and backup formats. Move matches and settings between the separate installations with a full backup.
+The project also has a separate Google Play preparation build. The published APK and all watch navigation described in the [installation guide](INSTALLATION.md) use the direct distribution channel. A Google Play release will be announced separately.
 
-In the Play edition, **Settings → Privacy policy** opens the website or shows a phone QR when the watch has no browser. The [English and German review copy](play/privacy.html) preserves the Play release packet. The website still needs the page at `/privacy.html` for the installed build's link to work.
+See the [changelog](CHANGELOG.md) for release features and the [versioning guide](VERSIONING.md) for the distinction between direct and preparation builds.
 
-## Build and verify
+## 0.23.20 Play candidate (65): pre-submission checklist
 
-The Sideload source is the development baseline. Both editions compile `android/src`. The Play build adds `android/play-src` and `android/play-res` for its update behaviour and resources. Keep fixes to shared behaviour in the shared source so both editions get them from the same commit.
-
-From a checkout with the [development prerequisites](DEPLOYMENT.md), run:
-
-```sh
-npm run install:ci
-python3 scripts/bootstrap_android.py
-python3 scripts/bootstrap_play.py
-python3 scripts/verify_play.py
-```
-
-The verifier runs the shared tests and the Android UI suites for both editions, then records their results in `build/play/verification.json`. Run `python3 scripts/build_play.py` to build and validate just the unsigned Play bundle with its Play UI tests. The bundle is written under `build/play/<versionName>/` with an `-unsigned.aab` suffix.
-
-For a new Play upload, allocate an unused version code higher than the last uploaded Play build. Sign the new AAB with the registered **Play upload key** using `jarsigner`. Google Play signs the APKs delivered to testers with the Play app signing key. Keep all private signing material outside the repository. The public Sideload APK continues to use its original signing key.
-
-Record the shared commit, version code and verification result for each edition. Track Play's internal testing or public rollout independently of the Sideload publication. See [versioning](VERSIONING.md).
+- Keep the existing Play package `at.andrew.squashtap.play` and upload key. No sideload installer is included.
+- In App content, review **Health apps → Activity and Fitness**, the **health foreground service** declaration (visible recording notification, start/stop and breaks), and **Data safety** against the published [privacy policy](https://squash-tap-andrew.endruuu.chatgpt.site/privacy.html). Optional journal summaries and the separately enabled live effort category do leave the watch through an encrypted relay, so don't describe the release as watch-only.
+- Confirm the privacy URL is reachable without an account. Test one full game on a supported real watch before promoting the Play build. Google Play publication remains separate from the direct release.
+- [Health apps declaration](https://support.google.com/googleplay/android-developer/answer/14738291) · [Foreground service declaration](https://support.google.com/googleplay/android-developer/answer/13392821)

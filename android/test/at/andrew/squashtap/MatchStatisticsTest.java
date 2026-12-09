@@ -39,4 +39,34 @@ public class MatchStatisticsTest {
     @Test public void importAndPersistenceNeedNoNewSchemaOrStoredCounters(){
         MatchBook b=book();b.importResult(won());b.importResult(lostFive());String before=b.encode();MatchStatistics s=MatchStatistics.from(MatchBook.decode(before).newestFirst());assertEquals(2,s.matchesPlayed());assertEquals(77,s.pointsFor);assertEquals(73,s.pointsAgainst);assertEquals(before,b.encode());
     }
+    private MatchResult timed(String id,String sport,long elapsed){
+        int[][] scores="tennis".equals(sport)?new int[][]{{6,3},{6,4}}:new int[][]{{11,4},{11,6}};
+        return new MatchResult(id,"2026-11-07",1,3,scores,1_000_000,1_000_000+elapsed,"UTC",-1,MatchFormat.defaults(sport),null);
+    }
+    @Test public void quickStatsSeparateSetsFromGamesAndKeepUnknownRalliesUnknown(){
+        MatchResult manualTennis=timed("tennis","tennis",3600_000);
+        MatchStatistics onlyTennis=MatchStatistics.from(Collections.singletonList(manualTennis));
+        assertEquals(2,onlyTennis.nestedSetsWon);assertEquals(0,onlyTennis.flatGamesWon);
+        assertEquals(12,onlyTennis.gamesFor);assertEquals(7,onlyTennis.gamesAgainst);
+        assertEquals(0,onlyTennis.knownPointSegments);assertEquals(1,onlyTennis.unknownPointMatches);
+        MatchStatistics mixed=MatchStatistics.from(Arrays.asList(manualTennis,won(),lostThree()));
+        assertEquals(2,mixed.nestedSetsWon);assertEquals(2,mixed.flatGamesWon);assertEquals(3,mixed.flatGamesLost);
+        assertEquals(5,mixed.knownPointSegments);assertEquals(1,mixed.unknownPointMatches);
+        assertEquals(34,mixed.pointsFor);assertEquals(50,mixed.pointsAgainst);
+    }
+    @Test public void durationIgnoresMissingBackwardsAndOutliersWithoutDroppingMatches(){
+        MatchStatistics s=MatchStatistics.from(Arrays.asList(won(),timed("backwards","squash",-2000),
+            timed("squash-outlier","squash",4*3600_000L+1),timed("tennis-outlier","tennis",8*3600_000L+1),
+            timed("exact-limit","tennis",8*3600_000L),timed("short","squash",61_999)));
+        assertEquals(6,s.matchesWon);assertEquals(2,s.timedMatches);assertEquals(14_431,s.averageDurationSeconds());
+        assertEquals(-1,MatchStatistics.from(Collections.singletonList(won())).averageDurationSeconds());
+        assertEquals(0,MatchStatistics.from(Collections.singletonList(timed("zero","squash",0))).averageDurationSeconds());
+    }
+    @Test public void retirementBeforeFirstSetStillPreservesTheMatchFormatAndCompletedGames(){
+        MatchResult retired=new MatchResult("retired","2026-11-07",1,3,new int[][]{{2,1}},
+            0,0,"",1,MatchFormat.defaults("tennis"),null);
+        MatchStatistics stats=MatchStatistics.from(Collections.singletonList(retired));
+        assertEquals(1,stats.nestedMatches);assertEquals(0,stats.nestedSetsWon);assertEquals(0,stats.nestedSetsLost);
+        assertEquals(2,stats.gamesFor);assertEquals(1,stats.gamesAgainst);
+    }
 }

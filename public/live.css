@@ -95,3 +95,19 @@ footer p { margin: 0 0 .5rem; }
   .points { font-size: clamp(2.6rem, 10svh, 4rem); }
   .competitor h2 { font-size: clamp(1.05rem, 2.15vw, 1.45rem); }
 }
+#live-intensity {
+  padding: .6rem 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .82rem;
+}
+#live-intensity::before {
+  content: '';
+  display: inline-block;
+  margin-inline-end: .45em;
+  width: .47em;
+  height: .47em;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: .13em;
+}

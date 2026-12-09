@@ -91,4 +91,27 @@ public class NewMatchOpponentUiTest {
     @Test public void freshEmptyDirectoryDoesNotRequireCreatingAName(){
         closeActivity();MatchBook fresh=new MatchBook(new MatchState("empty",3));preferences.edit().clear().putString("match_book",fresh.encode()).putBoolean("asked_match_notification",true).commit();launchActivity();openNew();click("Opponent: No name (optional)");click("✓ No name");click("Create match");assertTrue(directory().list(true).isEmpty());assertEquals("",directory().nameFor(book().current().id()));idleNewMatch();
     }
+    @Test public void eventCanBeSelectedOrSkippedWithoutChangingTheOldMatch(){
+        String before=book().encode();
+        openNew();click("Event: No event");click("New event");
+        for(View view:views())if(view instanceof EditText)((EditText)view).setText("Padeldome Dienstag");
+        click("Use event");assertNotNull(button("Event: Padeldome Dienstag"));
+        assertEquals(before,book().encode());
+        click("Create match");click("Replace & create match");
+        MatchBook saved=book();assertEquals("Padeldome Dienstag",saved.notes(saved.current().id()).event);
+        assertEquals("",saved.notes("history").event);idleNewMatch();
+        openNew();assertNotNull(button("Event: No event"));click("Cancel");
+        assertEquals("Padeldome Dienstag",book().notes(saved.current().id()).event);
+    }
+    @Test public void priorEventCanBeReusedAndCleared(){
+        MatchBook previous=book();
+        previous.setNotes("history",new MatchNotes("","Landesliga"));
+        closeActivity();preferences.edit().putString("match_book",previous.encode()).commit();launchActivity();
+        openNew();click("Event: No event");click("Landesliga");click("Event: Landesliga");click("No event");
+        click("Create match");click("Replace & create match");
+        MatchBook saved=book();
+        assertEquals("",saved.notes(saved.current().id()).event);
+        assertEquals("Landesliga",saved.notes("history").event);
+    }
+
 }
