@@ -21,8 +21,11 @@ test('dashboard visually distinguishes no result, a true zero, and an incomplete
     assert.match(view.textContent,/Compare after 20 matches/);
     assert.equal(view.querySelectorAll('.dash-tiles').length,1);
     assert.equal(view.querySelector('.dash-tiles').attributes['aria-label'],'Wins: 0. Losses: 1.');
-    paintDashboard(view,{rows:games,formRows:games,scope:'Squash'});
+    paintDashboard(view,{rows:games,formRows:games,scope:'Squash',averageSeconds:1272,timedCount:12});
     assert.equal(view.querySelectorAll('.dash-tiles').length,2);
     assert.match(view.textContent,/percentage points/);
+    assert.match(view.textContent,/Avg\. match time/);
+    assert.match(view.textContent,/21 min 12 s/);
+    assert.match(view.textContent,/12 of 20 timed/);
   }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
 });

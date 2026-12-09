@@ -10,14 +10,10 @@ const copy={
   shortForm:['Form','Formkurve','Forme','Forma'],
   shortClose:['Close games','Knappe Spiele','Jeux serrés','Juegos ajustados'],
   shortEvents:['Events','Veranstaltungen','Événements','Eventos'],
-  pointsCoverage:['{0} of {1} games','{0} von {1} Spielen','{0} jeux sur {1}','{0} de {1} juegos'],
   shownMatches:['{0} matches','{0} Partien','{0} matchs','{0} partidos'],
   compared:['{0}% now · {1}% before','{0}% zuletzt · {1}% davor','{0}% récents · {1}% avant','{0}% recientes · {1}% antes'],
   oneMatch:['1 match','1 Partie','1 match','1 partido'],
   needMore:['Compare once 20 matches are available','Vergleich ab 20 Partien','Comparaison à partir de 20 matchs','Comparación desde 20 partidos'],
-  closeChip:['Close','Knapp','Serré','Ajustado'],
-  extendedChip:['Extended','Verlängert','Prolongé','Prórroga'],
-  unfinished:['Unfinished','Nicht beendet','Inachevé','Sin terminar'],
   cohort:['Sport and mode','Sport und Modus','Sport et mode','Deporte y modalidad'],
   latest:['Latest 10 matches','Letzte 10 Partien','10 derniers matchs','Últimos 10 partidos'],
   preceding:['Previous 10 matches','Vorherige 10 Partien','10 matchs précédents','10 partidos anteriores'],
@@ -31,16 +27,32 @@ const copy={
   events:['Compare events','Veranstaltungen vergleichen','Comparer les événements','Comparar eventos'],
   eventCoverage:['This comparison uses all matches in the selected sport and mode. Labels with fewer than five matches have a small sample.','Dieser Vergleich nutzt alle Partien im ausgewählten Sport und Modus. Bei weniger als fünf Partien ist die Stichprobe klein.','Cette comparaison utilise tous les matchs du sport et du mode sélectionnés. Moins de cinq matchs constituent un petit échantillon.','La comparación usa todos los partidos del deporte y la modalidad seleccionados. Menos de cinco partidos forman una muestra pequeña.'],
   allEvents:['Shown across events, ignoring the event filter above.','Die Veranstaltungsauswahl oben gilt nicht für diesen Vergleich.','Cette comparaison ne tient pas compte du filtre d’événement.','Esta comparación no aplica el filtro de evento de arriba.'],
-  heatmapLimit:['Showing the latest {0} of {1} matches with recorded game scores. The totals above cover the entire selection.','Die Aufschlüsselung zeigt die letzten {0} von {1} Partien mit erfassten Spielständen. Die Gesamtzahlen oben gelten für die gesamte Auswahl.','La carte montre les {0} derniers matchs sur {1} avec des scores. Les totaux couvrent toute la sélection.','El mapa muestra los últimos {0} de {1} partidos con marcadores. Los totales cubren toda la selección.'],
   smallSample:['Small sample','Kleine Stichprobe','Petit échantillon','Muestra pequeña'],
   closing:['Close squash games','Knappe Squash-Spiele','Jeux serrés au squash','Juegos ajustados de squash'],
   twoPoint:['{0} of {1} completed games were decided by two points.','{0} von {1} abgeschlossenen Spielen wurden mit zwei Punkten Unterschied entschieden.','{0} jeux terminés sur {1} se sont joués à deux points.','{0} de {1} juegos terminados se decidieron por dos puntos.'],
-  normalClose:['11–9 at regulation','11:9 ohne Verlängerung','11–9 sans prolongation','11–9 sin prórroga'],
   extended:['12–10 or longer','12:10 oder länger','12–10 ou plus','12–10 o más'],
   completed:['No completed game scores in this selection.','Keine abgeschlossenen Spielstände in dieser Auswahl.','Aucun score de jeu terminé dans cette sélection.','No hay marcadores de juegos terminados en esta selección.'],
-  breakdown:['Game-by-game scores','Einzelne Spielstände','Scores par jeu','Marcadores por juego'],
-  legend:['C = 11–9 close · E = 12–10 or longer · … = unfinished · — = not played','K = 11:9 knapp · V = 12:10 oder länger · … = nicht beendet · — = nicht gespielt','S = 11–9 serré · P = 12–10 ou plus · … = inachevé · — = non joué','A = 11–9 ajustado · P = 12–10 o más · … = sin terminar · — = sin jugar'],
-  closeMark:['C','K','S','A'],extendedMark:['E','V','P','P'],
+  noClose:['No close games in this selection.','Keine knappen Spiele in dieser Auswahl.','Aucun jeu serré dans cette sélection.','No hay juegos ajustados en esta selección.'],
+  closeWon:['{0}% of close games won','{0} % der knappen Spiele gewonnen','{0} % des jeux serrés gagnés','{0} % de juegos ajustados ganados'],
+  breakdown:['Matches with close games','Partien mit knappen Spielen','Matchs avec des jeux serrés','Partidos con juegos ajustados'],
+  resultFilter:['Close game result','Ergebnis des knappen Spiels','Résultat du jeu serré','Resultado del juego ajustado'],
+  allGames:['All close games','Alle knappen Spiele','Tous les jeux serrés','Todos los juegos ajustados'],
+  wonGames:['Won games','Gewonnene Spiele','Jeux gagnés','Juegos ganados'],
+  lostGames:['Lost games','Verlorene Spiele','Jeux perdus','Juegos perdidos'],
+  gameWin:['Won','Gewonnen','Gagné','Ganado'],
+  gameLoss:['Lost','Verloren','Perdu','Perdido'],
+  noneFiltered:['No games for this result.','Keine Spiele mit diesem Ergebnis.','Aucun jeu pour ce résultat.','No hay juegos con este resultado.'],
+  showingMatches:['Showing {0} of {1} matching matches','{0} von {1} passenden Partien angezeigt','{0} matchs correspondants sur {1}','{0} de {1} partidos coincidentes'],
+  opponent:['Opponent','Gegner','Adversaire','Rival'],
+  bo5:['Best-of-five squash matches','Squash-Partien: Best of 5','Matchs de squash au meilleur des cinq jeux','Partidos de squash al mejor de cinco'],
+  shortBo5:['Match length','Partielänge','Longueur des matchs','Duración en juegos'],
+  completedBo5:['Completed best-of-five matches: {0}','Abgeschlossene Best-of-5-Partien: {0}','Matchs au meilleur des cinq jeux terminés : {0}','Partidos al mejor de cinco completados: {0}'],
+  bo5Summary:['3 games: {0} · 4 games: {1} · 5 games: {2}','3 Spiele: {0} · 4 Spiele: {1} · 5 Spiele: {2}','3 jeux : {0} · 4 jeux : {1} · 5 jeux : {2}','3 juegos: {0} · 4 juegos: {1} · 5 juegos: {2}'],
+  bo5Games:['{0} games','{0} Spiele','{0} jeux','{0} juegos'],
+  bo5Share:['{0} of {1} completed matches','{0} von {1} abgeschlossenen Partien','{0} matchs terminés sur {1}','{0} de {1} partidos completados'],
+  bo5Explain:['Percentages use only completed best-of-five squash matches with verifiable game scores. Best-of-three matches are not included.','Die Prozentwerte beziehen sich nur auf abgeschlossene Best-of-5-Partien mit nachvollziehbaren Spielständen. Best-of-3-Partien zählen nicht mit.','Les pourcentages utilisent seulement les matchs au meilleur des cinq jeux terminés dont les scores sont vérifiables. Les matchs au meilleur des trois sont exclus.','Los porcentajes solo usan partidos al mejor de cinco completados con marcadores verificables. Los partidos al mejor de tres no se incluyen.'],
+  bo5Retired:['Retirements excluded: {0}','Aufgaben nicht mitgezählt: {0}','Abandons exclus : {0}','Abandonos excluidos: {0}'],
+  bo5Unknown:['Unknown format or incomplete scores excluded: {0}','Unbekanntes Format oder unvollständige Spielstände nicht mitgezählt: {0}','Format inconnu ou scores incomplets exclus : {0}','Formato desconocido o marcadores incompletos excluidos: {0}'],
   more:['Show more matches','Weitere Partien anzeigen','Afficher plus de matchs','Mostrar más partidos'],
 };
 const msg=(key,...values)=>t(...copy[key],...values);
@@ -99,7 +111,7 @@ export function compareEvents(rows,eventFor=()=>'',locale='en') {
 }
 
 export function closeSquashGames(rows) {
-  let total=0,close=0,extended=0;
+  let total=0,close=0,extended=0,won=0;
   const matches=[];
   for(const row of newest(rows)){
     if(rowSport(row)!=='squash')continue;
@@ -111,14 +123,16 @@ export function closeSquashGames(rows) {
       total++;
       const high=Math.max(a,b),low=Math.min(a,b);
       if(high-low===2){
+        if(a>b)won++;
         if(high===rules.target){close++;return {kind:'close',a,b};}
         extended++;return {kind:'extended',a,b};
       }
       return {kind:'ordinary',a,b};
     });
-    if(games.some(game=>game.kind!=='missing'))matches.push({row,games});
+    const tight=games.filter(game=>game.kind==='close'||game.kind==='extended');
+    if(tight.length)matches.push({row,games:tight});
   }
-  return {total,close,extended,twoPoint:close+extended,matches};
+  return {total,close,extended,twoPoint:close+extended,won,lost:close+extended-won,matches};
 }
 
 function periodCard(period,heading,kind){
@@ -145,55 +159,107 @@ function eventPanel(rows,eventFor,activeEvent){
   return card;
 }
 
-function gameTile(game,index){
+export function bestOfFiveSquash(rows){
+  const counts={3:0,4:0,5:0};
+  let retired=0,unknown=0,completed=0;
+  for(const row of rows){
+    if(rowSport(row)!=='squash'||Number(row[6])===3)continue;
+    if(Number(row[6])!==5){unknown++;continue;}
+    if(row[23]){retired++;continue;}
+    const rules=rowRules(row), pairs=scorePairs(row);
+    let won=0,lost=0,ended=false,invalid=false;
+    for(const pair of pairs){
+      if(!pair){ended=true;continue;}
+      const [a,b]=pair;
+      if(ended||Math.max(won,lost)===3||!Number.isInteger(a)||!Number.isInteger(b)||!finalScore(rules,false,a,b)){
+        invalid=true;break;
+      }
+      if(a>b)won++;else lost++;
+    }
+    if(invalid||Math.max(won,lost)!==3||won!==Number(row[11])||lost!==Number(row[12])){
+      unknown++;continue;
+    }
+    counts[won+lost]++;completed++;
+  }
+  return {counts,retired,unknown,completed};
+}
+
+function bo5Panel(rows){
+  const {card,summary,content}=disclosure('stats-bo5',msg('bo5'),msg('shortBo5'));
+  const {counts,retired,unknown,completed}=bestOfFiveSquash(rows);
+  preview(summary,completed?msg('bo5Summary',counts[3],counts[4],counts[5]):msg('completedBo5',0));
+  content.append(el('p',msg('bo5Explain'),'stats-subline'));
+  for(const k of [3,4,5]){
+    content.append(chartRow(msg('bo5Games',k),completed?100*counts[k]/completed:null,msg('bo5Share',counts[k],completed)));
+  }
+  if(retired)content.append(el('p',msg('bo5Retired',retired),'stats-subline'));
+  if(unknown)content.append(el('p',msg('bo5Unknown',unknown),'stats-subline'));
+  return card;
+}
+
+function gameTile(game){
   const cell=el('li',undefined,'stats-game-tile insight-game-cell');
+  const won=game.a>game.b;
   cell.dataset.kind=game.kind;
-  cell.append(el('small',tx('Game {0}',index+1)),el('strong',game.a+'–'+game.b));
-  const status=game.kind==='close'?msg('closeChip'):game.kind==='extended'?msg('extendedChip'):game.kind==='unfinished'?msg('unfinished'):'';
-  if(status)cell.append(el('span',status,'stats-game-status'));
+  cell.dataset.outcome=won?'won':'lost';
+  cell.append(el('strong',game.a+'–'+game.b),el('span',msg(won?'gameWin':'gameLoss'),'stats-game-status'));
+  if(game.kind==='extended')cell.setAttribute('title',msg('extended'));
   return cell;
 }
 
-function closePanel(rows,onMatch){
+function closePanel(rows,onMatch,catalog){
   const {card,summary,content}=disclosure('stats-close',msg('closing'),msg('shortClose'));
   const result=closeSquashGames(rows);
   if(!result.total){
     preview(summary,msg('completed'));
     content.append(el('p',msg('completed'),'stats-subline'));return card;
   }
-  const share=100*result.twoPoint/result.total;
-  preview(summary,Math.round(share)+'% · '+msg('pointsCoverage',result.twoPoint,result.total),share);
-  content.append(chartRow(msg('normalClose'),100*result.close/result.total,msg('pointsCoverage',result.close,result.total)),
-    chartRow(msg('extended'),100*result.extended/result.total,msg('pointsCoverage',result.extended,result.total),'previous'));
+  const share=result.twoPoint?100*result.won/result.twoPoint:null;
+  preview(summary,share===null?msg('noClose'):msg('closeWon',Math.round(share)),share);
+  if(share!==null)content.append(el('p',tx('{0} won · {1} lost',result.won,result.lost),'stats-time'));
+  content.append(el('p',msg('twoPoint',result.twoPoint,result.total),'stats-subline'));
+  if(!result.twoPoint)return card;
   const details=el('details',undefined,'insight-disclosure');
   details.append(el('summary',msg('breakdown')));
-  const recent=result.matches.slice(0,120), list=el('ul',undefined,'stats-game-matches');
-  if(result.matches.length>recent.length) details.append(el('p',msg('heatmapLimit',recent.length,result.matches.length),'stats-subline'));
-  details.append(list);
+  const label=el('label',msg('resultFilter'),'insight-cohort'), filter=el('select');
+  for(const [key,name] of [['all','allGames'],['won','wonGames'],['lost','lostGames']]){
+    const option=el('option',msg(name));option.value=key;filter.append(option);
+  }
+  filter.value='all';label.append(filter);details.append(label);
+  const scope=el('p',undefined,'stats-subline'),list=el('ul',undefined,'stats-game-matches');
+  details.append(scope,list);
   const more=el('button',msg('more'),'secondary');
   more.type='button';
-  let shown=0;
+  let shown=0, matches=[];
   const showBatch=()=>{
-    for(const {row,games} of recent.slice(shown,shown+12)){
+    for(const {row,games} of matches.slice(shown,shown+12)){
       const match=el('li',undefined,'stats-game-match');
-      const date=momentText(row,7,false),label=date+' · '+tx('Match {0}',row[3]);
+      const date=momentText(row,7,false),label=(catalog?.get(row[4])?.name||row[5]||msg('opponent'))+' · '+date;
       if(onMatch){
         const button=el('button',label,'quiet stats-game-heading');button.type='button';
         button.addEventListener('click',()=>onMatch(row[1]));match.append(button);
       }else match.append(el('strong',label,'stats-game-heading'));
-      const tiles=el('ol',undefined,'stats-game-tiles');
-      games.forEach((game,index)=>{if(game.kind!=='missing')tiles.append(gameTile(game,index));});
+      const tiles=el('ul',undefined,'stats-game-tiles');
+      games.forEach(game=>tiles.append(gameTile(game)));
       match.append(tiles);list.append(match);
     }
-    shown+=12;
-    more.hidden=shown>=recent.length;
+    shown=Math.min(shown+12,matches.length);
+    scope.textContent=matches.length?msg('showingMatches',shown,matches.length):msg('noneFiltered');
+    more.hidden=shown>=matches.length;
+  };
+  const reset=()=>{
+    shown=0;list.replaceChildren();
+    matches=result.matches.map(({row,games})=>({row,games:games.filter(game=>
+      filter.value==='all'||(filter.value==='won')===(game.a>game.b))})).filter(match=>match.games.length);
+    showBatch();
   };
   more.addEventListener('click',showBatch);
-  details.addEventListener('toggle',()=>{if(details.open&&!shown)showBatch();});
+  filter.addEventListener('change',reset);
+  details.addEventListener('toggle',()=>{if(details.open&&!matches.length&&!shown)reset();});
   more.hidden=true;details.append(more);content.append(details);return card;
 }
 
-export function renderFormInsights(container,{rows,sport='all',mode='all',eventFor,eventRows=rows,activeEvent=null,onMatch,partial=false,selection,onCardsChanged}){
+export function renderFormInsights(container,{rows,sport='all',mode='all',eventFor,eventRows=rows,activeEvent=null,onMatch,catalog,partial=false,selection,onCardsChanged}){
   const groups=formScopes(eventRows,sport,mode);
   function show(scope){
     const open=new Set([...container.querySelectorAll('details[open]')].map(node=>node.id).filter(Boolean));
@@ -230,9 +296,10 @@ export function renderFormInsights(container,{rows,sport='all',mode='all',eventF
     container.replaceChildren(card,events);
     const squash=scope?.sport==='squash'?scope:groups.find(g=>g.sport==='squash');
     if(squash||sport==='squash'){
-      const close=closePanel(rows.filter(row=>rowSport(row)==='squash'&&(!squash||rowMode(row)===squash.mode)),onMatch);
-      if(squash)close.querySelector('.stats-disclosure-body').prepend(el('p',sportText(squash.sport)+' · '+modeText(squash.mode),'stats-subline'));
-      container.append(close);
+      const scopedRows=rows.filter(row=>rowSport(row)==='squash'&&(!squash||rowMode(row)===squash.mode));
+      const close=closePanel(scopedRows,onMatch,catalog), bo5=bo5Panel(scopedRows);
+      if(squash)for(const card of [close,bo5])card.querySelector('.stats-disclosure-body').prepend(el('p',sportText(squash.sport)+' · '+modeText(squash.mode),'stats-subline'));
+      container.append(close,bo5);
     }
     for(const detail of container.querySelectorAll('.stats-disclosure'))detail.open=open.has(detail.id);
     onCardsChanged?.();

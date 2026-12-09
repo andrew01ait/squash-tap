@@ -1,7 +1,8 @@
-import {paintDashboard} from './stats-dashboard.mjs?v=1';
+import {paintDashboard} from './stats-dashboard.mjs?v=2';
+import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=1';
 import {preview} from './insight-cards.mjs?v=1';
 import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=1';
-import {formScopes,renderFormInsights} from './insights-form.mjs?v=2';
+import {formScopes,renderFormInsights} from './insights-form.mjs?v=3';
 import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
@@ -213,10 +214,15 @@ function renderResults(reset=true) {
   $('filters-applied').textContent=active?tx('{0} selected',active):'';
   let selected;
   try {selected=visibleResults(context,f);} catch(err) {
+    $('results-banner').replaceChildren();
     list.replaceChildren();$('filtered-summary').textContent=errorText(err);$('count').hidden=true;
     $('result-pages').hidden=true;$('download').disabled=true;return;
   }
   $('download').disabled=!selected.length;
+  const mode=$('mode-select').value;
+  const resultScope=[sportText($('sport-select').value),mode==='all'?null:modeText(mode)].filter(Boolean).join(' · ');
+  const timings=recordedTime(selected);
+  renderResultsBanner($('results-banner'),{rows:selected,scope:resultScope,averageSeconds:timings.averageSeconds,timedCount:timings.timed});
   if(reset) resultPage=0;
   const pages=Math.max(1,Math.ceil(selected.length/PAGE_SIZE));
   resultPage=Math.max(0,Math.min(resultPage,pages-1));
@@ -301,7 +307,8 @@ function renderStats(){
     if(event!==null)context.push($('stats-event').selectedOptions[0]?.textContent);
     if(recentOnly)context.push(tx('Last 30 days'));
     const formScope=group&&(sport==='all'||mode==='all')?sportText(group.sport)+' · '+modeText(group.mode):'';
-    paintDashboard($('stats-dashboard'),{rows:selected,formRows,scope:context.filter(Boolean).join(' · '),formScope});
+    const timing=recordedTime(selected);
+    paintDashboard($('stats-dashboard'),{rows:selected,formRows,scope:context.filter(Boolean).join(' · '),formScope,averageSeconds:timing.averageSeconds,timedCount:timing.timed});
     $('stats-breakdowns').textContent=t('Explore the breakdowns','Details ansehen','Explorer les statistiques','Explorar los detalles');
   }
   renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:()=>{dashboard();updateStatsJump();}});
@@ -393,10 +400,14 @@ function renderPeople() {
   const list=$('opponent-list'),query=searchKey($('player-search').value);
   const available=catalog.filter(e=>!e.archived||$('show-removed').checked);
   const order=$('player-sort').value;
-  const recent=$('played-recently').checked?playersInLast30Days(rows):null;
+  const recentIds=playersInLast30Days(rows);
+  const recent=$('played-recently').checked?recentIds:null;
   const filtered=available.filter(e=>(!recent||recent.has(e.id))&&(!query||searchKey(e.name).includes(query)));
   const people=sortPlayers(filtered,order,{recentRanks,matchCounts,opponentIndex},language());
   const showMatchCount=order==='matches-high'||order==='matches-low';
+  const activePlayers=catalog.filter(e=>!e.archived);
+  renderPlayersBanner($('players-banner'),{visible:people.length,active:activePlayers.length,
+    recent:activePlayers.filter(e=>recentIds.has(e.id)).length,archived:catalog.length-activePlayers.length});
   list.replaceChildren();
   $('player-count').textContent=query||recent?people.length+' / '+available.length:people.length;
   if(!people.length) list.append(node('p',tx(query?'No players match your search.':recent?'No players in the last 30 days.':catalog.length?'No active players.':'No saved players yet.'),'empty'));
@@ -454,9 +465,10 @@ function showTab(id) {
   }
   const inStats=id==='statistics',scope=$('shared-sport-scope');
   document.body.classList.toggle('view-statistics',inStats);
-  const target=inStats?$('stats-sport-slot'):$('sport-scope-home').parentNode;
+  const slot=inStats?$('stats-sport-slot'):id==='results'?$('results-sport-slot'):null;
+  const target=slot||$('sport-scope-home').parentNode;
   if(scope.parentNode!==target){
-    if(inStats)target.append(scope);else $('sport-scope-home').after(scope);
+    if(slot)slot.append(scope);else $('sport-scope-home').after(scope);
   }
   scope.hidden=!['results','statistics'].includes(id);
   for(const b of document.querySelectorAll('[data-tab]')) {

@@ -1,7 +1,7 @@
 import {InsightNode as Element} from './insight-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {formScopes,compareForm,compareEvents,closeSquashGames} from '../public/insights-form.mjs';
+import {formScopes,compareForm,compareEvents,closeSquashGames,bestOfFiveSquash} from '../public/insights-form.mjs';
 
 function squash(day,{won=true,minutes=null,scores=null,retired=''}={}){
   const [ours,theirs]=won?[2,0]:[0,2];
@@ -48,15 +48,39 @@ test('squash counts only completed games, separating 11–9 from extended play',
   const tennis=[...squash(4)];tennis[0]='3';tennis[24]='tennis';tennis[25]='singles';
   const result=closeSquashGames([a,b,c,tennis]);
   assert.deepEqual([result.total,result.close,result.extended,result.twoPoint],[5,2,2,4]);
-  assert.deepEqual(result.matches[1].games.map(x=>x.kind),['close','ordinary','unfinished','missing','missing']);
-  assert.deepEqual(result.matches[2].games.slice(0,3).map(x=>x.kind),['close','extended','extended']);
+  assert.deepEqual([result.won,result.lost],[2,2]);
+  assert.deepEqual(result.matches[0].games.map(x=>x.kind),['close']);
+  assert.deepEqual(result.matches[1].games.map(x=>x.kind),['close','extended','extended']);
 });
 
-test('form renders filtered match data, an all-event comparison, and collapsed cards and lazy responsive game tiles',async()=>{
+test('best-of-five squash groups verified three-, four- and five-game matches only',()=>{
+  const gameWin=[11,2],gameLoss=[2,11];
+  const row=(day,games,extra={})=>{
+    const row=squash(day,{scores:games,retired:extra.retired});
+    row[6]=extra.best??'5';
+    row[11]=String(games.filter(([a,b])=>a>b).length);
+    row[12]=String(games.filter(([a,b])=>b>a).length);
+    return row;
+  };
+  const rows=[
+    row(1,[gameWin,gameWin,gameWin]),
+    row(2,[gameWin,gameLoss,gameWin,gameWin]),
+    row(3,[gameLoss,gameLoss,gameWin,gameWin,gameLoss]),
+    row(4,[gameWin,gameLoss],{retired:'opponent'}),
+    row(5,[gameWin,gameWin],{best:'3'}),
+    row(6,[],{best:''}),
+    row(7,[gameWin,gameWin,gameLoss]),
+    row(8,[gameWin,gameWin,gameWin,gameLoss]),
+  ];
+  rows[6][11]='3';
+  assert.deepEqual(bestOfFiveSquash(rows),{counts:{3:1,4:1,5:1},retired:1,unknown:3,completed:3});
+});
+
+test('form renders filtered match data, an all-event comparison, and collapsed cards and focused close-game filter and match-length card',async()=>{
   const {renderFormInsights}=await import('../public/insights-form.mjs');
   const doc=globalThis.document;globalThis.document={createElement:tag=>new Element(tag)};
   try{
-    const rows=[squash(1,{scores:[[11,9],[12,10]]})], other=squash(2,{won:false});
+    const rows=[squash(1,{scores:[[11,9],[10,12]]})], other=squash(2,{won:false});
     const container=new Element('div');
     let opened='';
     const flatten=node=>[node,...node.children.flatMap(flatten)];
@@ -67,8 +91,9 @@ test('form renders filtered match data, an all-event comparison, and collapsed c
     assert.ok(all.some(e=>e.textContent==='100% · 1 match'));
     assert.ok(all.some(e=>e.textContent==='League'));
     assert.ok(all.some(e=>e.textContent==='Shown across events, ignoring the event filter above.'));
-    assert.ok(all.some(e=>e.textContent==='100% · 2 of 2 games'));
-    const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Game-by-game scores');
+    assert.ok(all.some(e=>e.textContent==='50% of close games won'));
+    assert.ok(all.some(e=>e.textContent==='Completed best-of-five matches: 0'));
+    const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Matches with close games');
     assert.equal(heatmap.querySelectorAll('.stats-game-tile').length,0);
     heatmap.open=true;heatmap.handlers.toggle();
     all=flatten(heatmap);
@@ -76,7 +101,12 @@ test('form renders filtered match data, an all-event comparison, and collapsed c
     assert.ok(all.some(e=>e.dataset.kind==='extended'));
     assert.ok(all.some(e=>e.className?.split(' ').includes('stats-game-heading')));
     assert.ok(all.every(e=>e.tag!=='table'));
-    all.find(e=>e.tag==='button'&&e.textContent.includes('Match 1')).handlers.click();
+    const filter=all.find(e=>e.tag==='select');
+    filter.value='lost';filter.handlers.change();
+    all=flatten(heatmap);
+    assert.deepEqual(all.filter(e=>e.dataset.kind).map(e=>e.dataset.kind),['extended']);
+    assert.ok(all.some(e=>e.textContent==='Lost'));
+    all.find(e=>e.tag==='button'&&e.textContent.includes('Alice')).handlers.click();
     assert.equal(opened,'m1');
   }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
 });

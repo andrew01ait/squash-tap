@@ -1,5 +1,11 @@
 # Releases
 
+## Web journal · 2026-12-09 · Results, Players and deeper squash analysis
+
+- Results and Players get their own visual overview banners. The Results and Statistics banners show average match duration from usable recorded timestamps.
+- Close squash games now break down wins and losses and link only the relevant scores to their matches. Best-of-five squash matches show how many finished in three, four or five games.
+- Watch, Play, match data, private transfer and audience view remain unchanged.
+
 ## Web journal · 2026-12-09 · dashboard-first Statistics
 
 - Lead with a large win-rate ring, win/loss counts, and chronological form strips with clearly labeled comparison windows.

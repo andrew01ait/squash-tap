@@ -1,5 +1,5 @@
 import {t} from './locale.mjs';
-import {tx} from './transfer-copy.mjs?v=17';
+import {tx,durationText} from './transfer-copy.mjs?v=17';
 import {statistics,rowWinner} from './interchange.mjs?v=0.16.0';
 import {newest} from './transfer-state.mjs?v=10';
 import {item} from './insight-cards.mjs?v=1';
@@ -17,6 +17,8 @@ const copy={
   empty:['No matches for these filters.','Keine Partien für diese Filter.','Aucun match pour ces filtres.','No hay partidos para estos filtros.'],
   allMatches:['{0} matches','{0} Partien','{0} matchs','{0} partidos'],
   oneMatch:['1 match','1 Partie','1 match','1 partido'],
+  average:['Avg. match time','Ø Partiedauer','Durée moyenne','Duración media'],
+  timed:['{0} of {1} timed','{0} von {1} mit Zeit','{0} sur {1} chronométrés','{0} de {1} con tiempo'],
 };
 const msg=(key,...args)=>t(...copy[key],...args);
 const svg=(tag,attrs)=>{
@@ -57,7 +59,7 @@ function resultRow(label,rows){
   return el;
 }
 
-export function paintDashboard(container,{rows,formRows,scope,formScope}){
+export function paintDashboard(container,{rows,formRows,scope,formScope,averageSeconds=null,timedCount=0}){
   const record=statistics(rows);
   const total=item('div','','dash-hero');
   total.append(winRing(record.winRate));
@@ -72,6 +74,10 @@ export function paintDashboard(container,{rows,formRows,scope,formScope}){
       cell.append(item('dt',name),item('dd',String(value)));ledger.append(cell);
     }
     recordBody.append(ledger);
+    const duration=item('div','','dash-average');
+    duration.append(item('span',msg('average')),item('strong',averageSeconds===null?'—':durationText(averageSeconds)));
+    if(timedCount<record.played)duration.append(item('small',msg('timed',timedCount,record.played),'dash-context'));
+    recordBody.append(duration);
   }
   total.append(recordBody);
   container.replaceChildren(total);

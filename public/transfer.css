@@ -575,3 +575,15 @@ meter.stats-bar::-moz-meter-bar { background:currentColor; border-radius:9px; }
   .stats-breakdown-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .stats-breakdown-grid .stats-disclosure[open] { grid-column:1/-1; }
 }
+
+.dash-average { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; border-top:1px solid #3a5666; margin-top:9px; padding-top:6px; color:#d5e0e9; font-size:.75rem; line-height:1.26; }
+.dash-average strong { color:var(--ink); font-size:.88rem; font-variant-numeric:tabular-nums; }
+.dash-average small { flex:0 0 100%; font-size:.68rem; }
+#results-banner,#players-banner { margin-bottom:13px; }
+#results-banner:empty,#players-banner:empty { display:none; }
+
+#stats-close .stats-game-tiles { display:flex; flex-wrap:wrap; }
+#stats-close .stats-game-tile { min-width:4rem; }
+#stats-close .stats-game-tile[data-outcome="won"] { background:#235351; color:#b0f3e7; }
+#stats-close .stats-game-tile[data-outcome="lost"] { background:#512d41; color:#ffc0d0; }
+#stats-close button.stats-game-heading::after { content:"›"; margin-inline-start:.5em; }
