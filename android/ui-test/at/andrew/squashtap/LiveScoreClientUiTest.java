@@ -26,4 +26,48 @@ public class LiveScoreClientUiTest {
  @Test public void completionMetadataIsStableAndUndoStartsANewCompletion()throws Exception{client.start(score("match",0,"playing"));q.runAll();assertEquals(0,calls.get(0).body.getLong("completedAt"));long end=System.currentTimeMillis()-1000;client.offer(score("match",11,"finished").put("finishedAt",end));q.runAll();assertEquals(end,calls.get(calls.size()-1).body.getLong("completedAt"));client.offer(score("match",12,"finished"));q.runAll();assertEquals(end,calls.get(calls.size()-1).body.getLong("completedAt"));client.offer(score("match",10,"playing"));q.runAll();assertEquals(0,calls.get(calls.size()-1).body.getLong("completedAt"));client.offer(score("match",11,"finished").put("finishedAt",end+1));q.runAll();assertEquals(end+1,calls.get(calls.size()-1).body.getLong("completedAt"));}
  @Test public void anOfflineFinalResultRetriesAfterStartingANewMatch()throws Exception{client.start(score("old",0,"playing"));q.runAll();LiveScoreClient.Session old=client.session();offline=true;client.offer(score("old",11,"finished"));client.offer(score("new",0,"ready"));q.runAll();assertNull(client.session());ConnectivityManager.NetworkCallback callback=ReflectionHelpers.getField(client,"reconnect");assertNotNull(callback);offline=false;callback.onAvailable(new Network(21));q.runAll();Call last=calls.get(calls.size()-1);assertEquals("finished",new JSONObject(TransferCrypto.open(old.id,"out",old.key,last.body.getString("cipher"))).getString("phase"));assertTrue(last.body.getLong("completedAt")>0);assertNull(ReflectionHelpers.getField(client,"reconnect"));}
  @Test public void taskRemovalKeepsTheFinishedAudienceResult()throws Exception{client.start(score("match",0,"playing"));q.runAll();client.offer(score("match",11,"finished"));q.runAll();ReflectionHelpers.setStaticField(LiveScoreClient.class,"instance",client);try{LiveScoreClient.stopIfPresent();q.runAll();assertNull(client.session());assertFalse(calls.stream().anyMatch(c->c.method.equals("DELETE")));assertTrue(calls.get(calls.size()-1).body.getLong("completedAt")>0);}finally{ReflectionHelpers.setStaticField(LiveScoreClient.class,"instance",null);}}
+
+ private JSONObject intensity(long time)throws Exception{return new JSONObject().put("level","above").put("sampledAtMs",time).put("bpm",210);}
+ private JSONObject lastScore(LiveScoreClient.Session s)throws Exception{return new JSONObject(TransferCrypto.open(s.id,"out",s.key,calls.get(calls.size()-1).body.getString("cipher")));}
+ @Test public void onlyFreshAllowlistedIntensityDuringAnOptedInMatchReachesWire()throws Exception{
+    long now=System.currentTimeMillis();
+    client.start(score("ordinary",0,"playing").put("vitalIntensity",intensity(now)));
+    q.runAll();assertFalse(lastScore(client.session()).has("vitalIntensity"));
+    client.stop(true);q.runAll();
+    client.start(score("optin",0,"playing").put("vitalIntensity",intensity(now)),true);
+    q.runAll();LiveScoreClient.Session session=client.session();
+    JSONObject shared=lastScore(session).getJSONObject("vitalIntensity");
+    assertEquals("above",shared.getString("level"));assertEquals(now,shared.getLong("sampledAtMs"));assertEquals(2,shared.length());
+    for(String phase:Arrays.asList("paused","interval","ready")){
+        client.offer(score("optin",1,phase).put("vitalIntensity",intensity(now)));
+        q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
+    }
+    client.offer(score("optin",2,"playing").put("vitalIntensity",intensity(now-16_000)));
+    q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
+    client.offer(score("optin",3,"playing").put("vitalIntensity",intensity(now+20_000)));
+    q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
+    client.offer(score("optin",4,"playing").put("vitalIntensity",intensity(now)));
+    q.runAll();assertTrue(lastScore(session).has("vitalIntensity"));
+    client.stopSharingIntensity();q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
+    client.offer(score("optin",5,"playing").put("vitalIntensity",intensity(now)));
+    q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
+ }
+ @Test public void finalFrameEndsVitalsConsentEvenIfScoreIsReopened()throws Exception{
+    long now=System.currentTimeMillis();
+    client.start(score("optin",0,"playing").put("vitalIntensity",intensity(now)),true);
+    q.runAll();LiveScoreClient.Session s=client.session();
+    assertTrue(lastScore(s).has("vitalIntensity"));
+    client.offer(score("optin",11,"finished").put("vitalIntensity",intensity(now)));
+    q.runAll();assertFalse(lastScore(s).has("vitalIntensity"));assertFalse(s.sharesIntensity);
+    client.offer(score("optin",10,"playing").put("vitalIntensity",intensity(now)));
+    q.runAll();assertFalse(lastScore(s).has("vitalIntensity"));
+ }
+ @Test public void pauseBeforeQueuedCreationDoesNotPublishOldIntensity()throws Exception{
+    long now=System.currentTimeMillis();
+    client.start(score("optin",0,"playing").put("vitalIntensity",intensity(now)),true);
+    LiveScoreClient.Session s=client.session();
+    client.offer(score("optin",1,"paused"));
+    q.runAll();
+    for(Call call:calls)if(call.body!=null)assertFalse(new JSONObject(TransferCrypto.open(s.id,"out",s.key,call.body.getString("cipher"))).has("vitalIntensity"));
+ }
 }

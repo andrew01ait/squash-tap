@@ -13,6 +13,12 @@ import java.time.format.DateTimeFormatter;
 
 /** Private, bounded lifecycle/crash evidence. No telemetry or background upload. */
 public final class AppDiagnostics extends Application {
+    private MatchSensorPilot matchSensors;
+    MatchSensorPilot matchSensors(){
+        if(matchSensors==null)matchSensors=new MatchSensorPilot(this,()->{});
+        return matchSensors;
+    }
+    void installMatchSensors(MatchSensorPilot pilot){matchSensors=pilot;}
     static final int MAX_TRACE_EVENTS = 12;
     private static final int MAX_EVENT_LENGTH = 160;
     private static final DateTimeFormatter EVENT_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");

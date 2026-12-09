@@ -10,7 +10,7 @@ final class TransferClient {
     static final class Session {
         final String id,key,owner,guest;long expiresAt;
         final Set<String> sharedResults = new HashSet<>();
-        boolean includesNotes;
+        boolean includesNotes, includesVitals;
         Session(){id=UUID.randomUUID().toString().replace("-","");key=TransferCrypto.random(32);owner=TransferCrypto.random(32);guest=TransferCrypto.random(32);}
         String link(){return BuildConfig.SITE_URL+"/transfer.html#id="+id+"&p="+guest+"&k="+key;}
         boolean expired(){return System.currentTimeMillis()>=expiresAt;}
@@ -23,7 +23,11 @@ final class TransferClient {
         return snapshot(session,book,directory,selected,false);
     }
     static JSONObject snapshot(Session session,MatchBook book,OpponentDirectory directory,List<MatchResult> selected,boolean includeNotes)throws Exception{
+        return snapshot(session,book,directory,selected,includeNotes,null);
+    }
+    static JSONObject snapshot(Session session,MatchBook book,OpponentDirectory directory,List<MatchResult> selected,boolean includeNotes,JSONObject matchVitals)throws Exception{
         session.sharedResults.clear();
+        session.includesVitals=false;
         for (MatchResult result : selected) session.sharedResults.add(result.id);
         session.includesNotes=includeNotes;
         JSONObject snapshot=new JSONObject().put("schema",1).put("sessionId",session.id).put("baseDirectory",base(book,directory))
@@ -37,6 +41,15 @@ final class TransferClient {
             snapshot.put("matchNotes",notes);
             JSONObject replay=pointReplay(selected);
             if(replay!=null)snapshot.put("pointReplay",replay);
+            if(matchVitals!=null){
+                JSONObject scoped=new JSONObject();
+                for(MatchResult result:selected){
+                    if(scoped.length()>=VitalSharing.MAX_REPORTS)break;
+                    JSONObject summary=VitalSharing.journalFields(matchVitals.optJSONObject(result.id));
+                    if(summary.length()>0)scoped.put(result.id,summary);
+                }
+                if(scoped.length()>0){snapshot.put("matchVitals",scoped);session.includesVitals=true;}
+            }
         }
         return snapshot;
     }
@@ -71,7 +84,10 @@ final class TransferClient {
         return create(book,directory,selected,sport,myName,backup,false);
     }
     static Session create(MatchBook book,OpponentDirectory directory,List<MatchResult> selected,String sport,String myName,String backup,boolean includeNotes)throws Exception{
-        Session session=new Session();JSONObject payload=snapshot(session,book,directory,selected,includeNotes).put("selectedSport",sport).put("myName",myName);
+        return create(book,directory,selected,sport,myName,backup,includeNotes,null);
+    }
+    static Session create(MatchBook book,OpponentDirectory directory,List<MatchResult> selected,String sport,String myName,String backup,boolean includeNotes,JSONObject matchVitals)throws Exception{
+        Session session=new Session();JSONObject payload=snapshot(session,book,directory,selected,includeNotes,backup==null?matchVitals:null).put("selectedSport",sport).put("myName",myName);
         if(backup!=null)payload.put("fullBackup",backup);
         String cipher;
         try{cipher=sealSnapshot(session,payload,backup!=null);}

@@ -1,0 +1,401 @@
+package at.andrew.squashtap;
+
+import android.app.Application;
+import android.content.SharedPreferences;
+import android.content.Intent;
+import android.app.Notification;
+import android.content.pm.ServiceInfo;
+import android.view.View;
+import android.os.Looper;
+import android.os.Bundle;
+import android.os.SystemClock;
+import java.time.Duration;
+import java.time.Instant;
+import org.robolectric.shadows.ShadowSystemClock;
+import androidx.health.services.client.*;
+import androidx.health.services.client.data.*;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.SettableFuture;
+import java.lang.reflect.Proxy;
+import java.util.Collections;
+import java.util.concurrent.Executor;
+import org.robolectric.util.ReflectionHelpers;
+import static org.robolectric.Shadows.shadowOf;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.android.controller.ServiceController;
+import org.robolectric.annotation.*;
+import org.robolectric.shadows.ShadowDialog;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=34,application=AppDiagnostics.class,qualifiers="w192dp-h192dp-round")
+@LooperMode(LooperMode.Mode.PAUSED)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class MatchSensorPilotUiTest {
+    private ServiceController<PilotSensorService> sensorController;
+    private ActivityController<MainActivity> controller;private SharedPreferences scores,sensors;private MainActivity app;
+    @Before public void setup(){
+        Application context=RuntimeEnvironment.getApplication();
+        scores=context.getSharedPreferences("squash",0);sensors=context.getSharedPreferences("pilot_match_sensors_v1",0);
+        MatchBook book=new MatchBook(new MatchState("live",3));book.add(0);book.add(1);
+        book.importResult(new MatchResult("past","2026-12-09",1,3,new int[][]{{11,4},{11,7}}));
+        scores.edit().clear().putString("match_book",book.encode()).putBoolean("asked_match_notification",true).commit();
+        sensors.edit().clear().commit();
+        controller=Robolectric.buildActivity(MainActivity.class).setup();
+        app=controller.get();
+    }
+    @After public void cleanup(){if(ShadowDialog.getLatestDialog()!=null)ShadowDialog.getLatestDialog().dismiss();controller.pause().stop().destroy();if(sensorController!=null)sensorController.destroy();}
+    private List<View> views(View root){
+        List<View> result=new ArrayList<>();result.add(root);
+        if(root instanceof ViewGroup){ViewGroup group=(ViewGroup)root;for(int i=0;i<group.getChildCount();i++)result.addAll(views(group.getChildAt(i)));}
+        return result;
+    }
+    private List<View> views(){return views(ShadowDialog.getLatestDialog().getWindow().getDecorView());}
+    private Button button(String label){for(View v:views())if(v instanceof Button&&((Button)v).getText().toString().split("\n")[0].equals(label))return (Button)v;throw new AssertionError("Missing "+label);}
+    private Button vitalSettings(){for(View v:views())if(v instanceof Button&&((Button)v).getText().toString().startsWith("Recording & sensors"))return (Button)v;throw new AssertionError("Missing vital settings");}
+    private String text(){StringBuilder s=new StringBuilder();for(View v:views())if(v instanceof TextView)s.append(((TextView)v).getText()).append('\n');return s.toString();}
+    private void capture(String name){
+        String dir=System.getenv("PILOT_CAPTURE_DIR");if(dir==null)return;
+        try{
+            View root=ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            int size=Math.round(192*app.getResources().getDisplayMetrics().density);
+            int spec=View.MeasureSpec.makeMeasureSpec(size,View.MeasureSpec.EXACTLY);
+            root.measure(spec,spec);root.layout(0,0,size,size);
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888);
+            root.draw(new android.graphics.Canvas(image));
+            try(java.io.OutputStream file=new java.io.FileOutputStream(new java.io.File(dir,name+".png"))){
+                assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,file));
+            }
+        }catch(java.io.IOException e){throw new AssertionError(e);}
+    }
+    @Test public void readyMatchCanSkipVitalsWithoutDisablingTheNextMatch(){
+        SensorService service=new SensorService();
+        MatchSensorPilot recorder=installFake(service);
+        String id="unstarted-match";
+        MatchBook clean=new MatchBook(new MatchState(id,3));
+        ReflectionHelpers.setField(app,"book",clean);
+        scores.edit().putString("match_book",clean.encode()).putString("match_ready_id",id).apply();
+        app.showMatchControls();
+        button("Vitals for this match · On").performClick();
+        assertNotNull(button("Vitals for this match · Off"));
+        assertTrue(recorder.disabledFor(id));
+        assertTrue(recorder.enabled());
+        assertFalse(recorder.disabledFor("another-match"));
+        button("Vitals").performClick();
+        assertTrue(text().contains("Off for this match."));
+        assertFalse(text().contains("Start sensor measurement"));
+        app.showMatchControls();
+        button("Start match").performClick();
+        deliverSensorService();
+        assertEquals(0,service.starts);
+        app.showMatchControls();
+        assertFalse(text().contains("Vitals for this match · Off"));
+    }
+    @Test public void noPerMatchControlWhenVitalsAreDisabledGlobally(){
+        String id="ready";
+        MatchBook clean=new MatchBook(new MatchState(id,3));
+        ReflectionHelpers.setField(app,"book",clean);
+        scores.edit().putString("match_book",clean.encode()).putString("match_ready_id",id).apply();
+        app.showMatchControls();
+        assertFalse(text().contains("Vitals for this match ·"));
+    }
+    @Test public void actualCurrentMatchEntryIsExplicitAndDeniedPermissionDoesNotChangeScore(){
+        app.action(TouchTargets.MENU);button("Settings").performClick();vitalSettings().performClick();
+        assertNotNull(button("Measurement: Off"));button("Measurement: Off").performClick();
+        assertNotNull(button("Heart rate: On"));assertNotNull(button("Steps: On"));
+        app.action(TouchTargets.MENU);button("Current match").performClick();
+        String score=scores.getString("match_book","");
+        button("Vitals").performClick();
+        assertTrue(text().contains("Starts with the match when enabled"));
+        assertFalse(sensors.contains("live"));
+        capture("pilot-opt-in-simulated-192dp");
+        button("Start sensor measurement").performClick();
+        assertTrue(text().contains("No sensor permission"));
+        assertEquals(score,scores.getString("match_book",""));
+        assertFalse(sensors.contains("live"));
+    }
+    @Test public void resultEntryShowsMeasuredSummaryAndErasablePrivateHistory(){
+        sensors.edit().putString("past","squash;9;true;8:130:145:111:209:6:8:115000:127.2;0=4:120:133:111:-1:2:4:59000").commit();
+        app.action(TouchTargets.MENU);button("Results (1)").performClick();
+        for(View v:views())if(v.isClickable()&&v.getContentDescription()!=null&&v.getContentDescription().toString().contains("Open match result.")){v.performClick();break;}
+        button("Vitals for this match").performClick();
+        assertTrue(text().contains("111 / 130 / 145 bpm"));assertTrue(text().contains("6/8"));
+        assertTrue(text().contains("209 Steps"));assertTrue(text().contains("Estimated total energy: 127 kcal"));assertTrue(text().contains("Not enough reliable pulse data"));
+        assertTrue(text().contains("Relative match intensity"));
+        capture("pilot-result-summary-fixture-192dp");
+        app.action(TouchTargets.MENU);button("Settings").performClick();vitalSettings().performClick();
+        button("Delete all sensor summaries").performClick();button("Delete").performClick();
+        assertTrue(sensors.getAll().isEmpty());assertNotNull(MatchBook.decode(scores.getString("match_book","")).result("past"));
+    }
+    private static final class SensorService {
+        int status=ExerciseTrackedStatus.NO_EXERCISE_IN_PROGRESS, starts, ends;
+        ExerciseConfig config;ExerciseUpdateCallback callback;boolean noCapabilitiesResponse;
+        java.util.Set<DataType<?,?>> supported=Collections.singleton(DataType.HEART_RATE_BPM);
+        final ExerciseClient client=(ExerciseClient)Proxy.newProxyInstance(ExerciseClient.class.getClassLoader(),new Class<?>[]{ExerciseClient.class},(proxy,method,args)->{
+            switch(method.getName()){
+                case "getCapabilitiesAsync":if(noCapabilitiesResponse)return SettableFuture.create();return Futures.immediateFuture(new ExerciseCapabilities(Collections.singletonMap(ExerciseType.SQUASH,
+                    new ExerciseTypeCapabilities(supported,Collections.emptyMap(),Collections.emptyMap(),false))));
+                case "setUpdateCallback":callback=(ExerciseUpdateCallback)args[1];((Executor)args[0]).execute(callback::onRegistered);return null;
+                case "getCurrentExerciseInfoAsync":return Futures.immediateFuture(new ExerciseInfo(status,ExerciseType.SQUASH));
+                case "startExerciseAsync":starts++;config=(ExerciseConfig)args[0];return Futures.immediateFuture(null);
+                case "pauseExerciseAsync":case "resumeExerciseAsync":return Futures.immediateFuture(null);
+                case "endExerciseAsync":ends++;return Futures.immediateFuture(null);
+                case "clearUpdateCallbackAsync":return Futures.immediateFuture(null);
+                default:throw new AssertionError(method.getName());
+            }
+        });
+    }
+    private MatchSensorPilot installFake(SensorService service){
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.BODY_SENSORS");
+        return installWithoutGrant(service);
+    }
+    private MatchSensorPilot installWithoutGrant(SensorService service){
+        MatchSensorPilot pilot=new MatchSensorPilot(app,()->{},()->service.client);
+        pilot.enabled(true);
+        Runnable observer=ReflectionHelpers.getField(app,"sensorObserver");
+        MatchSensorPilot previous=ReflectionHelpers.getField(app,"matchSensors");
+        previous.removeObserver(observer);
+        ((AppDiagnostics)RuntimeEnvironment.getApplication()).installMatchSensors(pilot);
+        ReflectionHelpers.setField(app,"matchSensors",pilot);
+        pilot.addObserver(observer);
+        return pilot;
+    }
+    private void startSensorThroughMenu(){
+        app.action(TouchTargets.MENU);button("Current match").performClick();
+        button("Vitals").performClick();button("Start sensor measurement").performClick();
+        deliverSensorService();
+    }
+    private void deliverSensorService(){
+        Intent intent;
+        while((intent=shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService())!=null){
+            if(intent.getComponent()!=null&&intent.getComponent().getClassName().equals(PilotSensorService.class.getName())){
+                if(sensorController==null)sensorController=Robolectric.buildService(PilotSensorService.class).create();
+                sensorController.get().onStartCommand(intent,0,1);
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+    @Test public void playerMeExposesNameAndLastTenVitals(){
+        app.action(TouchTargets.MENU);button("Players").performClick();
+        for(View v:views())if(v instanceof Button&&((Button)v).getText().toString().startsWith("Me · ")){v.performClick();break;}
+        assertTrue(text().contains("Your last 10 completed matches"));
+        assertTrue(text().contains("Your name: "));
+        capture("pilot-my-vitals-simulated-192dp");
+    }
+    @Test public void explicitMatchStartArmsRecordingAutomatically(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        app.action(TouchTargets.MENU);button("Current match").performClick();
+        assertEquals(0,service.starts);button("Resume match").performClick();
+        deliverSensorService();
+        assertEquals(1,service.starts);assertTrue(pilot.isRecording("live"));
+        assertTrue(pilot.liveStartedAt("live")>0);
+    }
+    @Test public void rawStepCounterCountsOnlyDeltasWithinActiveWindow(){
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.ACTIVITY_RECOGNITION");
+        android.hardware.SensorManager manager=app.getSystemService(android.hardware.SensorManager.class);
+        android.hardware.Sensor hardware=org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_STEP_COUNTER);
+        shadowOf(manager).addSensor(hardware);
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        pilot.wantHeart(false);startSensorThroughMenu();
+        assertTrue(pilot.isRecording("live"));assertEquals(0,service.starts);
+        rawStep(hardware,pilot,3500);assertEquals(-1,pilot.liveSummary("live").steps);
+        rawStep(hardware,pilot,3507);assertEquals(7,pilot.liveSummary("live").steps);
+        MatchState match=new MatchState("live",3);
+        pilot.matchChanged(match,true,true);assertFalse(pilot.isRecording("live"));
+        pilot.matchChanged(match,true,false);assertTrue(pilot.isRecording("live"));
+        rawStep(hardware,pilot,3745);assertEquals(7,pilot.liveSummary("live").steps);
+        rawStep(hardware,pilot,3748);assertEquals(10,pilot.liveSummary("live").steps);
+        assertEquals(0,service.ends);
+    }
+    private void rawStep(android.hardware.Sensor hardware,MatchSensorPilot pilot,float count){
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2));
+        android.hardware.SensorEvent event=org.robolectric.shadows.ShadowSensorManager.createSensorEvent(1,android.hardware.Sensor.TYPE_STEP_COUNTER);
+        event.sensor=hardware;event.timestamp=SystemClock.elapsedRealtimeNanos();event.values[0]=count;
+        android.hardware.SensorEventListener listener=ReflectionHelpers.getField(pilot,"counterListener");
+        assertNotNull(listener);listener.onSensorChanged(event);
+    }
+    @Test public void activeExternalWorkoutIsNeverStartedOver(){
+        SensorService service=new SensorService();service.status=ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS;
+        MatchSensorPilot pilot=installFake(service);startSensorThroughMenu();
+        assertEquals(0,service.starts);assertEquals(0,service.ends);
+        assertTrue(pilot.message().contains("A workout is already active"));
+    }
+    @Test public void ambientAndActivityPausePreserveServiceCaptureUntilExplicitStop(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();
+        assertEquals(1,service.starts);assertTrue(pilot.isActive("live"));
+        assertNotNull(sensorController);
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,sensorController.get().getForegroundServiceType());
+        Notification foreground=shadowOf(sensorController.get()).getLastForegroundNotification();
+        assertNotNull(foreground);assertTrue((foreground.flags&Notification.FLAG_ONGOING_EVENT)!=0);
+        assertTrue(foreground.actions.length>0);
+        assertEquals(Collections.singleton(DataType.HEART_RATE_BPM),service.config.getDataTypes());
+        assertFalse(service.config.isGpsEnabled());
+        app.action(TouchTargets.MENU);button("Current match").performClick();
+        assertTrue(text().contains("waiting for heart rate"));
+        capture("pilot-current-match-simulated-192dp");
+        assertEquals(0,service.ends);
+        ReflectionHelpers.setField(app,"ambient",true); // A dimmed watch must not stop the exercise.
+        ReflectionHelpers.callInstanceMethod(app,"updateDisplay");
+        controller.pause().stop();shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(pilot.isActive("live"));assertEquals(0,service.ends);
+        controller.restart().start().resume();shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1,service.starts);assertEquals(0,service.ends);
+        sensorController.get().onStartCommand(PilotSensorService.end(app,"live"),0,2);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(pilot.isActive("live"));assertEquals(1,service.ends);
+    }
+    private void data(SensorService service,double bpm,ExerciseState state){
+        dataAt(service,bpm,state,Duration.ofMillis(SystemClock.elapsedRealtime()));
+    }
+    private void dataAt(SensorService service,double bpm,ExerciseState state,Duration stamp){
+        SampleDataPoint<Double> point=new SampleDataPoint<>(DataType.HEART_RATE_BPM,bpm,stamp,new Bundle(),null);
+        ExerciseUpdate update=new ExerciseUpdate(new DataPointContainer(Collections.singletonList(point)),Collections.emptySet(),
+          Collections.emptySet(),new ExerciseStateInfo(state,ExerciseEndReason.UNKNOWN),service.config,null,stamp,Instant.now(),stamp);
+        service.callback.onExerciseUpdateReceived(update);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+    @Test public void actualSetTransitionsAndUndoNeverDuplicateSensorSplits(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();
+        MatchState match=new MatchState("live",3);
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+        Duration same=Duration.ofMillis(SystemClock.elapsedRealtime());
+        dataAt(service,100,ExerciseState.ACTIVE,same);
+        dataAt(service,100,ExerciseState.ACTIVE,same); // repeated delivery, same timestamp
+        for(int i=0;i<11;i++)assertTrue(match.add(0));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));pilot.matchChanged(match,true,false);
+        data(service,0,ExerciseState.USER_PAUSED); // No valid pulse; only an acknowledgement.
+        assertTrue(match.undo());pilot.matchChanged(match,true,false);
+        data(service,0,ExerciseState.ACTIVE);
+        assertTrue(match.add(0));pilot.matchChanged(match,true,false);
+        data(service,0,ExerciseState.USER_PAUSED);
+        assertTrue(match.nextGame());
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));pilot.matchChanged(match,true,false);
+        data(service,0,ExerciseState.ACTIVE);
+        assertTrue(pilot.isRecording("live"));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));data(service,135,ExerciseState.ACTIVE);
+        for(int i=0;i<11;i++)assertTrue(match.add(0));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));pilot.matchChanged(match,true,false);
+        MatchSensorPilot.Report result=pilot.report("live");
+        assertNotNull(result);assertEquals(2,result.totals.samples);
+        assertEquals(1,result.sets.size());assertEquals(135,result.sets.get(1).average);
+    }
+    @Test public void baselineExcludesTheCurrentLaterAndDifferentSportSessions(){
+        for(int i=1;i<=5;i++)sensors.edit().putString("earlier-"+i,"squash;"+i+";true;8:"+(110+i)+":160:102:-1:6:8:115000").apply();
+        sensors.edit().putString("foreign","tennis;2;true;8:150:160:102:-1:6:8:115000")
+            .putString("later","squash;11;true;8:180:200:102:-1:6:8:115000")
+            .putString("past","squash;9;true;8:155:160:102:-1:6:8:115000").apply();
+        MatchSensorPilot pilot=ReflectionHelpers.getField(app,"matchSensors");
+        assertArrayEquals(new int[]{111,115,5},pilot.baseline("past","squash"));
+    }
+    @Test public void masterAndIndependentSensorSelectionsAreBlockingOnlyForSensors(){
+        app.action(TouchTargets.MENU);button("Settings").performClick();vitalSettings().performClick();
+        assertNotNull(button("Measurement: Off"));button("Measurement: Off").performClick();
+        button("Heart rate: On").performClick();button("Steps: On").performClick();
+        assertNotNull(button("Heart rate: Off"));assertNotNull(button("Steps: Off"));
+        assertTrue(text().contains("Choose at least one sensor"));
+        app.action(TouchTargets.MENU);button("Current match").performClick();button("Vitals").performClick();
+        assertTrue(text().contains("Enable measurement and choose a sensor"));
+        assertThrows(AssertionError.class,()->button("Start sensor measurement"));
+    }
+    @Test public void masterOffStopsMeasurementAndDoesNotDeleteLocalHistory(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();assertTrue(pilot.isActive("live"));
+        sensors.edit().putString("past","squash;9;true;8:130:145:111:209:6:8:115000").apply();
+        pilot.enabled(false);shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(pilot.enabled());assertFalse(pilot.isActive("live"));assertEquals(1,service.ends);
+        assertNotNull(pilot.report("past"));
+    }
+    @Test public void calorieOnlyUsesPhysicalActivityPermissionAndNoHeartOrSteps(){
+        SensorService service=new SensorService();service.supported=Collections.singleton(DataType.CALORIES_TOTAL);
+        MatchSensorPilot pilot=installWithoutGrant(service);pilot.wantHeart(false);pilot.wantSteps(false);
+        assertFalse(pilot.wantCalories());
+        app.action(TouchTargets.MENU);button("Settings").performClick();vitalSettings().performClick();
+        button("Calorie estimate: Off").performClick();
+        assertArrayEquals(new String[]{"android.permission.ACTIVITY_RECOGNITION"},pilot.permissions());
+        startSensorThroughMenu();
+        assertEquals(0,service.starts);assertTrue(pilot.message().contains("Allow physical activity"));
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.ACTIVITY_RECOGNITION");
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions("android.permission.POST_NOTIFICATIONS","android.permission.BODY_SENSORS");
+        startSensorThroughMenu();assertEquals(1,service.starts);
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,sensorController.get().getForegroundServiceType());
+        assertEquals(Collections.singleton(DataType.CALORIES_TOTAL),service.config.getDataTypes());
+        assertFalse(service.config.isGpsEnabled());
+        assertEquals(-1,pilot.liveCalories("live"),0);
+        Instant start=Instant.ofEpochMilli(System.currentTimeMillis());
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2));
+        Instant now=Instant.ofEpochMilli(System.currentTimeMillis());
+        CumulativeDataPoint<Double> total=new CumulativeDataPoint<>(DataType.CALORIES_TOTAL,24.5,start,now);
+        Duration stamp=Duration.ofMillis(SystemClock.elapsedRealtime());
+        service.callback.onExerciseUpdateReceived(new ExerciseUpdate(new DataPointContainer(Collections.singletonList(total)),Collections.emptySet(),
+          Collections.emptySet(),new ExerciseStateInfo(ExerciseState.ACTIVE,ExerciseEndReason.UNKNOWN),service.config,null,stamp,now,stamp));
+        assertEquals(24.5,pilot.liveCalories("live"),0.01);
+        pilot.stop(true);assertEquals(24.5,pilot.report("live").totals.calories,0.01);
+        assertEquals(-2,pilot.report("live").sets.get(0).calories,0);
+        assertEquals(-1,pilot.report("live").totals.steps);
+    }
+    @Test public void unadvertisedCaloriesFailClosedAndDoNotRequestOtherMetrics(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installWithoutGrant(service);
+        pilot.wantHeart(false);pilot.wantSteps(false);pilot.wantCalories(true);
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.ACTIVITY_RECOGNITION");
+        startSensorThroughMenu();
+        assertEquals(0,service.starts);assertTrue(pilot.message().contains("Calorie estimates are unavailable"));
+    }
+    @Test public void changedMatchOrPermissionEndsOwnedCaptureAndNeverStartsAnother(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();assertTrue(pilot.isActive("live"));
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions("android.permission.BODY_SENSORS");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+        assertEquals(1,service.ends);assertEquals(1,service.starts);assertFalse(pilot.isActive("live"));
+        assertTrue(pilot.message().contains("permission changed"));
+    }
+    @Test public void processRecreationDeliveryWithoutVisibleOptInCannotStartCapture(){
+        SensorService service=new SensorService();installFake(service);
+        sensorController=Robolectric.buildService(PilotSensorService.class).create();
+        sensorController.get().onStartCommand(PilotSensorService.begin(app,"live"),0,1);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0,service.starts);assertEquals(0,service.ends);
+    }
+    @Test public void explicitMatchPauseSuspendsSensorsAndKeepsScoringState(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();assertTrue(pilot.isActive("live"));
+        app.action(TouchTargets.MENU);button("Current match").performClick();button("Resume match").performClick();
+        app.action(TouchTargets.MENU);button("Current match").performClick();button("Pause match").performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(pilot.isActive("live"));assertFalse(pilot.isRecording("live"));assertEquals(0,service.ends);
+        assertTrue(scores.getBoolean("match_paused",false));
+        assertEquals(1,MatchBook.decode(scores.getString("match_book","")).current().game().blue());
+    }
+    @Test public void stepsOnlyStartsWithoutHeartRateOrNotificationsAndStopsOnReplacement(){
+        SensorService service=new SensorService();service.supported=Collections.singleton(DataType.STEPS_TOTAL);
+        MatchSensorPilot pilot=installWithoutGrant(service);
+        pilot.wantHeart(false);pilot.wantSteps(true);
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.ACTIVITY_RECOGNITION");
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions("android.permission.BODY_SENSORS","android.permission.POST_NOTIFICATIONS");
+        startSensorThroughMenu();
+        assertTrue(pilot.isActive("live"));
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,sensorController.get().getForegroundServiceType());
+        assertEquals(Collections.singleton(DataType.STEPS_TOTAL),service.config.getDataTypes());
+        app.action(TouchTargets.NEW);button("Create match").performClick();button("Replace & create match").performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(pilot.isActive("live"));assertEquals(1,service.ends);assertEquals(1,service.starts);
+    }
+    @Test public void nonresponsiveHealthStartIsBoundedAndNeverRetries(){
+        SensorService service=new SensorService();service.noCapabilitiesResponse=true;
+        MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();assertTrue(pilot.isBusy());assertEquals(0,service.starts);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        assertFalse(pilot.isBusy());assertEquals(0,service.starts);
+        assertTrue(pilot.message().contains("did not confirm"));
+        assertTrue(shadowOf(sensorController.get()).isStoppedBySelf());
+    }
+}

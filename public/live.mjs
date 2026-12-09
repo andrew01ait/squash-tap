@@ -1,9 +1,10 @@
+import {freshLiveIntensity} from './vitals-data.mjs?v=1';
 import {open} from './interchange.mjs?v=0.16.1';
 import {sportName, sportMarkup} from './sports.mjs?v=0.16.3';
 import {livePeriodComplete,validateLive} from './live-data.mjs?v=2';
 import {language, mountLanguage} from './locale.mjs';
 import {bindPageCopy} from './page-copy.mjs';
-import {label, liveCopy, scoreRules, audienceNames} from './live-copy.mjs?v=0.18.1';
+import {label, liveCopy, scoreRules, audienceNames} from './live-copy.mjs?v=3';
 import {renderScorecard,scoreValue} from './match-sheet.mjs?v=2';
 
 const $ = id => document.getElementById(id);
@@ -15,6 +16,7 @@ const historyFields = ['history-name-0','history-name-1','history-balance','hist
 let timer, expiryTimer, controller, fetching = false, closed, last, updated = 0, expiresAt = 0;
 let statusKey = 'Open an audience link shared from a watch.';
 let statusError = false;
+let intensityTimer, freshConnection = false;
 
 function status(key, error = false) {
   statusKey = key;
@@ -24,7 +26,26 @@ function status(key, error = false) {
   $('connection').classList.toggle('error', error);
 }
 
+function clearIntensity() {
+  clearTimeout(intensityTimer);
+  const el = $('live-intensity');
+  el.hidden = true;
+  el.replaceChildren();
+}
+function renderIntensity(d) {
+  const hint = freshConnection && !document.hidden && freshLiveIntensity(d);
+  if (!hint) { clearIntensity(); return; }
+  const el = $('live-intensity');
+  const message = label({below:'Scorer effort · below usual',typical:'Scorer effort · usual',above:'Scorer effort · above usual'}[hint.level]);
+  if (el.textContent !== message) el.textContent = message;
+  el.hidden = false;
+  clearTimeout(intensityTimer);
+  intensityTimer = setTimeout(clearIntensity, Math.max(0, hint.expiresAtMs - Date.now()));
+}
+
 function showEnded(title, detail) {
+  freshConnection = false;
+  clearIntensity();
   closed = {title, detail};
   clearTimeout(timer);
   clearTimeout(expiryTimer);
@@ -149,6 +170,7 @@ function render(d) {
   $('freshness').textContent = label('Last score update {0}. Updates arrive after a rally or match action.', clock(updated, true));
   $('expires').textContent = final ? label('Final result available until {0} · {1} min remaining',clock(expiresAt),minutesLeft()) : '';
   renderHistory(d, names);
+  renderIntensity(d);
 }
 
 function renderLanguage() {
@@ -196,9 +218,12 @@ async function poll() {
     expiresAt = data.expiresAt;
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    freshConnection = true;
     render(score);
     status(score.phase === 'finished' ? 'Match finished · final result' : 'Connected · following this match');
   } catch {
+    freshConnection = false;
+    clearIntensity();
     if (!document.hidden && !closed) status(last ? 'Connection interrupted · showing the last received score' : 'Could not connect · retrying shortly', true);
   } finally {
     clearTimeout(timeout);
@@ -210,11 +235,20 @@ async function poll() {
 
 document.addEventListener('visibilitychange', () => {
   clearTimeout(timer);
-  if (document.hidden) controller?.abort();
+  if (document.hidden) {
+    freshConnection = false;
+    clearIntensity();
+    controller?.abort();
+  }
   else if (!closed && expiresAt && Date.now() >= expiresAt) expire();
   else poll();
 });
 window.addEventListener('online', poll);
+window.addEventListener('offline', () => {
+  freshConnection = false;
+  clearIntensity();
+  controller?.abort();
+});
 $('palette').addEventListener('change', () => { document.body.dataset.palette = $('palette').value; });
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(location.href); status('Audience link copied'); }

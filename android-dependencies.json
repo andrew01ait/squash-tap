@@ -1,5 +1,6 @@
 {
   "roots": [
+    "androidx.health:health-services-client:1.0.0",
     "androidx.wear:wear-ongoing:1.1.0",
     "androidx.wear:wear:1.3.0",
     "com.google.zxing:core:3.5.3",
@@ -79,6 +80,13 @@
       "sha256": "0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e"
     },
     {
+      "group": "androidx.concurrent",
+      "name": "concurrent-futures-ktx",
+      "version": "1.1.0",
+      "type": "jar",
+      "sha256": "1968bf52039e38636aa6f114cd17d7256919d1e8997417716fef9d1da1f24d85"
+    },
+    {
       "group": "androidx.core",
       "name": "core",
       "version": "1.7.0",
@@ -88,9 +96,9 @@
     {
       "group": "androidx.core",
       "name": "core-ktx",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "type": "aar",
-      "sha256": "71ef02cee7eba1e905a7f37f313b50ba8a3bee0ec59a0f876d5a78860e1de963"
+      "sha256": "0d4d007dc81277cd05502a2596044ed2cc55e41501dd1e7f6881200640dc12c0"
     },
     {
       "group": "androidx.cursoradapter",
@@ -133,6 +141,13 @@
       "version": "1.2.4",
       "type": "aar",
       "sha256": "1dc194942574302bf35dae7b81b82273505ec2d38f81d9258ad5c0448daddd82"
+    },
+    {
+      "group": "androidx.health",
+      "name": "health-services-client",
+      "version": "1.0.0",
+      "type": "aar",
+      "sha256": "2bb401445b2a621cf85e651e85d38117fe0076cf073e4f2cc97c5e27fe961b53"
     },
     {
       "group": "androidx.interpolator",
@@ -345,11 +360,53 @@
       "sha256": "7e9297a3436e39be1fe793fc95b269a97c3407006292b3e4edf6e9fcb1f14919"
     },
     {
+      "group": "com.google.code.findbugs",
+      "name": "jsr305",
+      "version": "3.0.2",
+      "type": "jar",
+      "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+    },
+    {
+      "group": "com.google.errorprone",
+      "name": "error_prone_annotations",
+      "version": "2.11.0",
+      "type": "jar",
+      "sha256": "721cb91842b46fa056847d104d5225c8b8e1e8b62263b993051e1e5a0137b7ec"
+    },
+    {
+      "group": "com.google.guava",
+      "name": "failureaccess",
+      "version": "1.0.1",
+      "type": "jar",
+      "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
+    },
+    {
+      "group": "com.google.guava",
+      "name": "guava",
+      "version": "31.1-android",
+      "type": "jar",
+      "sha256": "32ac2ed709d96d278b5d2e3e5cea178fa4939939c525fb647532f013308db309"
+    },
+    {
       "group": "com.google.guava",
       "name": "listenablefuture",
-      "version": "1.0",
+      "version": "9999.0-empty-to-avoid-conflict-with-guava",
       "type": "jar",
-      "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+      "sha256": "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+    },
+    {
+      "group": "com.google.j2objc",
+      "name": "j2objc-annotations",
+      "version": "1.3",
+      "type": "jar",
+      "sha256": "21af30c92267bd6122c0e0b4d20cccb6641a37eaf956c6540ec471d584e64a7b"
+    },
+    {
+      "group": "com.google.protobuf",
+      "name": "protobuf-javalite",
+      "version": "3.21.8",
+      "type": "jar",
+      "sha256": "975264c135636b41187daa68b6c07592c277933448d012229384e2af4c4272e5"
     },
     {
       "group": "com.google.zxing",
@@ -357,6 +414,13 @@
       "version": "3.5.3",
       "type": "jar",
       "sha256": "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
+    },
+    {
+      "group": "org.checkerframework",
+      "name": "checker-qual",
+      "version": "3.12.0",
+      "type": "jar",
+      "sha256": "ff10785ac2a357ec5de9c293cb982a2cbb605c0309ea4cc1cb9b9bc6dbe7f3cb"
     },
     {
       "group": "org.jetbrains",
@@ -399,6 +463,13 @@
       "version": "1.7.1",
       "type": "jar",
       "sha256": "107313760c18f8da174e8d8103504a468e806e88f7b55a84bd1c0eaeea118e9a"
+    },
+    {
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core",
+      "version": "1.6.4",
+      "type": "jar",
+      "sha256": "778851e73851b502e8366434bc9ec58371431890fb12b89e7edbf1732962c030"
     },
     {
       "group": "org.jetbrains.kotlinx",

@@ -50,7 +50,7 @@ def main():
     names = ('SharedResult','HeadToHead','ScorePalette','BackupArchive','MatchPresets','MatchReminders','PickleballGame',
              'ServiceOrder','MatchFormat','ScoreState','TouchTargets','UpdatePolicy','VerifiedDownload',
              'MatchState','MatchResult','MatchNotes','MatchStatistics','ManualMatchEntry','MatchBook','MatchDisplayPolicy',
-             'DiagnosticTransfer','OpponentDirectory','ResultFilter','MatchCsv','TransferCrypto')
+             'DiagnosticTransfer','OpponentDirectory','ResultFilter','MatchCsv','TransferCrypto','MatchSensorSummary','PilotVitalProfile')
     core = [ROOT / 'android/src/at/andrew/squashtap' / (name + '.java') for name in names]
     tests = sorted((ROOT / 'android/test').rglob('*Test.java'))
     cp = os.pathsep.join(str(ROOT / '.local/android-sdk' / name) for name in ('junit.jar','hamcrest-core.jar'))

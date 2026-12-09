@@ -1,6 +1,6 @@
 # Keep Score
 
-A standalone, offline racket-sport scorekeeper for Wear OS. Current watch release: **v0.23.19**, Android version code **62**. No account is required; scores and saved history live on the watch.
+A standalone, offline racket-sport scorekeeper for Wear OS. Current watch release: **v0.23.20**, Android version code **64**. No account is required; scores and saved history live on the watch.
 
 [**Keep Score website and watch app download**](https://squash-tap-andrew.endruuu.chatgpt.site/) · [Source for this release](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip) · [GitHub](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
 

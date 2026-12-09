@@ -1,5 +1,12 @@
 # Releases
 
+## v0.23.20 · direct APK code 64 · Play candidate 0.23.20-play.1 / code 65
+
+- **Watch → Settings → Vitals:** Optional match recording for heart rate, steps, estimated distance and energy where the watch supplies the data. A prepared match can opt out before its first start without changing the general setting. Recording pauses during breaks and ends when play is finished or cancelled.
+- See timelines and period summaries in Results, and a personal reference in Players → Me. Relative intensity uses only sufficiently complete, comparable recordings; unavailable values are not estimated from other sensors.
+- **Phone journal → Statistics → Vitals:** When separately authorized on the watch, selected match summaries appear in the existing journal. Raw measurement traces remain local. The audience can optionally see a short-lived personal effort level, never numerical readings; that choice defaults off for each stream.
+- Landing page and privacy policy explain how vitals work and what is shared. Pilot storage is separate and is not copied into the regular edition.
+
 ## Web journal · 2026-12-09 · Recent activity and matchups
 
 - Results adds a match-volume panel for the last four rolling weeks that follows the current result filters.

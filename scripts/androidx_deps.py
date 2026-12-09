@@ -25,11 +25,12 @@ def version_key(value):
 
 def resolve():
     CACHE.mkdir(parents=True,exist_ok=True)
-    queue=[('androidx.wear','wear-ongoing','1.1.0','aar'),('androidx.wear','wear','1.3.0','aar'),('com.google.zxing','core','3.5.3','jar'),('androidx.wear.tiles','tiles','1.2.0','aar'),('androidx.wear.watchface','watchface-complications-data-source','1.2.1','aar'),('org.jetbrains.kotlin','kotlin-stdlib','1.8.22','jar')]
+    queue=[('androidx.health','health-services-client','1.0.0','aar'),('androidx.wear','wear-ongoing','1.1.0','aar'),('androidx.wear','wear','1.3.0','aar'),('com.google.zxing','core','3.5.3','jar'),('androidx.wear.tiles','tiles','1.2.0','aar'),('androidx.wear.watchface','watchface-complications-data-source','1.2.1','aar'),('org.jetbrains.kotlin','kotlin-stdlib','1.8.22','jar')]
     selected={};properties={}
     while queue:
         group,name,version,kind=queue.pop(0)
         version=version.strip('[]()').split(',')[0]
+        if group=='com.google.guava' and name=='listenablefuture':version='9999.0-empty-to-avoid-conflict-with-guava'
         key=group+':'+name
         if key in selected and version_key(selected[key]['version'])>=version_key(version):continue
         if len(selected)>120:raise RuntimeError('Unexpected dependency graph size')
@@ -57,6 +58,10 @@ def resolve():
             if dep.findtext('m:scope',default='compile',namespaces=NS) not in ('compile','runtime'):continue
             dg=dep.findtext('m:groupId',namespaces=NS);dn=dep.findtext('m:artifactId',namespaces=NS);dv=value(dep.findtext('m:version',namespaces=NS));dt=dep.findtext('m:type',default='jar',namespaces=NS)
             if dv is None and dg=='org.jetbrains.kotlin' and dn=='kotlin-stdlib':dv='1.8.22' # explicit project root
+            if dv is None and parent is not None:
+                for managed in parent_pom.findall('m:dependencyManagement/m:dependencies/m:dependency',NS):
+                    if (managed.findtext('m:groupId',namespaces=NS),managed.findtext('m:artifactId',namespaces=NS))==(dg,dn):
+                        dv=value(managed.findtext('m:version',namespaces=NS));break
             if dv is None:
                 # Some Google Maven POMs intentionally omit Kotlin versions and
                 # publish the authoritative constraint in Gradle module metadata.
@@ -71,7 +76,7 @@ def resolve():
                 if not constraints:raise RuntimeError('Dependency version missing from POM/module: '+dg+':'+dn)
                 dv=max(constraints,key=version_key)
             queue.append((dg,dn,dv,dt))
-    lock={'roots':['androidx.wear:wear-ongoing:1.1.0','androidx.wear:wear:1.3.0','com.google.zxing:core:3.5.3','androidx.wear.tiles:tiles:1.2.0','androidx.wear.watchface:watchface-complications-data-source:1.2.1','org.jetbrains.kotlin:kotlin-stdlib:1.8.22'],'artifacts':sorted(selected.values(),key=lambda x:(x['group'],x['name']))}
+    lock={'roots':['androidx.health:health-services-client:1.0.0','androidx.wear:wear-ongoing:1.1.0','androidx.wear:wear:1.3.0','com.google.zxing:core:3.5.3','androidx.wear.tiles:tiles:1.2.0','androidx.wear.watchface:watchface-complications-data-source:1.2.1','org.jetbrains.kotlin:kotlin-stdlib:1.8.22'],'artifacts':sorted(selected.values(),key=lambda x:(x['group'],x['name']))}
     (ROOT/'android-dependencies.json').write_text(json.dumps(lock,indent=2)+'\n')
     print('Pinned',len(selected),'runtime artifacts.',flush=True)
 

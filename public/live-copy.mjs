@@ -2,6 +2,10 @@ import {t} from './locale.mjs';
 import {rowRules} from './sports.mjs?v=0.16.3';
 
 export const liveCopy = {
+  "Scorer effort · below usual": ["Belastung der zählenden Person · unter dem üblichen Niveau","Effort de la personne qui compte · sous le niveau habituel","Esfuerzo de quien puntúa · por debajo de lo habitual"],
+  "Scorer effort · usual": ["Belastung der zählenden Person · im üblichen Bereich","Effort de la personne qui compte · niveau habituel","Esfuerzo de quien puntúa · en el rango habitual"],
+  "Scorer effort · above usual": ["Belastung der zählenden Person · über dem üblichen Niveau","Effort de la personne qui compte · au-dessus du niveau habituel","Esfuerzo de quien puntúa · por encima de lo habitual"],
+  "If enabled by the person scoring, this link can show their current intensity relative to their own usual level. No individual measurements are shown.": ["Wenn die zählende Person es freigibt, zeigt dieser Link ihre aktuelle Belastung im Vergleich zum persönlichen Normalbereich. Einzelne Messwerte werden nicht angezeigt.","Si la personne qui compte l’autorise, ce lien peut afficher son effort actuel par rapport à son niveau habituel. Aucune mesure individuelle n’est affichée.","Si quien puntúa lo permite, este enlace puede mostrar su esfuerzo actual en relación con su nivel habitual. No se muestran mediciones individuales."],
   "Players": ["Spieler","Joueurs","Jugadores"],
   "Teams": ["Teams","Équipes","Equipos"],
   "Sets": ["Sätze","Sets","Sets"],

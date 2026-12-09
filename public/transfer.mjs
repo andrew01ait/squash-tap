@@ -1,3 +1,5 @@
+import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=1';
+import {vitalsFromSnapshot} from './vitals-data.mjs?v=1';
 import {renderRecentResults} from './journal-recent-results.mjs?v=1';
 import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
 import {renderPeriodInsights} from './insights-period.mjs?v=1';
@@ -32,7 +34,7 @@ let myName='', invalidOwnName=false, current='', changeCurrent=false, editPerson
 const ownerName=()=>myName||tx('Me');
 let notice=['On your watch, open Results → Options → View results on phone, or Players → Edit names on phone. Scan the QR code.'], error=false;
 const originals=new Map(),pendingResults=new Map();
-let originalNotes=new Map(),pointReplays=new Map(),noteMatchId=null;
+let originalNotes=new Map(),pointReplays=new Map(),matchVitals=new Map(),noteMatchId=null;
 const pendingNotes=new Map(),noteDialog=$('notes-editor');
 const noteText=$('notes-text'),noteEvent=$('notes-event'),eventName=$('notes-event-name');
 let recentRanks=new Map();
@@ -267,6 +269,12 @@ function renderResults(reset=true) {
       if(!section.parentNode)actions.before(section);
       try {renderReplay(section,r,replay);} catch {section.remove();}
     }
+    const vitals=pendingResults.has(id)?null:matchVitals.get(id);
+    if(vitals){
+      const section=node('section',undefined,'vitals-slot');
+      renderMatchVitals(section,vitals);
+      actions.before(section);
+    }
     renderMatchNotes(card,actions,id);
     if((pendingResults.has(id)||pendingNotes.has(id))&&!sent)card.querySelector('.match-meta').append(node('span',tx('Staged'),'entry-queued'));
     group.append(card);
@@ -326,6 +334,10 @@ function renderStats(){
   renderInsight('insights-form',renderFormInsights,{...insightOptions,selection:formSelection,onCardsChanged:()=>{dashboard();updateStatsJump();}});
   renderInsight('insights-period',renderPeriodInsights,{rows:filteredRows(saved,{event,eventFor}),
     selection:periodSelection,partial:insightOptions.partial});
+  renderInsight('insights-vitals',renderVitalsInsights,{rows:insightRows,reports:matchVitals,onMatch:id=>showMatches('*','all',id),opponents:row=>{
+    const names=exportNames(row);
+    return [names[5],rowMode(row)==='doubles'?names[35]:null].filter(Boolean).join(' / ');
+  }});
   renderInsight('insights-matchups',renderMatchupInsights,{...insightOptions,selection:matchupSelection});
   renderStatistics({rows:selected,rowsBySport,catalog:directory,selectedSport:sport,scopeCount:contextRows().length,
     includedCount:rows.length,totalResults:snapshot.totalResults+rows.length-originals.size,
@@ -531,7 +543,7 @@ async function api(path,options={}) {
   return response.json();
 }
 function expire(){
-  editor.close();originals.clear();pointReplays.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
+  editor.close();originals.clear();pointReplays.clear();matchVitals.clear();pendingResults.clear();link=null;snapshot=null;catalog=[];rows=[];directory.clear();sportsIndex.clear();opponentIndex.clear();restoreBackup='';restoreDate=null;
   if(noteDialog.open) noteDialog.close();
   originalNotes.clear();pendingNotes.clear();noteMatchId=null;$('notes-form').reset();noteEvent.replaceChildren();
   chartData=null;monthPage=0;
@@ -681,6 +693,8 @@ async function initialize(){
     if(data.expiresAt<=Date.now()){expire();return;}
     originalNotes=notesFromSnapshot(incoming.matchNotes,new Set(matches.map(row=>row[1])));
     try {pointReplays=replaysFromSnapshot(incoming.pointReplay,matches);} catch {pointReplays=new Map();}
+    matchVitals=vitalsFromSnapshot(incoming.matchVitals,matches);
+    delete incoming.matchVitals;
     for(const row of matches)originals.set(row[1],row);
     snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;refreshPlayerIndexes();current=snapshot.currentOpponentId||'';
     myName=snapshot.myName||'';$('my-name').value=myName;$('my-initial').textContent=initials(myName)||'●';

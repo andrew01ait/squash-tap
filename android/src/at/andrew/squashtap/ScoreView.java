@@ -62,6 +62,14 @@ public final class ScoreView extends View {
         setFocusable(true);
         refresh();
     }
+    private boolean recordingPilot;
+    private String pilotMetrics="",pilotNotice="";
+    void pilotRecording(boolean value){pilotDisplay(value,"","");}
+    void pilotDisplay(boolean value,String metrics,String notice){
+        if(recordingPilot!=value||!pilotMetrics.equals(metrics)||!pilotNotice.equals(notice)){
+            recordingPilot=value;pilotMetrics=metrics;pilotNotice=notice;refresh();
+        }
+    }
     public void available(boolean available) { updateAvailable = available; invalidate(); }
     public void opponent(String name){opponentLabel=name==null||name.isEmpty()?tr("OPPONENT"):name;refresh();}
     public void match(MatchState value){match=value;refresh();}
@@ -108,7 +116,7 @@ public final class ScoreView extends View {
             invalidate();return;
         }
         setContentDescription(tr("Keep Score. ")+tr(match.format().name())+". "+(match.format().doubles?ownLabel+tr(" and ")+partnerLabel+" ":ownLabel+" ") + tr(match.game().displayPoint(0))+", "+opponentLabel+" "+tr(match.game().displayPoint(1))
-            +". "+periodAnnouncement()+". "+serviceAnnouncement()+tr(" Bottom left Undo; bottom right ")+(match.nextReady()?tr("Next ")+periodUnit(false).toLowerCase(ui.locale):tr("New match"))+tr(". Top opens the ")+tr(match.format().name())+ui.pick(" menu, including live sharing and the referee."," mit Live-Teilen und Schiedsrichter."," avec le partage en direct et l’arbitrage."," con las opciones de compartir en directo y de arbitraje."));
+            +". "+periodAnnouncement()+". "+serviceAnnouncement()+tr(" Bottom left Undo; bottom right ")+(match.nextReady()?tr("Next ")+periodUnit(false).toLowerCase(ui.locale):tr("New match"))+tr(". Top opens the ")+tr(match.format().name())+ui.pick(" menu, including live sharing and the referee."," mit Live-Teilen und Schiedsrichter."," avec le partage en direct et l’arbitrage."," con las opciones de compartir en directo y de arbitraje.")+(recordingPilot?". "+tr("Recording match sensors."):"")+(pilotMetrics.isEmpty()?"":". "+pilotMetrics)+(pilotNotice.isEmpty()?"":". "+pilotNotice));
         invalidate();
     }
     @Override protected void onDraw(Canvas canvas) {
@@ -145,7 +153,13 @@ public final class ScoreView extends View {
             return;
         }
         if(!reminder.isEmpty())status=tr(reminder);
-        fittedText(canvas,status,w*.5f,statusCenter,s*.041f,w*.84f,statusHeight,
+        else if(!match.complete()&&!paused&&!pilotNotice.isEmpty())status=pilotNotice;
+        else if(sessionActive&&recordingPilot&&state.winner()==ScoreState.NONE&&state.gameBall()==-1&&!pilotMetrics.isEmpty()&&!match.complete())
+            status=pilotMetrics;
+        if(recordingPilot&&!match.complete()){
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xffa4d6db);canvas.drawCircle(w*.13f,statusCenter,dp(3),paint);
+        }
+        fittedText(canvas,status,w*.5f,statusCenter,s*.041f,w*(recordingPilot?.66f:.84f),statusHeight,
             palette.id.equals("sunlight")?Color.WHITE:state.winner() == ScoreState.NONE ? 0xffa7b6c9 : 0xffd1f5df, true);
         button(canvas,buttonLeft,top,undo.right,bottom,tr("UNDO"),TouchTargets.UNDO,match.hasPoints()||match.retired(),s);
         button(canvas,next.left,top,w-buttonLeft,bottom,match.nextReady()?tr("NEXT"):tr("NEW"),TouchTargets.NEW,true,s);
