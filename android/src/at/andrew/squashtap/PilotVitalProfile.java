@@ -44,9 +44,9 @@ final class PilotVitalProfile {
         double energy = 0;
         MatchSensorSummary.ChartPoint prior = null;
         for (MatchSensorSummary.ChartPoint point : value.chart()) {
-            if (point.calories == null) continue;
+            if (point.calories == null || point.energyMillis == null) continue;
             if (prior != null && point.segment == prior.segment) {
-                long dt = point.millis-prior.millis;
+                long dt = point.energyMillis-prior.energyMillis;
                 double dkcal = point.calories-prior.calories;
                 if (dt > 0 && dt <= MAX_INTERVAL_MS && dkcal >= 0) {
                     duration += dt;

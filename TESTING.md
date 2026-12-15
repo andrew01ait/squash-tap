@@ -1,6 +1,11 @@
 # Testing and verification
 
-Current watch release: **v0.23.19 / code 62**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.22 / code 68**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+
+## Direct v0.23.22 · 2026-12-15
+
+- 378 core, 347 direct watch UI and 159 web/relay tests passed. The cadence regression checks that a later pulse reading in the same bucket cannot move a step reading or change a 60 steps/min, 42 estimated m/min interval.
+- Original direct signing certificate, package and alignment verified. No physical-watch check. Play closed test not changed.
 
 ## Phone journal player sorting · 2026-12-06
 

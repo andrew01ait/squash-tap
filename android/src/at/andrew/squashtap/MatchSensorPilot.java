@@ -74,7 +74,7 @@ final class MatchSensorPilot {
         final int index;
         final MatchSensorSummary.Reading reading;
         long end=NONE;
-        boolean uncertain;
+        boolean uncertain, completed;
         Period(int index,long start){this.index=index;reading=new MatchSensorSummary.Reading(start,false);}
     }
     private final Runnable tick=new Runnable(){@Override public void run(){
@@ -362,7 +362,7 @@ final class MatchSensorPilot {
         if(!starting&&!active)return;
         if(!id.equals(match.id())||!local){stop(false);return;}
         if(match.hasEnteredSets()){stop(false);return;}
-        if(match.complete()){finished=startedBeforePlay&&!match.retired();closePeriod(SystemClock.elapsedRealtime());stop(true);return;}
+        if(match.complete()){finished=startedBeforePlay&&!match.retired();closePeriod(SystemClock.elapsedRealtime(),!match.retired(),match.gameCount()-1);stop(true);return;}
         long now=SystemClock.elapsedRealtime();
         boolean pause=paused||match.nextReady();
         if(pause!=desiredPause){
@@ -382,7 +382,7 @@ final class MatchSensorPilot {
         }else if(!match.nextReady()&&(last==null||last.index!=index)){
             closePeriod(now);
             if(periods.size()<12)periods.add(new Period(index,now));
-        }else if(match.nextReady())closePeriod(now);
+        }else if(match.nextReady())closePeriod(now,true,index);
     }
     private void openWindow(long now){
         if(openWindow!=null)return;
@@ -494,7 +494,12 @@ final class MatchSensorPilot {
         }
         syncPause();notifyChanged();
     }
-    private void closePeriod(long now){if(!periods.isEmpty()){Period p=periods.get(periods.size()-1);if(p.end==NONE)p.end=now;}}
+    private void closePeriod(long now){closePeriod(now,false,-1);}
+    private void closePeriod(long now,boolean completed,int index){
+        if(periods.isEmpty())return;
+        Period p=periods.get(periods.size()-1);
+        if(p.end==NONE){p.end=now;p.completed=completed&&p.index==index;}
+    }
     void stop(boolean keep){stop(keep,"Sensor session ended. Scoring is unchanged.");}
     private void stopWithReason(String reason){stop(true,reason);}
     private void stop(boolean keep,String reason){
@@ -575,9 +580,15 @@ final class MatchSensorPilot {
         if(!keep||!launched||reading==null||end==NONE)return;
         MatchSensorSummary summary=summarize(end);
         StringBuilder payload=new StringBuilder(sport+";"+System.currentTimeMillis()+","+sessionEpoch+","+sessionZone+";"+finished+";"+summary.encode());
-        // Missing/ambiguous sets are not synthesized. Keep segment summaries only.
-        for(Period period:periods)if(!period.uncertain&&period.end!=NONE)
+        // Store only score-confirmed end times, never a manual pause or an ambiguous Undo.
+        SortedMap<Integer,Long> ends=new TreeMap<>();
+        for(Period period:periods)if(!period.uncertain&&period.end!=NONE){
             payload.append(';').append(period.index).append('=').append(period.reading.summarize(period.end).encode());
+            long offset=period.end-reading.start;
+            if(period.completed&&offset>0&&offset<=summary.millis&&period.index<=6)ends.put(period.index,offset);
+        }
+        String markers=MatchVitalTimeline.encodeEnds(ends);
+        if(!markers.isEmpty())payload.append(';').append(markers);
         SharedPreferences.Editor editor=store.edit();
         List<String> older=new ArrayList<>();
         for(String key:store.getAll().keySet())if(!reserved(key)&&!key.equals(id))older.add(key);
@@ -591,9 +602,10 @@ final class MatchSensorPilot {
     }
     static final class Report {
         final MatchSensorSummary totals; final boolean finished; final SortedMap<Integer,MatchSensorSummary> sets;
-        final long startedAt; final String zoneId;
-        Report(MatchSensorSummary totals,boolean finished,SortedMap<Integer,MatchSensorSummary> sets,long startedAt,String zoneId){
-            this.totals=totals;this.finished=finished;this.sets=sets;this.startedAt=startedAt;this.zoneId=zoneId;
+        final long startedAt; final String zoneId; final SortedMap<Integer,Long> setEnds;
+        Report(MatchSensorSummary totals,boolean finished,SortedMap<Integer,MatchSensorSummary> sets,long startedAt,String zoneId,
+                SortedMap<Integer,Long> setEnds){
+            this.totals=totals;this.finished=finished;this.sets=sets;this.startedAt=startedAt;this.zoneId=zoneId;this.setEnds=setEnds;
         }
     }
     Report report(String match){
@@ -602,7 +614,9 @@ final class MatchSensorPilot {
         MatchSensorSummary summary=MatchSensorSummary.parse(parts[3]);
         if(summary==null)return null;
         SortedMap<Integer,MatchSensorSummary> sets=new TreeMap<>();
+        SortedMap<Integer,Long> ends=java.util.Collections.emptySortedMap();
         for(int i=4;i<parts.length;i++){
+            if(parts[i].startsWith("ends=")){ends=MatchVitalTimeline.parseEnds(parts[i],summary.millis);continue;}
             String[] row=parts[i].split("=",2);
             if(row.length!=2||!row[0].matches("[0-6]"))continue;
             MatchSensorSummary part=MatchSensorSummary.parse(row[1]);
@@ -614,7 +628,7 @@ final class MatchSensorPilot {
             long stamp=Long.parseLong(times[1]);
             if(stamp>0){zoneId=java.time.ZoneId.of(times[2]).getId();startedAt=stamp;}
         }catch(RuntimeException ignored){}
-        return new Report(summary,Boolean.parseBoolean(parts[2]),sets,startedAt,zoneId);
+        return new Report(summary,Boolean.parseBoolean(parts[2]),sets,startedAt,zoneId,ends);
     }
     int[] baseline(String match, String sport){
         List<Integer> values=new ArrayList<>();

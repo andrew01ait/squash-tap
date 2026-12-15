@@ -1212,7 +1212,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(panel!=null&&panel==pilotPanel&&pilotStatus!=null){
             pilotStatus.setText(pilotPanelStatus());
             if(pilotTimelinePanel!=null)renderPilotCharts(pilotTimelinePanel,pilotCharts,m,pilotLiveProfile,
-                matchSensors.liveStartedAt(id),matchSensors.liveZoneId(id),book.currentStartedAt(),book.currentZoneId());
+                matchSensors.liveStartedAt(id),matchSensors.liveZoneId(id),book.currentStartedAt(),book.currentZoneId(),null);
         }
     }
     private String pilotPanelStatus(){
@@ -1423,44 +1423,54 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         });
         c.addView(box,new LinearLayout.LayoutParams(-1,-2));
     }
-    private String pilotMetricTitle(int metric){
+    private String pilotMetricTitle(int metric,boolean rate){
         if(metric==0)return tr("Heart rate")+" · bpm";
-        if(metric==1)return tr("Steps");
-        if(metric==2)return ui.pick("Estimated distance","Geschätzte Distanz","Distance estimée","Distancia estimada")+" · km";
-        return tr("Calorie estimate")+" · kcal/min";
+        if(metric==1)return rate?ui.pick("Steps / min","Schritte / Min.","Pas / min","Pasos / min"):tr("Steps");
+        if(metric==2)return ui.pick("Estimated distance","Geschätzte Distanz","Distance estimée","Distancia estimada")+(rate?" · m/min":" · km");
+        return tr("Calorie estimate")+(rate?" · kcal/min":" · kcal");
     }
-    private float pilotChartValue(MatchSensorSummary.ChartPoint p,int metric){
+    private float pilotChartValue(MatchSensorSummary.ChartPoint p,int metric,boolean rate){
         if(metric==0)return p.bpm==null?Float.NaN:p.bpm;
         if(metric==1)return p.steps==null?Float.NaN:p.steps;
-        if(metric==2)return p.steps==null?Float.NaN:(float)(MatchSensorSummary.estimatedMeters(p.steps)/1000);
+        if(metric==2)return p.steps==null?Float.NaN:(float)(MatchSensorSummary.estimatedMeters(p.steps)/(rate?1:1000));
         return p.calories==null?Float.NaN:p.calories.floatValue();
     }
     private void renderPilotCharts(LinearLayout target,PilotSensorChartView[] charts,MatchSensorSummary summary,
-            PilotVitalProfile profile,long measurementStart,String measurementZone,long matchStart,String matchZone){
+            PilotVitalProfile profile,long measurementStart,String measurementZone,long matchStart,String matchZone,
+            java.util.SortedMap<Integer,Long> setEnds){
+        boolean postMatch=setEnds!=null;
         String origin=clockLabel(measurementStart,measurementZone);
         String matchClock=clockLabel(matchStart,matchZone);
         String sourceCaption=matchClock.isEmpty()?"":tr("Start")+": "+matchClock;
         if(!origin.isEmpty())
             sourceCaption+=(sourceCaption.isEmpty()?"":" · ")+ui.pick("Recording","Messung","Mesure","Medición")+": "+origin;
+        if(postMatch)sourceCaption=setEnds.isEmpty()?"":ui.pick("Markers: set ends","Markierungen: Satzenden","Repères : fins de manche","Marcas: fin de sets");
         TextView clock=(TextView)target.getTag();
         if(clock==null){clock=paragraph(target,sourceCaption);clock.setTextSize(11);target.setTag(clock);}
         clock.setText(sourceCaption);clock.setVisibility(sourceCaption.isEmpty()?View.GONE:View.VISIBLE);
         final int[] colors={0xffffaeb4,0xff9adacd,0xffa0c9ff,0xffffd093};
         boolean showReference=profile!=null&&preferences.getBoolean("pilot_vital_reference",true);
         for(int metric=0;metric<charts.length;metric++){
+            boolean rate=summary!=null&&summary.hasCaptureTimes(metric)&&(metric==3||postMatch&&(metric==1||metric==2));
             List<Float> entries=new ArrayList<>();List<Long> times=new ArrayList<>();
-            MatchSensorSummary.ChartPoint previous=null;
-            int pairs=0;
+            long previousTime=-1;
+            int previousSegment=-1,pairs=0;
+            float previousValue=Float.NaN;
             if(summary!=null)for(MatchSensorSummary.ChartPoint point:summary.chart()){
-                float value=pilotChartValue(point,metric);if(!Float.isFinite(value))continue;
-                if(previous!=null){
-                    if(previous.segment!=point.segment||point.millis-previous.millis>PilotVitalProfile.MAX_INTERVAL_MS){
-                        entries.add(Float.NaN);times.add((previous.millis+point.millis)/2);
-                    }else if(point.millis>previous.millis&&value>=pilotChartValue(previous,metric))pairs++;
+                float value=pilotChartValue(point,metric,rate);
+                Long stamp=point.capturedAt(metric);
+                if(!Float.isFinite(value)||rate&&stamp==null)continue;
+                long time=stamp==null?point.millis:stamp;
+                if(previousTime>=0){
+                    long interval=time-previousTime;
+                    if(previousSegment!=point.segment||interval>PilotVitalProfile.MAX_INTERVAL_MS||interval<=0||rate&&value<previousValue){
+                        entries.add(Float.NaN);times.add((previousTime+time)/2);
+                    }else if(rate)pairs++;
                 }
-                entries.add(value);times.add(point.millis);previous=point;
+                entries.add(value);times.add(time);previousTime=time;
+                previousSegment=point.segment;previousValue=value;
             }
-            boolean visible=metric==3?pairs>0:!entries.isEmpty();
+            boolean visible=rate?pairs>0:!entries.isEmpty();
             PilotSensorChartView view=charts[metric];
             if(!visible){if(view!=null){view.setVisibility(View.GONE);((View)view.getTag()).setVisibility(View.GONE);}continue;}
             long duration=Math.max(1,summary.millis);
@@ -1468,19 +1478,22 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             String start=origin.isEmpty()?"0:00":origin;
             float reference=Float.NaN;
             if(showReference&&metric==0&&profile.heart.count()>=3)reference=(float)profile.heart.median();
-            if(showReference&&metric==3&&profile.energyRate.count()>=3)reference=(float)profile.energyRate.median();
-            String title=pilotMetricTitle(metric);
+            if(showReference&&metric==3&&rate&&profile.energyRate.count()>=3)reference=(float)profile.energyRate.median();
+            String title=pilotMetricTitle(metric,rate);
             String ref=Float.isFinite(reference)?ui.pick("Usual","Üblich","Habituel","Habitual")+" "+vitalNumber(reference,metric==3?1:0):"";
             String spoken=title+" · "+start+" · "+atEnd+(ref.isEmpty()?"":" · "+ref);
+            if(postMatch)for(java.util.Map.Entry<Integer,Long> end:setEnds.entrySet()){
+                spoken+=" · "+ui.pick("End of set ","Ende von Satz ","Fin de manche ","Fin del set ")+(end.getKey()+1)+" +"+clockDuration(end.getValue());
+            }
             float[] series=new float[entries.size()];long[] elapsed=new long[times.size()];
             for(int i=0;i<series.length;i++){series[i]=entries.get(i);elapsed[i]=times.get(i);}
             if(view==null){
                 TextView heading=paragraph(target,title);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                view=new PilotSensorChartView(this,spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
-                view.setTag(heading);charts[metric]=view;target.addView(view,new LinearLayout.LayoutParams(-1,-2));
+                view=new PilotSensorChartView(this,spoken,series,elapsed,duration,start,atEnd,colors[metric],rate,reference,ref);
+                view.setTag(heading);if(postMatch)view.setPeriodEnds(setEnds);charts[metric]=view;target.addView(view,new LinearLayout.LayoutParams(-1,-2));
             }else{
                 view.setVisibility(View.VISIBLE);((View)view.getTag()).setVisibility(View.VISIBLE);
-                view.update(spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
+                view.update(spoken,series,elapsed,duration,start,atEnd,colors[metric],rate,reference,ref);
             }
         }
     }
@@ -1491,47 +1504,67 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         MatchSensorPilot.Report report=matchSensors.report(result.id);
         LinearLayout c=panel(matchVitalsTitle(),"result-vitals:"+result.id,MenuSection.RESULTS);
         if(report==null){paragraph(c,tr("No readings available."));backButton(c,"Back to Result",back);return;}
-        LinearLayout head=vitalBox(c);
-        if(!report.finished)paragraph(head,tr("Partial session. Only measured time is shown.")).setTextSize(11);
-        sensorReading(head,report.totals);
-        if(report.totals.steps>=0)paragraph(head,report.totals.steps+" "+tr("Steps")+" · "+distanceLabel(report.totals.distanceMeters()));
-        if(report.totals.calories>=0)paragraph(head,calorieLabel(report.totals.calories));
-        PilotVitalProfile profile=pilotProfile(result.format,result);
-        PilotVitalProfile.Level level=profile.rate(report.finished?report.totals:null);
-        LinearLayout rating=vitalBox(c);
-        paragraph(rating,ui.pick("Relative match intensity","Relative Matchbelastung","Intensité relative du match","Intensidad relativa del partido")).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        String view;
-        switch(level){
-            case LOWER:view=ui.pick("↓ Below usual","↓ Unter deinem üblichen Bereich","↓ Sous votre niveau habituel","↓ Por debajo de lo habitual");break;
-            case HIGHER:view=ui.pick("↑ Above usual","↑ Über deinem üblichen Bereich","↑ Au-dessus de votre niveau habituel","↑ Por encima de lo habitual");break;
-            case TYPICAL:view=ui.pick("● As usual","● In deinem üblichen Bereich","● Dans votre zone habituelle","● Dentro de lo habitual");break;
-            default:view=ui.pick("Not enough reliable pulse data","Noch nicht genug verlässliche Pulswerte","Pas assez de mesures fiables","No hay suficientes datos fiables");
+        if(!report.sets.isEmpty()){
+            section(c,ui.pick("Average pulse by set","Ø Puls je Satz","Pouls moyen par manche","Pulso medio por set"));
+            LinearLayout comparison=vitalBox(c);
+            java.util.SortedMap<Integer,MatchSensorSummary> bySet=new java.util.TreeMap<>();
+            for(int i=0;i<result.gameCount();i++)if(result.setComplete(i)&&report.sets.containsKey(i))bySet.put(i,report.sets.get(i));
+            int highest=MatchVitalTimeline.highestAverage(bySet,result.gameCount());
+            int scale=1;
+            for(MatchSensorSummary part:bySet.values())if(MatchVitalTimeline.comparable(part))scale=Math.max(scale,part.average);
+            for(int i=0;i<result.gameCount();i++){
+                MatchSensorSummary part=bySet.get(i);
+                boolean comparable=MatchVitalTimeline.comparable(part),top=i==highest;
+                String label=ui.periodUnit(result.format,false)+" "+(i+1);
+                TextView row=paragraph(comparison,label+"  ·  "+(comparable?part.average+" bpm":"—"));
+                row.setTextSize(13);row.setPadding(0,dp(4),0,dp(3));row.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                row.setContentDescription(label+": "+(comparable?part.average+" bpm":ui.pick("Not enough pulse data","Zu wenige Pulswerte","Pouls insuffisant","Pulso insuficiente")));
+                if(comparable){
+                    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(scale);bar.setProgress(part.average);
+                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(top?0xffffcf86:0xff9adacd));
+                    bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff34465b));
+                    bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    comparison.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));
+                }
+                if(top)paragraph(comparison,ui.pick("Highest average","Höchster Ø-Puls","Moyenne la plus haute","Media más alta")).setTextSize(11);
+            }
         }
-        TextView badge=paragraph(rating,view);
-        badge.setTextColor(level==PilotVitalProfile.Level.HIGHER?0xffffd093:level==PilotVitalProfile.Level.LOWER?0xffa0c9ff:0xff9adacd);
-        paragraph(rating,ui.pick("Average pulse vs your last 10 matches in this sport and mode (5 usable needed). Not a health rating.",
-            "Mittlerer Puls im Vergleich zu deinen letzten 10 Partien in Sport und Modus (mind. 5 mit Messwerten). Keine Gesundheitsbewertung.",
-            "Pouls moyen comparé à vos 10 derniers matchs de ce sport et mode (5 mesures valides). Pas un avis médical.",
-            "Pulso medio frente a tus últimos 10 partidos del mismo deporte y modo (5 válidos). No es una evaluación médica.")).setTextSize(11);
-        if(!report.totals.chart().isEmpty()){
+        LinearLayout head=vitalBox(c);
+        MatchSensorSummary total=report.totals;
+        if(total.samples>0){
+            TextView pulse=paragraph(head,"Ø "+total.average+" bpm");
+            pulse.setTextSize(22);pulse.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            paragraph(head,ui.pick("Peak ","Spitze ","Pic ","Máx. ")+total.peak+" bpm").setTextSize(12);
+        }
+        if(total.steps>=0)paragraph(head,total.steps+" "+tr("Steps")+" · "+distanceLabel(total.distanceMeters())).setTextSize(12);
+        if(total.calories>=0)paragraph(head,"≈ "+vitalNumber(total.calories,0)+" kcal").setTextSize(12);
+        if(total.samples==0&&total.steps<0&&total.calories<0)paragraph(head,tr("No readings available."));
+        if(!report.finished)paragraph(head,ui.pick("Partial recording","Teilmessung","Mesure partielle","Medición parcial")).setTextSize(11);
+        PilotVitalProfile profile=pilotProfile(result.format,result);
+        PilotVitalProfile.Level level=profile.rate(report.finished?total:null);
+        if(level!=PilotVitalProfile.Level.INSUFFICIENT){
+            String comparison;
+            switch(level){
+                case LOWER:comparison=ui.pick("↓ Below usual","↓ Unter deinem üblichen Puls","↓ Sous ton pouls habituel","↓ Por debajo del pulso habitual");break;
+                case HIGHER:comparison=ui.pick("↑ Above usual","↑ Über deinem üblichen Puls","↑ Au-dessus de ton pouls habituel","↑ Por encima del pulso habitual");break;
+                default:comparison=ui.pick("● As usual","● Puls im üblichen Bereich","● Pouls habituel","● Pulso habitual");
+            }
+            paragraph(head,comparison).setTextSize(12);
+        }
+
+        if(!total.chart().isEmpty()){
+            section(c,ui.pick("Timeline","Verlauf","Courbes","Evolución"));
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);
             PilotSensorChartView[] charts=new PilotSensorChartView[4];
-            Runnable draw=()->renderPilotCharts(timeline,charts,report.totals,profile,report.startedAt,report.zoneId,result.startedAt,result.zoneId);
-            referenceToggle(c,draw);c.addView(timeline);draw.run();
-        }
-        for(int i=0;i<result.gameCount();i++){
-            MatchSensorSummary part=report.sets.get(i);
-            if(part==null||part.samples==0)continue;
-            LinearLayout card=vitalBox(c);paragraph(card,ui.periodUnit(result.format,false)+" "+(i+1)).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);sensorReading(card,part);
+            java.util.SortedMap<Integer,Long> ends=new java.util.TreeMap<>();
+            for(java.util.Map.Entry<Integer,Long> end:report.setEnds.entrySet())
+                if(end.getKey()<result.gameCount()&&result.setComplete(end.getKey()))ends.put(end.getKey(),end.getValue());
+            Runnable draw=()->renderPilotCharts(timeline,charts,total,profile,report.startedAt,report.zoneId,result.startedAt,result.zoneId,ends);
+            c.addView(timeline);draw.run();
+            if(profile.heart.count()>=3||profile.energyRate.count()>=3)referenceToggle(c,draw);
         }
         backButton(c,"Back to Result",back);
-    }
-    private void sensorReading(LinearLayout c,MatchSensorSummary value){
-        if(value.samples>0){
-            paragraph(c,tr("Low / average / peak")+"\n"+value.minimum+" / "+value.average+" / "+value.peak+" bpm");
-            paragraph(c,value.samples+" "+tr("readings")+" · "+value.buckets+"/"+value.totalBuckets+" "+tr("15-second windows sampled"));
-            if(!value.reliable())paragraph(c,tr("Sparse readings. Do not compare this average."));
-        }else paragraph(c,tr("No heart-rate readings."));
     }
 
     private void showMatchNotes(String id,Runnable back,String backLabel){

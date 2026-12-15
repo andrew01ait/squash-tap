@@ -25,7 +25,7 @@ public class PilotVitalProfileTest {
         assertEquals(PilotVitalProfile.Level.INSUFFICIENT,p.rate(new MatchSensorSummary(0,0,0,0,325,0,5,75_000,20)));
     }
     @Test public void caloriesOnlyUseObservedTimeAndNeverBridgeBreaks(){
-        MatchSensorSummary s=MatchSensorSummary.parse("0:0:0:0:-1:0:17:240000:20@0,0,,,0@30000,0,,,2@60000,0,,,4@150000,1,,,12@180000,1,,,15");
+        MatchSensorSummary s=MatchSensorSummary.parse("0:0:0:0:-1:0:17:240000:20@0,0,,,0,,,0@30000,0,,,2,,,30000@60000,0,,,4,,,60000@150000,1,,,12,,,150000@180000,1,,,15,,,180000");
         assertNotNull(s);
         assertEquals(7*60_000.0/90_000,PilotVitalProfile.energyRate(s),.0001);
         assertTrue(Double.isNaN(PilotVitalProfile.energyRate(pulse(133))));
