@@ -1,5 +1,10 @@
 # Releases
 
+## Web journal · 2026-12-16 · Activity, results and players
+
+- Activity gives each of the four rolling weeks an aligned date, proportional bar and count; the current week is highlighted.
+- History keeps match details and scores aligned across win and loss rows, and Saved players groups its filters and roster into a single card.
+
 ## 0.23.22 · Direct APK code 68 · Play-source candidate 69
 
 - Post-match vitals: compact totals and comparable average heart rate by set. Missing or sparse pulse values are not ranked.

@@ -1,6 +1,6 @@
 import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=2';
 import {vitalsFromSnapshot} from './vitals-data.mjs?v=1';
-import {renderRecentResults} from './journal-recent-results.mjs?v=1';
+import {renderRecentResults} from './journal-recent-results.mjs?v=2';
 import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
 import {renderPeriodInsights} from './insights-period.mjs?v=2';
 import {paintDashboard} from './stats-dashboard.mjs?v=2';
