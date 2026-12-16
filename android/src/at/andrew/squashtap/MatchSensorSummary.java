@@ -17,8 +17,16 @@ final class MatchSensorSummary {
         final Integer bpm;
         final Long steps;
         final Double calories;
-        ChartPoint(long millis,int segment,Integer bpm,Long steps,Double calories){
+        final Long pulseMillis,stepsMillis,energyMillis;
+        ChartPoint(long millis,int segment,Integer bpm,Long steps,Double calories,
+                Long pulseMillis,Long stepsMillis,Long energyMillis){
             this.millis=millis;this.segment=segment;this.bpm=bpm;this.steps=steps;this.calories=calories;
+            this.pulseMillis=pulseMillis;this.stepsMillis=stepsMillis;this.energyMillis=energyMillis;
+        }
+        Long capturedAt(int metric){
+            if(metric==0)return pulseMillis;
+            if(metric==3)return energyMillis;
+            return stepsMillis;
         }
     }
     static final double CALORIES_NOT_REQUESTED=-2, CALORIES_UNAVAILABLE=-1;
@@ -42,7 +50,10 @@ final class MatchSensorSummary {
             if(prior!=null&&prior.segment>segment)return;
             boolean same=prior!=null&&prior.segment==segment;
             chart[slot]=new ChartPoint(same?Math.max(elapsed,prior.millis):elapsed,segment,
-                bpm!=null||!same?bpm:prior.bpm,steps!=null||!same?steps:prior.steps,calories!=null||!same?calories:prior.calories);
+                bpm!=null||!same?bpm:prior.bpm,steps!=null||!same?steps:prior.steps,calories!=null||!same?calories:prior.calories,
+                bpm!=null?Long.valueOf(elapsed):same?prior.pulseMillis:null,
+                steps!=null?Long.valueOf(elapsed):same?prior.stepsMillis:null,
+                calories!=null?Long.valueOf(elapsed):same?prior.energyMillis:null);
         }
         void pulse(long time,double bpm,long until){pulse(time,bpm,until,0);}
         void pulse(long time,double bpm,long until,int segment){
@@ -88,7 +99,7 @@ final class MatchSensorSummary {
             buckets=Math.max(buckets,covered==duration?observed.length():observed.cardinality());
             List<ChartPoint> points=new ArrayList<>();
             if(chart!=null)for(ChartPoint p:chart)if(p!=null&&p.millis<=duration)
-                points.add(calorieReset?new ChartPoint(p.millis,p.segment,p.bpm,p.steps,null):p);
+                points.add(calorieReset?new ChartPoint(p.millis,p.segment,p.bpm,p.steps,null,p.pulseMillis,p.stepsMillis,null):p);
             return new MatchSensorSummary(count,count==0?0:(int)Math.round(sum/count),peak,count==0?0:minimum,
                 steps(),observed.cardinality(),buckets,duration,calories,points);
         }
@@ -110,9 +121,14 @@ final class MatchSensorSummary {
     boolean reliable(){return samples>=5&&buckets>=3&&2*buckets>=totalBuckets;}
     String encode(){
         StringBuilder text=new StringBuilder(samples+":"+average+":"+peak+":"+minimum+":"+steps+":"+buckets+":"+totalBuckets+":"+millis+(calories==CALORIES_NOT_REQUESTED?"":":"+calories));
-        for(ChartPoint point:series)text.append('@').append(point.millis).append(',').append(point.segment).append(',')
+        for(ChartPoint point:series){text.append('@').append(point.millis).append(',').append(point.segment).append(',')
             .append(point.bpm==null?"":point.bpm.toString()).append(',').append(point.steps==null?"":point.steps.toString()).append(',')
             .append(point.calories==null?"":point.calories.toString());
+            if(point.pulseMillis!=null||point.stepsMillis!=null||point.energyMillis!=null)
+                text.append(',').append(point.pulseMillis==null?"":point.pulseMillis.toString())
+                    .append(',').append(point.stepsMillis==null?"":point.stepsMillis.toString())
+                    .append(',').append(point.energyMillis==null?"":point.energyMillis.toString());
+        }
         return text.toString();
     }
     static int[] range(List<Integer> values){
@@ -121,8 +137,19 @@ final class MatchSensorSummary {
         int last=values.size()-1;
         return new int[]{values.get((int)Math.floor(last*.20)),values.get((int)Math.ceil(last*.80)),values.size()};
     }
+    private static Long parseStamp(String text,long pointTime,boolean hasValue){
+        if(text.isEmpty())return null;
+        long ms=Long.parseLong(text);
+        if(!hasValue||ms<0||ms>pointTime||ms/CHART_MS!=pointTime/CHART_MS)
+            throw new NumberFormatException("Timestamp outside metric bucket");
+        return ms;
+    }
+    boolean hasCaptureTimes(int metric){
+        for(ChartPoint point:series)if(point.capturedAt(metric)!=null)return true;
+        return false;
+    }
     static MatchSensorSummary parse(String csv){
-        if(csv==null||csv.length()>48_000)return null;
+        if(csv==null||csv.length()>80_000)return null;
         try{
             String[] lines=csv.split("@",-1);
             if(lines.length>CHART_CAP+1||lines[0].length()>120)return null;
@@ -139,7 +166,7 @@ final class MatchSensorSummary {
             int segment=0;
             for(int i=1;i<lines.length;i++){
                 String[] row=lines[i].split(",",-1);
-                if(row.length!=5)return null;
+                if(row.length!=5&&row.length!=8)return null;
                 long pointTime=Long.parseLong(row[0]);int nextSegment=Integer.parseInt(row[1]);
                 Integer bpm=row[2].isEmpty()?null:Integer.valueOf(row[2]);
                 Long steps=row[3].isEmpty()?null:Long.valueOf(row[3]);
@@ -148,7 +175,13 @@ final class MatchSensorSummary {
                     ||nextSegment<segment||nextSegment>512||bpm!=null&&(bpm<=0||bpm>400)||steps!=null&&(steps<0||steps>100_000)
                     ||energy!=null&&(!Double.isFinite(energy)||energy<0))return null;
                 prior=pointTime;segment=nextSegment;
-                points.add(new ChartPoint(pointTime,segment,bpm,steps,energy));
+                Long pulseTime=null,stepTime=null,energyTime=null;
+                if(row.length==8){
+                    pulseTime=parseStamp(row[5],pointTime,bpm!=null);
+                    stepTime=parseStamp(row[6],pointTime,steps!=null);
+                    energyTime=parseStamp(row[7],pointTime,energy!=null);
+                }
+                points.add(new ChartPoint(pointTime,segment,bpm,steps,energy,pulseTime,stepTime,energyTime));
             }
             MatchSensorSummary result=new MatchSensorSummary(Integer.parseInt(p[0]),Integer.parseInt(p[1]),Integer.parseInt(p[2]),Integer.parseInt(p[3]),Long.parseLong(p[4]),Integer.parseInt(p[5]),Integer.parseInt(p[6]),millis,calories,points);
             if(result.samples<0||result.buckets<0||result.buckets>result.samples||result.totalBuckets<1||result.buckets>result.totalBuckets||result.steps<-1||

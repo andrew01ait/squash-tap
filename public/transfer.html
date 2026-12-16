@@ -11,10 +11,12 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
   <link rel="stylesheet" href="/menu-colours.css">
-  <link rel="stylesheet" href="/transfer.css?v=24">
+  <link rel="stylesheet" href="/transfer.css?v=26">
   <link rel="stylesheet" href="/journal-banners.css?v=2">
-  <link rel="stylesheet" href="/journal-vitals.css?v=1">
-  <script type="module" src="/transfer.mjs?v=30"></script>
+  <link rel="stylesheet" href="/journal-vitals.css?v=2">
+  <link rel="stylesheet" href="/insights-replay.css?v=1">
+  <link rel="stylesheet" href="/phone-stats-polish.css?v=3">
+  <script type="module" src="/transfer.mjs?v=33"></script>
 </head>
 <body>
 <main>
@@ -173,12 +175,11 @@
             <label><span data-i="Match opponent">Match opponent</span><select id="current-opponent" disabled></select></label>
           </details>
         </div>
-        <div class="roster-directory">
-          <div class="section-head"><h2 data-i="Saved players">Saved players</h2><span id="player-count" class="counter" aria-live="polite"></span></div>
+        <section class="roster-directory" aria-labelledby="saved-players-title">
+          <div class="section-head"><h2 id="saved-players-title" data-i="Saved players">Saved players</h2><span id="player-count" class="counter" aria-live="polite"></span></div>
           <div class="directory-tools">
             <label for="player-search" class="sr-only" data-i="Search players">Search players</label>
             <input type="search" id="player-search" placeholder="Search players" data-placeholder="Search players" autocomplete="off">
-            <label class="checkbox"><input id="played-recently" type="checkbox"><span data-i="Played in the last 30 days">Played in the last 30 days</span></label>
             <label><span data-i="Sort players">Sort players</span>
               <select id="player-sort">
                 <option value="az">A–Z</option>
@@ -190,10 +191,11 @@
                 <option value="matches-low" data-i="Fewest matches played">Fewest matches played</option>
               </select>
             </label>
+            <label class="checkbox"><input id="played-recently" type="checkbox"><span data-i="Played in the last 30 days">Played in the last 30 days</span></label>
             <label class="checkbox"><input id="show-removed" type="checkbox"><span data-i="Include archived players">Include archived players</span></label>
           </div>
           <div id="opponent-list"></div>
-        </div>
+        </section>
       </div>
     </section>
 

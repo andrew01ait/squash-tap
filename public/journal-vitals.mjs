@@ -1,8 +1,9 @@
 import {t,language} from './locale.mjs';
 import {localDate} from './interchange.mjs?v=0.16.0';
+import {rowMode,rowSport} from './sports.mjs?v=0.16.3';
 import {newest} from './transfer-state.mjs?v=10';
 import {durationText} from './transfer-copy.mjs?v=17';
-import {chartRow,disclosure,item,preview} from './insight-cards.mjs?v=1';
+import {chartRow,disclosure,item,preview,shareBar} from './insight-cards.mjs?v=1';
 import {intensityLevels} from './vitals-data.mjs?v=1';
 
 const copy = {
@@ -18,6 +19,23 @@ const copy = {
   avSteps:['Avg. steps','Ø Schritte','Pas moyens','Pasos medios'],
   kcal:['Estimated energy','Geschätzter Energieverbrauch','Énergie estimée','Energía estimada'],
   avKcal:['Avg. estimated energy','Ø geschätzter Energieverbrauch','Énergie estimée moyenne','Energía estimada media'],
+  distance:['Estimated distance','Geschätzte Distanz','Distance estimée','Distancia estimada'],
+  avDistance:['Avg. estimated distance','Ø geschätzte Distanz','Distance estimée moyenne','Distancia estimada media'],
+  distanceMethod:['Estimated from steps (0.70 m per step).','Aus Schritten geschätzt (0,70 m pro Schritt).','Estimée d’après les pas (0,70 m par pas).','Estimada a partir de los pasos (0,70 m por paso).'],
+  matchValue:['This match','Diese Partie','Ce match','Este partido'],
+  myAverage:['Your avg.','Dein Ø','Votre moy.','Tu media'],
+  referenceCount:['{0} prior','{0} davor','{0} avant','{0} anteriores'],
+  baselineDetails:['About this comparison','Zum Vergleich','À propos de la comparaison','Sobre la comparación'],
+  baselineHelp:['Your reference uses up to 10 earlier measured matches in this journal, in the same sport and play mode. Each available match counts once per metric. Step, distance and energy totals also depend on match length.','Dein Vergleich nutzt bis zu 10 frühere gemessene Partien aus diesem Journal, in derselben Sportart und Spielart. Pro Wert zählt jede Partie mit einer Messung gleich. Schritte, Distanz und Energie hängen auch von der Spieldauer ab.','La référence utilise jusqu’à 10 matchs antérieurs mesurés de ce journal, du même sport et du même mode. Chaque match mesuré compte une fois par indicateur. Les totaux de pas, de distance et d’énergie dépendent aussi de la durée.','La referencia usa hasta 10 partidos anteriores medidos de este diario, del mismo deporte y modo. Cada partido medido cuenta una vez por indicador. Los totales de pasos, distancia y energía también dependen de la duración.'],
+  noReference:['No earlier match with this reading.','Keine frühere Partie mit diesem Messwert.','Aucun match antérieur avec cette mesure.','Ningún partido anterior con esta medición.'],
+  intensityMissing:['Not enough comparable pulse readings','Zu wenige vergleichbare Pulswerte','Trop peu de mesures de pouls comparables','Faltan mediciones de pulso comparables'],
+  intensityHow:['Calculated from average heart rate, using at least five earlier matches with pulse data.','Berechnet aus dem Durchschnittspuls und mindestens fünf früheren Partien mit Pulsmessung.','Calculée d’après le pouls moyen et au moins cinq matchs antérieurs avec mesure du pouls.','Calculada con el pulso medio y al menos cinco partidos anteriores con datos de pulso.'],
+  onWatch:['Watch rating','Einstufung der Uhr','Évaluation de la montre','Valoración del reloj'],
+  fromJournal:['Journal estimate','Schätzung aus dem Journal','Estimation du journal','Estimación del diario'],
+  recentCount:['{0} shown','{0} angezeigt','{0} affichés','{0} mostrados'],
+  lowShort:['Below','Darunter','En dessous','Por debajo'],
+  usualShort:['Usual','Üblich','Habituel','Habitual'],
+  highShort:['Above','Darüber','Au-dessus','Por encima'],
   active:['Recorded active time','Erfasste aktive Zeit','Temps actif enregistré','Tiempo activo registrado'],
   intensity:['Personal intensity','Persönliche Intensität','Intensité personnelle','Intensidad personal'],
   explainIntensity:['Compared with your own match history, not a medical assessment.','Vergleich mit deiner eigenen Partienhistorie, keine medizinische Bewertung.','Par rapport à vos matchs précédents, sans avis médical.','En comparación con tus partidos anteriores; no es una evaluación médica.'],
@@ -28,7 +46,37 @@ const copy = {
   result:['Match {0}','Partie {0}','Match {0}','Partido {0}'],
 };
 const msg=(key,...args)=>t(...copy[key],...args);
-const n=value=>new Intl.NumberFormat(language(),{maximumFractionDigits:0}).format(value);
+const n=(value,digits=0)=>new Intl.NumberFormat(language(),{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
+// Match the watch's 0.70 m/step estimate; the phone never assumes GPS distance.
+export const estimatedKm=steps=>Number.isFinite(steps)&&steps>=0?steps*0.70/1000:null;
+
+function earlierThan(candidate,row){
+  const day=localDate(candidate), matchDay=localDate(row);
+  if(day!==matchDay)return day<matchDay;
+  // Within a day don't guess ordering of legacy rows that have no start time.
+  const a=Date.parse(candidate[7]),b=Date.parse(row[7]);
+  return Number.isFinite(a)&&Number.isFinite(b)&&a<b;
+}
+function quantile(sorted,q){
+  const i=(sorted.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);
+}
+export function matchVitalsBaseline(row,report,rows=[],reports=new Map()){
+  const eligible=row?newest(rows.filter(candidate=>candidate[1]!==row[1] && reports.has(candidate[1])
+    && rowSport(candidate)===rowSport(row) && rowMode(candidate)===rowMode(row)
+    && earlierThan(candidate,row))).slice(0,10):[];
+  const result=summarizeVitals(eligible,reports);
+  const pulses=eligible.map(candidate=>reports.get(candidate[1])?.avgBpm)
+    .filter(Number.isFinite).sort((a,b)=>a-b);
+  if(intensityLevels.includes(report.intensity))result.rating={level:report.intensity,source:'onWatch'};
+  else if(Number.isFinite(report.avgBpm)&&pulses.length>=5){
+    const median=quantile(pulses,.5);
+    const low=Math.min(quantile(pulses,.2),median-3);
+    const high=Math.max(quantile(pulses,.8),median+3);
+    result.rating={level:report.avgBpm<low?'below':report.avgBpm>high?'above':'typical',source:'fromJournal',count:pulses.length};
+  }else result.rating=null;
+  return result;
+}
 
 export function summarizeVitals(rows, reports) {
   const excludeMissing=key=>{
@@ -42,8 +90,9 @@ export function summarizeVitals(rows, reports) {
     const level=reports.get(row[1]).intensity;
     if (intensityLevels.includes(level)) intensity[level]++;
   }
-  return {measured,avgBpm:excludeMissing('avgBpm'),steps:excludeMissing('steps'),
-    kcal:excludeMissing('kcal'),intensity};
+  const steps=excludeMissing('steps');
+  return {measured,avgBpm:excludeMissing('avgBpm'),steps,
+    distance:{count:steps.count,average:estimatedKm(steps.average)},kcal:excludeMissing('kcal'),intensity};
 }
 function tile(label,value,detail){
   const cell=item('div','','vitals-tile');
@@ -54,30 +103,87 @@ function tile(label,value,detail){
 function strip(report){
   const parts=[];
   if (report.avgBpm!==undefined) parts.push(n(report.avgBpm)+' bpm');
-  if (report.steps!==undefined) parts.push(n(report.steps)+' '+msg('steps'));
+  if (report.steps!==undefined) parts.push(n(report.steps)+' '+msg('steps'),'≈ '+n(estimatedKm(report.steps),2)+' km');
   if (report.kcal!==undefined) parts.push('≈ '+n(report.kcal)+' kcal');
   if (report.intensity) parts.push(msg(report.intensity));
   if (!parts.length) parts.push(msg('range'));
   return parts.join(' · ');
 }
-export function renderMatchVitals(host,report) {
+function formatMetric(key,value){
+  if(key==='avgBpm')return n(value)+' bpm';
+  if(key==='distance')return '≈ '+n(value,2)+' km';
+  if(key==='kcal')return '≈ '+n(value)+' kcal';
+  return n(value);
+}
+function comparisonMetric(key,label,value,base){
+  const block=item('div','','vitals-compare-metric');
+  block.append(item('h5',msg(label)));
+  const scale=Math.max(value,base.average??0);
+  const makeRow=(caption,v,kind)=>{
+    const row=item('div','','vitals-compare-row');
+    const bar=shareBar(scale?100*v/scale:0,kind);
+    row.append(item('span',caption),item('strong',formatMetric(key,v)),bar);
+    return row;
+  };
+  block.append(makeRow(msg('matchValue'),value,'positive'));
+  if(base.count){
+    block.append(makeRow(msg('myAverage')+' · '+msg('referenceCount',base.count),base.average,'previous'));
+  }else block.append(item('small',msg('noReference'),'vitals-note'));
+  return block;
+}
+function intensityCard(rating){
+  const block=item('div','','vitals-rating');
+  const head=item('div','','vitals-rating-title');
+  head.append(item('h5',msg('intensity')));
+  if(!rating){
+    block.append(head,item('p',msg('intensityMissing'),'vitals-note'));
+    return block;
+  }
+  block.dataset.level=rating.level;
+  head.append(item('strong',msg(rating.level)));
+  const scale=item('div','','vitals-rating-scale');
+  scale.setAttribute('aria-hidden','true');
+  const captions={below:'lowShort',typical:'usualShort',above:'highShort'};
+  for(const key of intensityLevels){
+    const segment=item('span',msg(captions[key]));
+    segment.dataset.level=key;
+    if(key===rating.level)segment.dataset.active='true';
+    scale.append(segment);
+  }
+  const source=msg(rating.source)+(rating.count?' · '+msg('referenceCount',rating.count):'');
+  block.append(head,scale,item('small',source,'vitals-note'));
+  return block;
+}
+export function renderMatchVitals(host,report,{row,rows,reports}={}) {
   const title=item('h4',msg('match'));
-  const tiles=item('dl','','vitals-tiles');
-  if (report.avgBpm!==undefined) tiles.append(tile(msg('avPulse'),n(report.avgBpm)+' bpm'));
+  const baseline=matchVitalsBaseline(row,report,rows,reports);
+  const visual=item('div','','vitals-compare');
+  const metrics=[
+    ['avgBpm','avPulse',report.avgBpm],['steps','steps',report.steps],
+    ['distance','distance',estimatedKm(report.steps)],['kcal','kcal',report.kcal],
+  ];
+  for(const [key,label,value] of metrics)if(Number.isFinite(value))visual.append(comparisonMetric(key,label,value,baseline[key]));
+  const extras=item('dl','','vitals-tiles vitals-extras');
   if (report.minBpm!==undefined || report.maxBpm!==undefined) {
     const low=report.minBpm===undefined?'—':n(report.minBpm);
     const high=report.maxBpm===undefined?'—':n(report.maxBpm);
-    tiles.append(tile(msg('range'),low+'–'+high+' bpm'));
+    extras.append(tile(msg('range'),low+'–'+high+' bpm'));
   }
-  if (report.steps!==undefined) tiles.append(tile(msg('steps'),n(report.steps)));
-  if (report.kcal!==undefined) tiles.append(tile(msg('kcal'),'≈ '+n(report.kcal)+' kcal'));
-  if (report.activeSeconds!==undefined) tiles.append(tile(msg('active'),durationText(Math.round(report.activeSeconds))));
-  if (report.intensity) tiles.append(tile(msg('intensity'),msg(report.intensity),msg('explainIntensity')));
-  host.replaceChildren(title,tiles);
+  if (report.activeSeconds!==undefined) extras.append(tile(msg('active'),durationText(Math.round(report.activeSeconds))));
+  const help=item('details','','vitals-help');
+  help.append(item('summary',msg('baselineDetails')),
+    item('p',msg('baselineHelp')),
+    item('p',msg('distanceMethod')),
+    item('p',msg('intensityHow')+' '+msg('explainIntensity')));
+  host.replaceChildren(title,intensityCard(baseline.rating));
+  if(visual.children.length)host.append(visual);
+  if(extras.children.length)host.append(extras);
+  host.append(help);
 }
 export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
   if (!reports.size) {host.replaceChildren();return;}
   const state=host.querySelector('details')?.open;
+  const recentOpen=host.querySelector('details.vitals-recent')?.open;
   const stats=summarizeVitals(rows,reports);
   const {card,summary,content}=disclosure('stats-vitals',msg('title'));
   card.open=Boolean(state);
@@ -88,11 +194,13 @@ export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
     return;
   }
   preview(summary,msg('scope',stats.measured.length,rows.length),100*stats.measured.length/rows.length);
-  content.append(item('p',msg('explain'),'stats-subline'));
+  const help=item('details','','vitals-help');
+  help.append(item('summary',msg('baselineDetails')),item('p',msg('explain')),item('p',msg('distanceMethod')));
+  content.append(help);
   const tiles=item('dl','','vitals-tiles');
-  for (const [key,label,unit] of [['avgBpm','avPulse',' bpm'],['steps','avSteps',''],['kcal','avKcal',' kcal']]){
+  for (const [key,label] of [['avgBpm','avPulse'],['steps','avSteps'],['distance','avDistance'],['kcal','avKcal']]){
     const {average,count}=stats[key];
-    if (count) tiles.append(tile(msg(label),(key==='kcal'?'≈ ':'')+n(average)+unit,msg('count',count,rows.length)));
+    if (count) tiles.append(tile(msg(label),formatMetric(key,average),msg('count',count,rows.length)));
   }
   if (tiles.children.length) content.append(tiles);
   const intensityTotal=Object.values(stats.intensity).reduce((a,b)=>a+b,0);
@@ -105,9 +213,14 @@ export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
     }
     content.append(levels,item('p',msg('explainIntensity'),'stats-subline'));
   }
-  content.append(item('h4',msg('recent')));
+  const recent=item('details','','vitals-recent');
+  recent.open=Boolean(recentOpen);
+  const recentRows=newest(stats.measured).slice(0,10);
+  const recentSummary=item('summary');
+  recentSummary.append(item('strong',msg('recent')),item('small',msg('recentCount',recentRows.length)));
+  recent.append(recentSummary);
   const list=item('ul','','vitals-matches');
-  for (const row of newest(stats.measured).slice(0,10)) {
+  for (const row of recentRows) {
     const date=new Intl.DateTimeFormat(language(),{dateStyle:'medium',timeZone:'UTC'}).format(new Date(localDate(row)+'T12:00:00Z'));
     const line=item('li'), link=item('button','','vitals-match secondary');
     link.type='button';
@@ -116,6 +229,6 @@ export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
     link.addEventListener('click',()=>onMatch?.(row[1]));
     line.append(link);list.append(line);
   }
-  content.append(list);
+  recent.append(list);content.append(recent);
   host.replaceChildren(card);
 }

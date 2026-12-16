@@ -1,5 +1,17 @@
 # Releases
 
+## Web journal · 2026-12-16 · Activity, results and players
+
+- Activity gives each of the four rolling weeks an aligned date, proportional bar and count; the current week is highlighted.
+- History keeps match details and scores aligned across win and loss rows, and Saved players groups its filters and roster into a single card.
+
+## 0.23.22 · Direct APK code 68 · Play-source candidate 69
+
+- Post-match vitals: compact totals and comparable average heart rate by set. Missing or sparse pulse values are not ranked.
+- Movement charts show steps/min and estimated metres/min from each metric’s capture timestamps. Older recordings without exact times retain cumulative charts. Score-confirmed set ends are shown when recorded; pauses and missing intervals are not filled.
+- Existing local recordings remain readable. Phone journal, public audience sharing, permissions and scoring are unchanged.
+- Play 0.23.22-play.1 (69) is a source candidate only. No Play track changes.
+
 ## v0.23.20 · direct APK code 64 · Play candidate 0.23.20-play.1 / code 65
 
 - **Watch → Settings → Vitals:** Optional match recording for heart rate, steps, estimated distance and energy where the watch supplies the data. A prepared match can opt out before its first start without changing the general setting. Recording pauses during breaks and ends when play is finished or cancelled.

@@ -13,7 +13,7 @@ const labels={
   fewer:['↓ {0} fewer','↓ {0} weniger','↓ {0} de moins','↓ {0} menos'],
   same:['Same number of matches','Gleich viele Partien','Même nombre de matchs','Mismo número de partidos'],
   empty:['No matches in the last 28 days with these filters.','Mit diesen Filtern gibt es keine Partien in den letzten 28 Tagen.','Aucun match sur les 28 derniers jours avec ces filtres.','No hay partidos en los últimos 28 días con estos filtros.'],
-  filters:['Includes today. Uses all matches that fit the current filters.','Einschließlich heute. Berücksichtigt alle Partien, die zu den aktuellen Filtern passen.','Aujourd’hui inclus. Tous les matchs correspondant aux filtres actuels sont comptés.','Incluye hoy. Se cuentan todos los partidos que coinciden con los filtros actuales.'],
+  filters:['Includes today · current filters','Inkl. heute · mit aktuellen Filtern','Aujourd’hui inclus · filtres actuels','Incluye hoy · filtros actuales'],
 };
 const msg=(key,...values)=>t(...labels[key],...values);
 const countText=n=>n===1?msg('one'):msg('count',n);
@@ -59,11 +59,11 @@ export function renderRecentResults(container,{rows=[],now=new Date()}={}){
     const chart=item('ol','','recent-results-chart'),max=Math.max(...blocks.map(b=>b.count));
     for(const block of [...blocks].reverse()){
       const row=item('li','','recent-results-block');
-      const caption=item('div','','recent-results-caption');
-      caption.append(item('span',dateRange(block)),item('strong',countText(block.count)));
+      const count=item('strong',String(block.count),'recent-results-count');
+      count.setAttribute('aria-label',countText(block.count));
       const bar=item('progress','','recent-results-bar');bar.max=max;bar.value=block.count;
       bar.setAttribute('aria-hidden','true');
-      row.append(caption,bar);chart.append(row);
+      row.append(item('span',dateRange(block),'recent-results-date'),bar,count);chart.append(row);
     }
     card.append(chart);
   }

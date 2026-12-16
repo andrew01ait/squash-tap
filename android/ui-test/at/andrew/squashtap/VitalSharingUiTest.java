@@ -118,7 +118,7 @@ public class VitalSharingUiTest {
         MatchSensorSummary steps=new MatchSensorSummary(0,0,0,0,0,0,5,75_000,-2);
         MatchSensorSummary energy=new MatchSensorSummary(0,0,0,0,-1,0,5,75_000,38.2);
         for(MatchSensorSummary reading:new MatchSensorSummary[]{hr,steps,energy}){
-            MatchSensorPilot.Report report=new MatchSensorPilot.Report(reading,true,new TreeMap<>(),123456,"Europe/Vienna");
+            MatchSensorPilot.Report report=new MatchSensorPilot.Report(reading,true,new TreeMap<>(),123456,"Europe/Vienna",new TreeMap<>());
             JSONObject supplied=VitalSharing.journal(results,id->report,result->new PilotVitalProfile());
             JSONObject raw=supplied.getJSONObject("saved");
             raw.put("rawPulse",new JSONObject().put("exact",221)).put("clock",123456);
