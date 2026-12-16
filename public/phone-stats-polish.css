@@ -38,3 +38,33 @@
 #stats-opponents .win-loss-bar::-moz-progress-bar { background:var(--form-win); }
 #stats-close .stats-game-tile[data-outcome="won"] { color:var(--form-win); background:var(--form-win-bg); }
 #stats-close .stats-game-tile[data-outcome="lost"] { color:var(--form-loss); background:var(--form-loss-bg); }
+
+/* Give each expanded statistics card a visible heading without adding a second navigation bar. */
+#statistics .stats-disclosure > summary .stats-card-title {
+  color:var(--ink);
+  font-size:clamp(1.16rem,1.08rem + .55vw,1.42rem);
+  font-weight:800;
+  line-height:1.21;
+}
+#statistics .stats-disclosure > summary .stats-caption {
+  font-size:.84rem;
+  font-weight:500;
+}
+#statistics .stats-disclosure[open] {
+  border-color:#4c8797;
+}
+#statistics .stats-disclosure[open] > summary {
+  position:sticky;
+  inset-block-start:env(safe-area-inset-top,0px);
+  z-index:2;
+  background:#193145;
+  border-start-start-radius:inherit;
+  border-start-end-radius:inherit;
+  box-shadow:inset 3px 0 #83d8d2,0 1px #4c8797,0 5px 10px #06101a50;
+}
+#statistics .stats-disclosure-body :is(a,button,input,select,summary) {
+  scroll-margin-block-start:7rem;
+}
+@media (forced-colors:active) {
+  #statistics .stats-disclosure[open] > summary { border-block-end:2px solid Highlight; }
+}
