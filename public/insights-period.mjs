@@ -3,6 +3,7 @@ import {language,t} from './locale.mjs';
 import {localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 
 const labels={
+  help:['About this comparison','Über diesen Vergleich','À propos de cette comparaison','Acerca de esta comparación'],
   title:['Compare periods','Zeiträume vergleichen','Comparer les périodes','Comparar períodos'],
   current:['This month','Dieser Monat','Ce mois-ci','Este mes'],
   last3:['Last 3 calendar months','Letzte 3 Kalendermonate','3 derniers mois calendaires','Últimos 3 meses naturales'],
@@ -96,8 +97,15 @@ export function renderPeriodInsights(container,{rows=[],selection,onCardsChanged
   const controls=item('div','','stats-insight-controls');
   controls.append(a.label,b.label);
   const comparison=item('div','','stats-comparison-bars');
-  content.append(controls,comparison,item('p',msg('filters'),'stats-subline'),item('p',msg('windows'),'stats-subline'));
-  if(partial)content.append(item('p',msg('portable'),'stats-subline'));
+  const header=item('div','','phone-comparison-header');
+  const help=item('details','','phone-period-help'), trigger=item('summary','?');
+  trigger.setAttribute('aria-label',msg('help'));
+  trigger.setAttribute('title',msg('help'));
+  const helpBody=item('div','','phone-period-help-body');
+  help.append(trigger,helpBody);
+  header.append(controls,help);content.append(header,comparison);
+  help.open=Boolean(selection?.periodHelpOpen);
+  help.addEventListener('toggle',()=>{if(selection)selection.periodHelpOpen=help.open;});
   const winText=rate=>rate===null?'—':Math.round(rate)+'%';
   function update(){
     if(selection){selection.periodA=a.select.value;selection.periodB=b.select.value;}
@@ -108,9 +116,8 @@ export function renderPeriodInsights(container,{rows=[],selection,onCardsChanged
     preview(summary,[caption,signed?msg('compactDelta',signed):null].filter(Boolean).join(' · '),result.a.rate,result.b.rate);
     const list=[];
     for(const [letter,option,period,kind] of [['A',a.select.value,result.a,'positive'],['B',b.select.value,result.b,'previous']]){
-      const dates=period.from?rangeText(period.from,period.to):period.first?msg('recorded',rangeText(period.first,period.last)):'';
       const numbers=period.total?msg('wins',period.won,period.lost):msg('empty');
-      list.push(chartRow(letter+' · '+msg(option),period.rate,[numbers,dates].filter(Boolean).join(' · '),kind));
+      list.push(chartRow(letter+' · '+msg(option),period.rate,numbers,kind));
     }
     const status=result.same?msg('identical'):result.delta===null?'':result.delta===0?msg('tied'):
       msg('delta',signed);
@@ -119,7 +126,14 @@ export function renderPeriodInsights(container,{rows=[],selection,onCardsChanged
       if(signed)trend.dataset.direction=result.delta>0?'up':'down';
       list.push(trend);
     }
-    if(result.overlap)list.push(item('p',msg('overlap'),'stats-subline'));
+    const notes=[['A',result.a],['B',result.b]].map(([letter,period])=>{
+      const dates=period.from?rangeText(period.from,period.to):period.first?msg('recorded',rangeText(period.first,period.last)):'';
+      return dates?letter+' · '+dates:'';
+    }).filter(Boolean);
+    if(result.overlap)notes.push(msg('overlap'));
+    notes.push(msg('filters'),msg('windows'));
+    if(partial)notes.push(msg('portable'));
+    helpBody.replaceChildren(...notes.map(line=>item('p',line,'stats-subline')));
     comparison.replaceChildren(...list);
   }
   a.select.addEventListener('change',update);

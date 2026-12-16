@@ -5,6 +5,7 @@ import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
 import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=10';
 import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=16';
 import {language} from './locale.mjs';
+import {mountOpponentFilter} from './phone-opponent-filter.mjs?v=1';
 export {newest};
 const $=id=>document.getElementById(id);
 export function node(tag,text,className) {
@@ -267,6 +268,8 @@ function recordButton(parent,title,sub,rate,action,icon=null) {
 function renderPlayers(rows,catalog,role,onPlayer,options) {
   const selectedSport=options.sport;
   const list=$(role==='partner'?'partner-balances':'opponent-balances');
+  const openIds=new Set([...list.querySelectorAll('details.player-record[open]')].map(entry=>entry.dataset.playerId));
+  const records=[];
   list.replaceChildren();
   const display=entry=>catalog.get(entry.id)?.name||entry.fallback||tx('Unnamed');
   const groups=byPlayer(rows,role).sort((a,b)=>b.played-a.played||display(a).localeCompare(display(b),language()));
@@ -277,8 +280,14 @@ function renderPlayers(rows,catalog,role,onPlayer,options) {
     const label=node('span',undefined,'record-label'),opponent=display(g);
     label.append(node('strong',opponent),node('small',[record(g),score].filter(Boolean).join(' · ')));
     const direct=role==='opponent'&&Boolean(g.id);
-    summary.append(label,rateValue(g.winRate,direct?g:null));
-    disclosure.append(summary);list.append(disclosure);
+    const indicator=rateValue(g.winRate,direct?g:null);
+    if(direct&&g.won!==g.lost)indicator.dataset.outcome=g.won>g.lost?'won':'lost';
+    summary.append(label,indicator);
+    disclosure.append(summary);
+    if(role==='opponent'){
+      disclosure.dataset.playerId=g.id;
+      records.push({id:g.id,name:opponent,played:g.played,winRate:g.winRate,node:disclosure});
+    }else list.append(disclosure);
     disclosure.addEventListener('toggle',()=>{
       if(!disclosure.open||disclosure.children.length>1) return;
       const meetings=rows.filter(r=>matchesPerson(r,g.id,role));
@@ -299,6 +308,7 @@ function renderPlayers(rows,catalog,role,onPlayer,options) {
       detail.append(browse);disclosure.append(detail);
     });
   }
+  if(role==='opponent'&&records.length)mountOpponentFilter(list,records,openIds);
   if(!groups.length) list.append(node('p',tx(role==='partner'?'No named partners in this selection.':'No matches in this selection.'),'muted'));
 }
 export function renderSquashTime({timed,totalSeconds,outliers},matchCount) {

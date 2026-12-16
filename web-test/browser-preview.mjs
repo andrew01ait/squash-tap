@@ -29,6 +29,36 @@ export async function preview(request,env){
    <script>const frame=document.querySelector('iframe');for(const button of document.querySelectorAll('button'))button.onclick=()=>{frame.width=button.dataset.w;frame.height=button.dataset.h}</script>`;
   return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
  }
+ if(url.pathname==='/__transfer-preview/phone-journal'){
+  const id=crypto.randomUUID().replaceAll('-','');
+  const names=['Élodie','Alex','Bea','Chris','Diego','Mira','Noah','Zoe','Alex'];
+  const playerId=name=>'fixture-'+names.indexOf(name);
+  const rows=names.map((name,i)=>{
+    const date=new Date(Date.now()-(i+1)*86_400_000).toISOString().slice(0,10);
+    const score=i===0?[3,1,11,8,7,11,11,7,11,5]:i%3===0?[2,3,11,9,7,11,11,5,8,11,9,11]:[3,0,11,8,11,9,11,5];
+    const row=Array(23).fill('');
+    row.splice(0,13,'1','sample-'+i,date,String(names.length-i),playerId(name),name,'5',date+'T12:00:00Z',date+'T12:24:00Z','Europe/Vienna','1440',...score.slice(0,2).map(String));
+    row.splice(13,score.length-2,...score.slice(2).map(String));
+    return row;
+  });
+  const pointReplay={schema:1,matches:{'sample-0':[
+    {rallies:'RRRBRRBRRR'+'B'.repeat(9)},
+    {rallies:'BRBRBRBRBRBRBR'+'RRRR'},
+    {rallies:'RRRRBBRRR'+'B'.repeat(9)},
+    {rallies:'RRRBBRR'+'B'.repeat(9)},
+  ]}};
+  const matchVitals=Object.fromEntries(rows.slice(0,-1).map((row,i)=>[row[1],{avgBpm:i?133+i:155,minBpm:105,maxBpm:172,steps:950+i*58,kcal:199+i*14,activeSeconds:1440}]));
+  const payload={myName:'Cameron',supportsYourName:true,supportsResultEdits:true,totalResults:rows.length,schema:1,sessionId:id,
+   opponents:[...new Set(names)].map(name=>({name,id:playerId(name),archived:false,sports:['squash']})),csv:writeCsv(rows),pointReplay,matchVitals};
+  const cipher=await seal(id,'out',key,JSON.stringify(payload));
+  const created=await handleTransfer(new Request(url.origin+'/api/transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,ownerToken:owner,guestToken:guest,cipher})}),env);
+  if(!created.ok)return created;
+  const view=url.searchParams.get('view')==='statistics'?'statistics':'results';
+  const dest='/transfer.html#view='+view+'&id='+id+'&p='+guest+'&k='+key;
+  const w=url.searchParams.get('width');
+  if(!['320','393','852'].includes(w))return Response.redirect(url.origin+dest,302);
+  return new Response('<!doctype html><meta charset="utf-8"><title>Synthetic Keep Score journal</title><style>body{margin:8px;background:#243648}iframe{display:block;border:0}</style><iframe title="Phone journal" width="'+w+'" height="'+(w==='852'?393:840)+'" src="'+dest.replaceAll('&','&amp;')+'"></iframe>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+ }
  if(url.pathname==='/__transfer-preview/diagnostics'){
   const report='Keep Score · Wear OS\nApplication 0.18.1\n\nMatch screen\nSquash · best of 3\n\nConnection\nLast public score received successfully.';
   const stream=new Blob([report]).stream().pipeThrough(new CompressionStream('gzip'));

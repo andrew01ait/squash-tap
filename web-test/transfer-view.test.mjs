@@ -12,6 +12,7 @@ class Element {
   append(...children){this.children.push(...children);}
   setAttribute(name,value){this.attributes[name]=value;}
   addEventListener(){}
+  querySelectorAll(){return [];}
 }
 
 test('recent form renders both outcome labels when a QR journal contains results',()=>{
@@ -32,6 +33,9 @@ test('recent form renders both outcome labels when a QR journal contains results
     assert.deepEqual(elements['recent-form'].children.map(button=>button.attributes['aria-label'].split(' · ')[0]),[
       'Lost against Alice','Won against Alice',
     ]);
+    const [controls,,matches]=elements['opponent-balances'].children;
+    assert.equal(controls.children[0].children[0].type,'search');
+    assert.equal(matches.children[0].dataset.playerId,'alice');
   } finally {
     if(desc) Object.defineProperty(globalThis,'document',desc);else delete globalThis.document;
   }

@@ -7,10 +7,11 @@ import path from 'node:path';
 import {b64,seal,writeCsv} from '../public/interchange.mjs';
 
 const root=path.resolve('public'), id='a'.repeat(32), token='b'.repeat(43), key=b64(new Uint8Array(32).fill(3));
-const rows=[['1','with-vitals','2026-12-01','1','other','Synthetic Rival','3','','','','','2','0','11','5','11','6','','','','','',''],
-  ['1','unmeasured','2026-12-02','1','other','Synthetic Rival','3','','','','','2','0','11','7','11','9','','','','','','']];
-const privateCipher=await seal(id,'out',key,JSON.stringify({schema:1,sessionId:id,csv:writeCsv(rows),totalResults:2,
-  opponents:[{id:'other',name:'Synthetic Rival'}],matchVitals:{'with-vitals':{avgBpm:145,minBpm:112,maxBpm:172,steps:0,kcal:33,intensity:'above'}}}));
+const rows=[['1','with-vitals','2026-12-02','1','other','Synthetic Rival','3','','','','','2','0','11','5','11','6','','','','','',''],
+  ['1','earlier-vitals','2026-12-01','1','other','Synthetic Rival','3','','','','','2','0','11','5','11','6','','','','','',''],
+  ['1','unmeasured','2026-12-03','1','other','Synthetic Rival','3','','','','','2','0','11','7','11','9','','','','','','']];
+const privateCipher=await seal(id,'out',key,JSON.stringify({schema:1,sessionId:id,csv:writeCsv(rows),totalResults:3,
+  opponents:[{id:'other',name:'Synthetic Rival'}],matchVitals:{'with-vitals':{avgBpm:145,minBpm:112,maxBpm:172,steps:0,kcal:33,intensity:'above'},'earlier-vitals':{avgBpm:125,steps:1000,kcal:30}}}));
 let phase='playing', hint, failed=false, hang=false, liveReads=0;
 const server=http.createServer(async(req,res)=>{
   try{
@@ -56,15 +57,22 @@ try{
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:base+'/transfer.html?qa='+width+'#view=statistics&'+fragment});
     await until("location.pathname==='/transfer.html' && Boolean(document.querySelector('#stats-vitals:not([open]) .stats-caption'))");
-    assert.match(await js("document.querySelector('#stats-vitals .stats-caption').textContent"),/1 of 2 matches/);
+    assert.match(await js("document.querySelector('#stats-vitals .stats-caption').textContent"),/2 of 3 matches/);
     assert.equal(await js("Array.from(document.querySelector('#stats-jump').options).some(o=>o.value==='stats-vitals')"),true);
     await js("document.querySelector('#stats-vitals > summary').click()");
-    assert.match(await js("document.querySelector('#stats-vitals .vitals-tiles').textContent"),/145 bpm.*0.*33 kcal/s);
+    assert.match(await js("document.querySelector('#stats-vitals .vitals-tiles').textContent"),/135 bpm.*500.*0\.35 km.*32 kcal/s);
     assert.equal(await js('document.documentElement.scrollWidth>innerWidth'),false);
+    assert.equal(await js("document.querySelector('.vitals-recent').open"),false);
+    assert.equal(await js("document.querySelector('.vitals-match').getClientRects().length"),0);
+    await js("document.querySelector('.vitals-recent > summary').click()");
+    assert.equal(await js("document.querySelector('.vitals-recent').open"),true);
     await js("document.querySelector('#stats-vitals .vitals-match').click()");
     await until("Boolean(document.querySelector('details[data-match-id=\"with-vitals\"][open] .vitals-slot'))");
     assert.match(await js("document.querySelector('.vitals-slot').textContent"),/112–172 bpm/);
-    assert.equal(await js("document.querySelectorAll('.vitals-slot').length"),1);
+    assert.equal(await js("document.querySelector('.vitals-rating').dataset.level"),'above');
+    const focused="document.querySelector('details[data-match-id=\"with-vitals\"] .vitals-slot')";
+    assert.match(await js(focused+'.textContent'),/125 bpm.*0\.00 km.*0\.70 km/s);
+    assert.equal(await js("document.querySelectorAll('.vitals-slot').length"),2);
     assert.equal(await js('document.documentElement.scrollWidth>innerWidth'),false);
     hint={level:'above',sampledAtMs:Date.now()};
     await send('Page.navigate',{url:base+'/live.html?qa='+width+'#'+fragment});

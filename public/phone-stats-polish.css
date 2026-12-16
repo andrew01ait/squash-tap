@@ -1,0 +1,40 @@
+#statistics {
+  --form-win:#5af0a0;
+  --form-loss:#ff7999;
+  --form-win-bg:#164630;
+  --form-loss-bg:#502034;
+}
+#statistics .recent-form button.win { color:var(--form-win); background:var(--form-win-bg); border-color:#429a70; }
+#statistics .recent-form button.loss { color:var(--form-loss); background:var(--form-loss-bg); border-color:#ae5d74; }
+#statistics .recent-form button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.phone-comparison-header { position:relative; min-width:0; }
+#stats-period-comparison .phone-comparison-header > .stats-insight-controls { margin-inline-end:54px; }
+.phone-period-help { margin:0; min-height:0; }
+.phone-period-help summary { display:grid; place-items:center; box-sizing:border-box; width:44px; height:44px; padding:0; border-radius:50%; border:1px solid #728ca2; color:#d5ecff; background:#192b40; font-weight:800; cursor:pointer; position:absolute; inset-inline-end:0; inset-block-start:0; list-style:none; }
+.phone-period-help summary::-webkit-details-marker { display:none; }
+.phone-period-help[open] summary { color:#132537; background:#b9daef; }
+.phone-period-help-body { margin-top:.6rem; background:#111e2c; padding:.7rem; border-radius:.6rem; }
+.phone-period-help:not([open]) .phone-period-help-body { display:none; }
+.phone-period-help-body p+p { margin-top:.4rem; }
+#stats-bo5 .phone-bo5-row { display:grid; gap:.3rem; }
+#stats-bo5 .phone-bo5-row > .stats-bar,#stats-bo5 .phone-bo5-row > .stats-bar-empty { display:none; }
+.phone-bo5-track { display:flex; background:#283d50; block-size:8px; overflow:hidden; border-radius:20px; }
+.phone-bo5-track span { display:block; height:100%; }
+.phone-bo5-won { background:var(--form-win); }
+.phone-bo5-lost { background:var(--form-loss); }
+.phone-opponent-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem .7rem; margin-bottom:.45rem; }
+.phone-opponent-controls label { display:grid; min-width:0; gap:.25rem; font-size:.8rem; }
+.phone-opponent-controls :is(select,input) { width:100%; min-width:0; font-size:.9rem; }
+.phone-opponent-search { grid-column:1/-1; }
+.record-list > p.phone-opponent-status { padding:0; }
+.phone-opponent-status { color:var(--muted); font-size:.8rem; margin:.2rem 0 .4rem; }
+#stats-opponents .record-row .record-value[data-outcome="won"] { color:var(--form-win); }
+#stats-opponents .record-row .record-value[data-outcome="lost"] { color:var(--form-loss); }
+
+#stats-opponents .win-loss-bar { background:var(--form-loss); accent-color:var(--form-win); }
+#stats-opponents .win-loss-bar::-webkit-progress-bar { background:var(--form-loss); }
+#stats-opponents .win-loss-bar::-webkit-progress-value { background:var(--form-win); }
+
+#stats-opponents .win-loss-bar::-moz-progress-bar { background:var(--form-win); }
+#stats-close .stats-game-tile[data-outcome="won"] { color:var(--form-win); background:var(--form-win-bg); }
+#stats-close .stats-game-tile[data-outcome="lost"] { color:var(--form-loss); background:var(--form-loss-bg); }
