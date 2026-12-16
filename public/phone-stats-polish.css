@@ -68,3 +68,30 @@
 @media (forced-colors:active) {
   #statistics .stats-disclosure[open] > summary { border-block-end:2px solid Highlight; }
 }
+
+/* Use a modal for initials so a touch selecting a letter cannot reach a row underneath. */
+.phone-opponent-initial { display:grid; min-width:0; gap:.25rem; font-size:.8rem; }
+.phone-initial-trigger {
+  position:relative; width:100%; min-width:0; padding-inline:10px 24px;
+  border:1px solid #51697f; border-radius:8px; background:#0d1925;
+  color:var(--ink); text-align:start; font-size:.9rem; font-weight:650;
+}
+.phone-initial-trigger::after {
+  content:""; position:absolute; inset-inline-end:11px; top:calc(50% - 5px);
+  width:7px; height:7px; border-inline-end:1px solid; border-block-end:1px solid;
+  transform:rotate(45deg); pointer-events:none;
+}
+.phone-initial-picker {
+  inline-size:min(24rem,calc(100% - 24px)); max-inline-size:100%; max-block-size:calc(100% - 24px);
+  margin:auto; padding:13px;
+  color:var(--ink); background:var(--surface);
+  border:1px solid #628598; border-radius:14px;
+}
+.phone-initial-picker::backdrop { background:#040a13b8; }
+.phone-initial-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.phone-initial-heading h3 { font-size:1.04rem; letter-spacing:0; }
+.phone-initial-heading button { padding:5px 8px; }
+.phone-initial-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); gap:6px; }
+.phone-initial-option { min-width:44px; padding:5px; background:var(--raised); border-color:var(--stroke); color:var(--ink); }
+.phone-initial-option[aria-pressed="true"] { border-color:#83d8d2; background:#234853; }
+.phone-initial-all { grid-column:1/-1; }

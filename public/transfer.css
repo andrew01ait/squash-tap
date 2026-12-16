@@ -77,8 +77,8 @@ input::file-selector-button { cursor: pointer; color: var(--ink); background: #2
 .sport-scope label:first-child > span { color: var(--menu-sports); }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
-#journal-tools summary::after, .disclosure > summary::after, .player-record summary::after, .result-summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid #9aaebf; border-bottom: 2px solid #9aaebf; transform: rotate(45deg); }
-details[open] > .result-summary::after, .player-record[open] summary::after, .disclosure[open] > summary::after, #journal-tools[open] summary::after { transform: rotate(225deg); }
+#journal-tools summary::after, .disclosure > summary::after, .player-record > summary::after, .result-summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid #9aaebf; border-bottom: 2px solid #9aaebf; transform: rotate(45deg); }
+details[open] > .result-summary::after, .player-record[open] > summary::after, .disclosure[open] > summary::after, #journal-tools[open] summary::after { transform: rotate(225deg); }
 .sport-scope, .filter-grid, .stats-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 14px; }
 .sport-scope { margin-bottom: clamp(19px,2.5vw,29px); }
 .sport-scope label { min-width: 0; }

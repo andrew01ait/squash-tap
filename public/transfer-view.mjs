@@ -5,7 +5,7 @@ import {localDate,rowWinner,statistics} from './interchange.mjs?v=0.16.0';
 import {byPlayer,matchInsights,matchesPerson,newest,matchDuration,monthlyStatistics,opponentTrend} from './transfer-state.mjs?v=10';
 import {tx,modeText,sportText,durationText,errorText,momentText,outcomeText} from './transfer-copy.mjs?v=16';
 import {language} from './locale.mjs';
-import {mountOpponentFilter} from './phone-opponent-filter.mjs?v=1';
+import {mountOpponentFilter} from './phone-opponent-filter.mjs?v=2';
 export {newest};
 const $=id=>document.getElementById(id);
 export function node(tag,text,className) {
