@@ -1,6 +1,6 @@
 # Keep Score
 
-A standalone, offline racket-sport scorekeeper for Wear OS. Current watch release: **v0.23.23**, Android version code **70**. No account is required; scores and saved history live on the watch.
+A standalone, offline racket-sport scorekeeper for Wear OS. Current watch release: **v0.23.24**, Android version code **72**. No account is required; scores and saved history live on the watch.
 
 [**Keep Score website and watch app download**](https://squash-tap-andrew.endruuu.chatgpt.site/) · [Source for this release](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip) · [GitHub](https://github.com/andrew01ait/squash-tap) · [Install using your phone](INSTALLATION.md)
 
@@ -155,3 +155,7 @@ The audience page adapts to portrait phones and short landscape screens. Portrai
 Settings groups Display, Feedback, Data, Watch shortcuts and App controls. Vibration, spoken score, reminder, screen and palette selectors save in place and show the selected tick until Back to Settings; button, hardware Back and swipe share that route. Selecting an already selected option does not navigate. Live sharing opens its audience QR automatically when ready while the waiting page remains visible; moving elsewhere prevents a late QR interruption.
 
 Head-to-head counts previous completed matches in the same sport/mode, excluding the current match. Singles use the saved opponent identity. Doubles require the same partner and opposing pair, allowing the opponents to swap positions. Unknown/unnamed players never guess a match. The latest meeting uses its recorded date/time, with actual scores and retirement outcome. No full history or saved-player identifiers are published.
+
+### Optional match vitals charts
+
+The watch retains raw match sensor recordings locally. On a private one-hour phone journal transfer, optionally choose the summary-only or summary-and-chart option for selected completed matches (up to 12 bounded minute timelines). The separate audience-link choice defaults off per match: optional numerical minute charts of the wearer begin only after opt-in. Only relative minute aggregates and known set ends are sent, never raw samples or historical health records. Turning sharing off replaces the encrypted score frame without chart data once connected; viewers clear it on their next refresh. Active charts use a separate authenticated encrypted envelope and a server-enforced maximum three-minute reading deadline: viewers cannot fetch it after that deadline even outside the webpage. Expired ciphertext is purged on the next relevant relay request. Final broadcasts retain the established ten-minute expiry. Viewers can retain copies already viewed; this is not medical data interpretation.

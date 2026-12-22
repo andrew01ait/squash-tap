@@ -187,6 +187,15 @@ final class MatchSensorPilot {
     MatchSensorSummary liveSummary(String match){
         return isActive(match)&&reading!=null?summarize(SystemClock.elapsedRealtime()):null;
     }
+    SortedMap<Integer,Long> liveSetEnds(String match){
+        SortedMap<Integer,Long> ends=new TreeMap<>();
+        if(!isActive(match)||reading==null)return ends;
+        for(Period period:periods)if(period.completed&&!period.uncertain&&period.end!=NONE&&period.index<=6){
+            long offset=period.end-reading.start;
+            if(offset>0)ends.put(period.index,offset);
+        }
+        return ends;
+    }
     long liveStartedAt(String match){return isActive(match)?sessionEpoch:0;}
     String liveZoneId(String match){return isActive(match)?sessionZone:"";}
     String stepsStatus(String match){

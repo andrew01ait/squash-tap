@@ -1,10 +1,12 @@
 # Versions and compatibility
 
-Current official watch release: **v0.23.23**, Android version code **70**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
+Current official watch release: **v0.23.24**, Android version code **72**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
 
 The optional `spoken_scores` boolean is included in full backups. An older backup without the setting restores the default, Off. The app reads all earlier match books. B6 carries personal annotations, and rally encodings and CSV retain their existing formats.
 
 In 0.23.20, private journal links can additionally include a per-result `matchVitals` map when explicitly enabled. Older transfers still open normally, scores and CSV/backup formats are unchanged, and the isolated pilot storage is not imported. Audience frames optionally include a temporary categorical `vitalIntensity`, never the readings or personal reference data.
+
+In 0.23.24, an explicit private chart permission enables selected finished-match minute timelines; old journal links remain summary-only. Separately consented public charts use a distinct authenticated `chart` direction and an optional encrypted envelope with a capped relay expiry; the original `out` score context and old live clients remain unchanged. The additive 0009 migration is required before advertising this release. Local chart samples include optional step-source provenance, retaining older cumulative data and suppressing ambiguous rates.
 
 The 0.23.19 quick-stat redesign changes watch presentation only. Scoring, saved data, backup and transfer schemas are unchanged.
 

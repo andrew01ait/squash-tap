@@ -4,7 +4,8 @@ import {rowMode,rowSport} from './sports.mjs?v=0.16.3';
 import {newest} from './transfer-state.mjs?v=10';
 import {durationText} from './transfer-copy.mjs?v=17';
 import {chartRow,disclosure,item,preview,shareBar} from './insight-cards.mjs?v=1';
-import {intensityLevels} from './vitals-data.mjs?v=1';
+import {intensityLevels} from './vitals-data.mjs?v=2';
+import {renderVitalTimeline,renderTimelineUnavailable} from './vital-charts.mjs?v=1';
 
 const copy = {
   title:['Vitals','Vitalwerte','Données vitales','Datos vitales'],
@@ -176,6 +177,12 @@ export function renderMatchVitals(host,report,{row,rows,reports}={}) {
     item('p',msg('distanceMethod')),
     item('p',msg('intensityHow')+' '+msg('explainIntensity')));
   host.replaceChildren(title,intensityCard(baseline.rating));
+  if(report.timeline||report.timelineOmitted||report.timelineUnavailable){
+    const charts=item('section','','minute-timeline');
+    if(report.timeline)renderVitalTimeline(charts,report.timeline);
+    else renderTimelineUnavailable(charts,report.timelineOmitted);
+    host.append(charts);
+  }
   if(visual.children.length)host.append(visual);
   if(extras.children.length)host.append(extras);
   host.append(help);

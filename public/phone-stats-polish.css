@@ -95,3 +95,40 @@
 .phone-initial-option { min-width:44px; padding:5px; background:var(--raised); border-color:var(--stroke); color:var(--ink); }
 .phone-initial-option[aria-pressed="true"] { border-color:#83d8d2; background:#234853; }
 .phone-initial-all { grid-column:1/-1; }
+
+/* Open player records are one continuous card; closed rows keep their existing rhythm. */
+#statistics :is(#opponent-balances,#partner-balances) .player-record[open] {
+  margin-block: 4px 8px;
+  padding-inline: 8px;
+  background: var(--raised);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+#statistics :is(#opponent-balances,#partner-balances) .player-record[open] > summary {
+  border-radius: 12px 12px 0 0;
+}
+#statistics .player-record[open] > .player-detail {
+  min-width: 0;
+  padding-block: 4px 14px;
+}
+#statistics .player-detail .timing div {
+  grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr);
+  column-gap: 12px;
+}
+#statistics .player-detail .timing :is(dt,dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  #statistics .player-detail .timing div {
+    grid-template-columns: minmax(0,1fr);
+    gap: 1px;
+    padding-block: 4px;
+  }
+}
+@media (forced-colors:active) {
+  #statistics :is(#opponent-balances,#partner-balances) .player-record[open] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

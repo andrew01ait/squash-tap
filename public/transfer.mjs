@@ -1,6 +1,6 @@
-import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=2';
+import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=3';
 import {confirmPhoneLinkOpen} from './phone-link-open.mjs?v=1';
-import {vitalsFromSnapshot} from './vitals-data.mjs?v=1';
+import {vitalsFromSnapshot} from './vitals-data.mjs?v=2';
 import {renderRecentResults} from './journal-recent-results.mjs?v=2';
 import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
 import {renderPeriodInsights} from './insights-period.mjs?v=2';
@@ -695,7 +695,8 @@ async function initialize(){
     if(data.expiresAt<=Date.now()){expire();return;}
     originalNotes=notesFromSnapshot(incoming.matchNotes,new Set(matches.map(row=>row[1])));
     try {pointReplays=replaysFromSnapshot(incoming.pointReplay,matches);} catch {pointReplays=new Map();}
-    matchVitals=vitalsFromSnapshot(incoming.matchVitals,matches);
+    matchVitals=vitalsFromSnapshot(incoming.matchVitals,matches,incoming.vitalChartConsent===true);
+    delete incoming.vitalChartConsent;
     delete incoming.matchVitals;
     for(const row of matches)originals.set(row[1],row);
     snapshot=incoming;expiry=data.expiresAt;catalog=names;rows=matches;refreshPlayerIndexes();current=snapshot.currentOpponentId||'';

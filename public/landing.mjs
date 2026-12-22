@@ -1,7 +1,7 @@
 import {mountLanguage, language, t} from './locale.mjs';
 import {bindPageCopy} from './page-copy.mjs';
 import {mountRallyDemo} from './landing-interaction.mjs?v=3';
-import {landingCopy} from './landing-copy.mjs';
+import {landingCopy} from './landing-copy.mjs?v=charts1';
 
 const applyCopy = bindPageCopy(document, landingCopy);
 let refreshDemo = () => {};

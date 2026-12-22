@@ -101,7 +101,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private static final int SETTINGS_NOTIFICATION_REQUEST=71, SETUP_NOTIFICATION_REQUEST=72;
     private Runnable pendingMatchNotifications;
     private MatchSensorPilot matchSensors;
-    private final Runnable sensorObserver=()->{refreshPilotSensors();refreshSharedIntensity();};
+    private final Runnable sensorObserver=()->{refreshPilotSensors();refreshSharedVitals();};
     private android.app.Dialog sensorRequestedFrom;
     private TextView pilotStatus,pilotCurrent;
     private LinearLayout pilotTimelinePanel;
@@ -1475,7 +1475,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         final int[] colors={0xffffaeb4,0xff9adacd,0xffa0c9ff,0xffffd093};
         boolean showReference=profile!=null&&preferences.getBoolean("pilot_vital_reference",true);
         for(int metric=0;metric<charts.length;metric++){
-            boolean rate=summary!=null&&summary.hasCaptureTimes(metric)&&(metric==3||postMatch&&(metric==1||metric==2));
+            boolean rate=summary!=null&&(metric==3&&summary.hasCaptureTimes(metric)||postMatch&&(metric==1||metric==2)&&summary.hasVerifiedStepCaptureTimes());
             List<Float> entries=new ArrayList<>();List<Long> times=new ArrayList<>();
             long previousTime=-1;
             int previousSegment=-1,pairs=0;
@@ -1483,7 +1483,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             if(summary!=null)for(MatchSensorSummary.ChartPoint point:summary.chart()){
                 float value=pilotChartValue(point,metric,rate);
                 Long stamp=point.capturedAt(metric);
-                if(!Float.isFinite(value)||rate&&stamp==null)continue;
+                if(!Float.isFinite(value)||rate&&stamp==null||rate&&(metric==1||metric==2)&&point.stepsSource!=1)continue;
                 long time=stamp==null?point.millis:stamp;
                 if(previousTime>=0){
                     long interval=time-previousTime;
@@ -2354,9 +2354,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return lastSharedIntensity;
     }
-    private void refreshSharedIntensity(){
+    private void refreshSharedVitals(){
         LiveScoreClient.Session session=live==null?null:live.session();
-        if(session==null||!session.sharesIntensity||!session.matchId.equals(book.current().id()))return;
+        if(session==null||(!session.sharesIntensity&&!session.sharesCharts)||!session.matchId.equals(book.current().id()))return;
         try{live.offer(liveSnapshot());}catch(Exception ignored){}
     }
     private org.json.JSONObject liveSnapshot()throws Exception{
@@ -2373,6 +2373,34 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             org.json.JSONObject intensity=sharedIntensity(activeLink,m);
             if(intensity!=null)snapshot.put("vitalIntensity",intensity);
         }else lastSharedIntensity=null;
+        if(activeLink!=null&&activeLink.sharesCharts&&activeLink.matchId.equals(m.id())&&!remote&&
+                matchSensors!=null&&(rooms==null||!rooms.readOnly())&&!matchSensors.disabledFor(m.id())){
+            MatchSensorSummary totals;java.util.SortedMap<Integer,Long> ends;
+            long started;
+            if(m.complete()){
+                MatchSensorPilot.Report report=matchSensors.report(m.id());
+                totals=report!=null&&report.finished?report.totals:null;
+                ends=report!=null&&report.finished?report.setEnds:java.util.Collections.emptySortedMap();
+                started=report!=null?report.startedAt:0;
+            }else{
+                totals=matchSensors.liveSummary(m.id());ends=matchSensors.liveSetEnds(m.id());
+                started=matchSensors.liveStartedAt(m.id());
+            }
+            if(totals!=null&&started>0){
+                java.util.SortedMap<Integer,Long> verifiedEnds=new java.util.TreeMap<>();
+                for(java.util.Map.Entry<Integer,Long> end:ends.entrySet())if(end.getKey()<m.gameCount()&&m.game(end.getKey()).winner()>=0)verifiedEnds.put(end.getKey(),end.getValue());
+                long observed=VitalChartSharing.latestCapture(totals);
+                org.json.JSONObject timeline=VitalChartSharing.aggregate(totals,verifiedEnds,m.complete(),Math.max(0,activeLink.chartsConsentAt-started));
+                if(observed>=0&&timeline!=null){
+                    org.json.JSONArray sharedRows=timeline.getJSONArray("rows");
+                    // A reading omitted from the aggregate must not refresh stale chart data.
+                    observed=Math.min(observed,(sharedRows.getJSONArray(sharedRows.length()-1).getInt(0)+1L)*VitalChartSharing.MINUTE-1);
+                    org.json.JSONObject shared=VitalChartSharing.sanitizePublic(new org.json.JSONObject()
+                        .put("timeline",timeline).put("observedMinute",(started+observed)/VitalChartSharing.MINUTE),m.complete(),System.currentTimeMillis());
+                    if(shared!=null)snapshot.put("vitalChart",shared);
+                }
+            }
+        }
         return snapshot;
     }
 
@@ -2490,10 +2518,27 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             !book.current().complete()&&!matchSensors.disabledFor(book.current().id())&&
             (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
     }
-    private void startAudience(boolean shareIntensity){
+    private boolean allowLiveCharts(){
+        return matchSensors!=null&&matchSensors.enabled()&&!book.current().complete()&&
+            !matchSensors.disabledFor(book.current().id())&&
+            (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
+    }
+    private void confirmAudienceCharts(Runnable approved){
+        LinearLayout c=panel(ui.pick("Share numeric match vitals?","Numerische Vitalwerte teilen?","Partager les mesures chiffrées ?","¿Compartir datos vitales numéricos?"),"audience-chart-choice",MenuSection.SHARING);
+        paragraph(c,ui.pick(
+            "Anyone with the audience link (including forwarded copies) can see your minute-level heart rate, steps, estimated distance and calories from this match, only from the moment you turn sharing on. Sharing is optional, per match. You can turn it off; offline removal waits for connection. Viewers may keep copies. Final charts expire with the score.",
+            "Alle mit dem Zuschauerlink (auch weitergeleitet) sehen pro Minute deinen Puls, Schritte, geschätzte Distanz und Kalorien dieser Partie, erst ab dem Zeitpunkt deiner Freigabe. Freiwillig, pro Partie. Ausschalten ist möglich; offline erst bei Verbindung wirksam. Kopien können bleiben. Die Charts laufen mit dem Endstand ab.",
+            "Toute personne ayant le lien, même transféré, peut voir ton pouls, tes pas, ta distance estimée et tes calories par minute de ce match, uniquement dès ton accord. Facultatif, par match. La désactivation hors ligne attend la connexion. Les copies peuvent subsister. Les courbes expirent avec le score.",
+            "Cualquier persona con el enlace, incluso reenviado, puede ver tu pulso, pasos, distancia y calorías estimadas por minuto de este partido, solo desde que das tu permiso. Opcional por partido. Desactivar sin conexión espera la conexión. Los espectadores pueden guardar copias. Los gráficos caducan con el marcador."));
+        primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),this::showLive);
+        secondaryButton(c,ui.pick("Share numeric charts","Numerische Charts teilen","Partager les courbes chiffrées","Compartir gráficos numéricos"),approved);
+        backButton(c,"Back",this::showLive);
+    }
+    private void startAudience(boolean shareIntensity){startAudience(shareIntensity,false);}
+    private void startAudience(boolean shareIntensity,boolean shareCharts){
         try{
-            live.start(liveSnapshot(),shareIntensity&&allowLiveIntensity());
-            refreshSharedIntensity();
+            live.start(liveSnapshot(),shareIntensity&&allowLiveIntensity(),shareCharts&&allowLiveCharts());
+            refreshSharedVitals();
             LiveScoreClient.Session started=live.session();
             if(started!=null&&started.ready)showAudienceQr(started);else showLive();
         }catch(Exception e){message(tr("Cannot share"),safe(e),this::showLive);}
@@ -2508,10 +2553,16 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
                 paragraph(c,tr("Anyone with this link can view this match’s score, names and previous-meeting summary. Live links last up to eight hours; final results remain for ten minutes after completion. Audience members cannot change the score."));
             }else paragraph(c,tr("Creating your audience link… The QR will open when it is ready."));
             if(s.sharesIntensity)secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();});
+            if(s.sharesCharts)secondaryButton(c,ui.pick("Stop sharing charts","Charts nicht mehr teilen","Ne plus partager les courbes","Dejar de compartir gráficos"),()->{live.stopSharingCharts();showLive();});
+            else if(allowLiveCharts()&&!s.chartsRemovalPending)secondaryButton(c,ui.pick("Share match charts","Partie-Charts teilen","Partager les courbes du match","Compartir gráficos del partido"),()->confirmAudienceCharts(()->{
+                if(s==live.session()&&allowLiveCharts()){live.enableSharingCharts();refreshSharedVitals();}showLive();
+            }));
+            if(s.chartsRemovalPending)paragraph(c,ui.pick("Chart removal pending connection.","Chart-Entfernung wartet auf Verbindung.","Retrait des courbes en attente de connexion.","Retirada de gráficos pendiente de conexión."));
             secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();});
         }else{
             primaryButton(c,tr("Start live sharing"),()->startAudience(false));
             paragraph(c,tr("Share this match’s score, names and head-to-head summary with an audience. Previous meetings use the same sport and saved players; doubles requires both teams to match. Start with an internet connection, then share the QR link. Offline scores and final results retry when the connection returns."));
+            if(allowLiveCharts())secondaryButton(c,ui.pick("Go live with match charts","Live mit Partie-Charts starten","Direct avec courbes du match","Directo con gráficos del partido"),()->confirmAudienceCharts(()->startAudience(false,true)));
             if(allowLiveIntensity()){
                 paragraph(c,ui.pick(
                     "Optional: Anyone with the audience link, including a forwarded copy, can see your effort level compared with past matches. No pulse values are shared. Stopping cannot recall copies viewers made.",
@@ -2582,6 +2633,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result)));}
             catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
         });
+        paragraph(content,ui.pick(
+            "Or include minute charts (heart rate, steps and estimated distance and energy) from up to 12 selected recent measured matches, where timestamped data exist. Other matches keep summaries. Gaps remain unmeasured; the same one-hour link applies.",
+            "Oder zusätzlich Minuten-Charts (Puls, Schritte, geschätzte Distanz und Energie) aus bis zu 12 ausgewählten, zuletzt gemessenen Partien mit Zeitstempeln. Weitere Partien behalten Zusammenfassungen. Lücken bleiben sichtbar; derselbe Ein-Stunden-Link gilt.",
+            "Ou inclure les courbes par minute (pouls, pas, distance et énergie estimées) de 12 matchs mesurés récents sélectionnés, si horodatés. Les autres gardent les résumés. Les lacunes restent visibles ; le lien dure une heure.",
+            "O incluye gráficos por minuto (pulso, pasos, distancia y energía estimadas) de hasta 12 partidos medidos recientes seleccionados, si hay marcas de tiempo. Los demás conservan resúmenes. Se mantienen los huecos; el enlace dura una hora."));
+        secondaryButton(content,ui.pick("Include vitals and charts","Vitalwerte und Charts teilen","Inclure mesures et courbes","Incluir datos vitales y gráficos"),()->{
+            try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result),true));}
+            catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
+        });
         backButton(content,transferReturnLabel,transferReturn);
     }
     private void createPhoneTransfer(boolean filtered,List<MatchResult> selected,org.json.JSONObject vitals){
@@ -2614,7 +2674,8 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
                 if(nfc.canSend())navigationButton(content,tr("Share page via NFC"),
                     ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
                 String purpose=transferView.equals("backup")?tr("Download a complete backup, or select a backup file to restore. Restore requires a separate watch confirmation."):transferView.equals("opponents")?tr("Edit saved names in your phone browser."):transferView.equals("import")?tr("Select a Keep Score CSV in your phone browser."):transfer.includesNotes?tr("Use this link to edit results and personal match notes on your phone."):tr("Add or edit results, browse statistics or download CSV in your browser.");
-                if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
+                if(transfer.includesVitalCharts)paragraph(content,ui.pick("This link includes vitals and minute charts.","Dieser Link enthält Vitalwerte und Minuten-Charts.","Ce lien inclut les mesures et courbes.","Este enlace incluye datos vitales y gráficos."));
+                else if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
                 paragraph(content,purpose+tr("\n\nExpires ")+java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+tr(". Send edits on the phone, then receive them here."));
             }else{
                 paragraph(content,tr("End the current phone link to open this one."));

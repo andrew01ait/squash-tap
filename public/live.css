@@ -111,3 +111,6 @@ footer p { margin: 0 0 .5rem; }
   background: currentColor;
   vertical-align: .13em;
 }
+
+/* Keep whole words in narrow headers; reduce type before wrapping. */
+#sets-heading,#games-heading,#score-unit{overflow-wrap:normal;word-break:normal;font-size:clamp(.65rem,2.4vw,.78rem)}

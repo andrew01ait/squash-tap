@@ -124,7 +124,7 @@ public class MatchSensorPilotUiTest {
     }
     @Test public void resultEntryShowsMeasuredSummaryAndErasablePrivateHistory(){
         sensors.edit().putString("past","squash;9;true;8:130:145:111:209:6:8:115000:127.2"
-            +"@1000,0,111,0,0.0,1000,1000,1000@31000,0,130,24,15.0,31000,31000,31000@61000,1,145,30,20.0,61000,61000,61000@91000,1,140,50,40.0,91000,91000,91000"
+            +"@1000,0,111,0,0.0,1000,1000,1000,1@31000,0,130,24,15.0,31000,31000,31000,1@61000,1,145,30,20.0,61000,61000,61000,1@91000,1,140,50,40.0,91000,91000,91000,1"
             +";0=5:120:133:111:-1:3:4:59000;1=7:140:150:115:-1:3:4:53000;ends=0:59000,1:115000").commit();
         app.action(TouchTargets.MENU);button("Results (1)").performClick();
         for(View v:views())if(v.isClickable()&&v.getContentDescription()!=null&&v.getContentDescription().toString().contains("Open match result.")){v.performClick();break;}

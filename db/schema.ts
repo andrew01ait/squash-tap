@@ -15,6 +15,7 @@ export const liveGames = sqliteTable("live_games", {
   id: text("id").primaryKey(), ownerHash: text("owner_hash").notNull(), viewerHash: text("viewer_hash").notNull(),
   expiresAt: integer("expires_at").notNull(), activeExpiresAt: integer("active_expires_at"), revision: integer("revision").notNull(),
   cipher: text("cipher").notNull(), updatedAt: integer("updated_at").notNull(),
+  chartCipher: text("chart_cipher"), chartExpiresAt: integer("chart_expires_at"),
 }, table => [index("live_games_expiry").on(table.expiresAt)]);
 
 export const matchRooms = sqliteTable("match_rooms", {

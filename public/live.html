@@ -12,8 +12,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/match-web.css?v=0.18.1">
   <link rel="stylesheet" href="/score-outcome.css?v=1">
-  <link rel="stylesheet" href="/live.css?v=3">
-  <script type="module" src="/live.mjs?v=3"></script>
+  <link rel="stylesheet" href="/live.css?v=chart1">
+  <link rel="stylesheet" href="/vital-charts.css?v=1">
+  <script type="module" src="/live.mjs?v=5"></script>
 </head>
 <body>
 <header class="site-head"><div class="sheet-frame masthead">
@@ -59,6 +60,7 @@
             <tbody id="set-scores"></tbody>
           </table>
         </section>
+        <section id="live-vital-charts" class="panel panel-pad minute-timeline" hidden aria-label="Shared match vitals"></section>
       </div>
       <aside class="match-aside">
         <section id="head-to-head" class="panel panel-pad" hidden aria-labelledby="history-heading">
@@ -82,7 +84,7 @@
       </aside>
     </div>
   </div>
-  <footer><details><summary>About this broadcast</summary><p>Read-only scoreboard. Updates arrive after scoring on the watch. If its connection drops, the last received score stays visible. Anyone with the complete audience link can view this match and any previous-meeting summary. Final results remain available for 10 minutes after completion; stopping sharing closes the link sooner.</p><p>If enabled by the person scoring, this link can show their current intensity relative to their own usual level. No individual measurements are shown.</p></details></footer>
+  <footer><details><summary>About this broadcast</summary><p>Read-only scoreboard. Updates arrive after scoring on the watch. If its connection drops, the last received score stays visible. Anyone with the complete audience link can view this match and any previous-meeting summary. Final results remain available for 10 minutes after completion; stopping sharing closes the link sooner.</p><p>Optional intensity is a relative level only. If separately enabled by the scorer, this link can also show their numeric minute charts for this match. The charts are not raw sensor samples and expire with the broadcast.</p></details></footer>
 </main>
 </body>
 </html>

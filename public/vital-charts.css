@@ -1,0 +1,24 @@
+.minute-timeline{min-width:0;margin-block:1rem}
+.minute-timeline h4{margin:0 0 .6rem;color:var(--ink,var(--text,#f4f7fb));font-size:1.04rem}
+.minute-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;min-width:0}
+.minute-chart-card{margin:0;padding:.6rem;min-width:0;border:1px solid var(--line,#304052);border-radius:.7rem;background:var(--surface,var(--panel-deep,#0f1722));--chart:#ff9eae}
+.minute-chart-card[data-metric=steps]{--chart:#6fcfb9}
+.minute-chart-card[data-metric=meters]{--chart:#8bbcff}
+.minute-chart-card[data-metric=energy]{--chart:#f0bb78}
+.minute-chart-card figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.22rem .5rem;margin-bottom:.3rem;font-size:.95rem;overflow-wrap:anywhere}
+.minute-unit,.minute-note{font-size:.84rem;color:var(--muted,#b4c2d3);overflow-wrap:anywhere}
+.minute-note{margin:.65rem 0 0}
+.minute-chart-card svg{display:block;width:100%;height:auto;overflow:visible}
+.minute-grid{stroke:var(--line,#304052);stroke-width:1}
+.minute-axis{fill:var(--muted,#b4c2d3);font-size:10px;font-variant-numeric:tabular-nums}
+.minute-marker{stroke:var(--muted,#b4c2d3);stroke-dasharray:3 3;opacity:.72}
+.minute-line{stroke:var(--chart);stroke-width:2;stroke-linecap:round;fill:none}.minute-point,.minute-bar{fill:var(--chart)}
+.minute-values{margin-top:.7rem;border-top:1px solid var(--line,#304052);padding-top:.6rem;min-width:0}
+.minute-values summary{font-weight:650;cursor:pointer;min-height:44px;padding:.55rem 0}
+.minute-values table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:.77rem;overflow-wrap:anywhere}
+.minute-values th,.minute-values td{padding:.35rem .18rem;text-align:right;border-bottom:1px solid var(--line,#304052);line-height:1.25}
+.minute-values th:first-child{text-align:left}
+#live-vital-charts[hidden]{display:none!important}
+#live-vital-charts{margin-block:0;min-width:0}
+@media (prefers-color-scheme:light){.minute-chart-card{--chart:#d76a81}}
+@media(max-width:370px){.minute-chart-card{padding:.4rem}.minute-values table{font-size:.7rem}}

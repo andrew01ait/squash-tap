@@ -1,5 +1,16 @@
 # Releases
 
+## Web journal · 2026-12-22 · Expanded opponent cards
+
+- Expanded opponent and partner records use an understated tinted, rounded panel. Timing labels and values stack on narrow phones to prevent overlap; the three balance rings and collapsed rows are unchanged. Web-only refinement; no APK or Play update.
+
+## 0.23.24 · Direct candidate code 72 · Play candidate 73
+
+- Optional selected, finished-match minute charts in the one-hour private journal; summaries alone remain the existing option. Up to 12 bounded charts; raw measurements stay on the watch.
+- Separately authorize the current public spectator link to show the watch wearer’s measured charts, only from opt-in. Default off, revoke with the watch, and enforce active chart expiry server-side after at most three minutes without new measured readings. No consent is inherited into a new match or link.
+- Pulse, steps/min, estimated metres/min and estimated kcal/min, with measured gaps, known set ends and a readable values table. The scoreboard remains above charts on phones. Older ambiguous step sources and unsupported interval-only rates are not fabricated; genuine summary totals remain.
+- Same shared sources for the direct and Play candidate. No Play track submission.
+
 ## 0.23.23 · Direct APK code 70 · Play candidate 71
 
 - A dedicated REC badge keeps the active vital recording visible at double-digit scores, game/match ball and in ambient. PAUSE distinguishes a real recording break; no recording is claimed when it is off.

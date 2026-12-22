@@ -1,6 +1,6 @@
 # Building and installing Keep Score
 
-The current direct Wear OS release is **v0.23.23**, Android version code **70**. To install or update the app on a watch, follow the [phone installation guide](INSTALLATION.md). The latest user-facing changes are in the [changelog](CHANGELOG.md).
+The current direct Wear OS release is **v0.23.24**, Android version code **72**. To install or update the app on a watch, follow the [phone installation guide](INSTALLATION.md). The latest user-facing changes are in the [changelog](CHANGELOG.md).
 
 ## Development builds
 
@@ -13,7 +13,7 @@ python3 scripts/bootstrap_android.py
 python3 scripts/build.py --sdk .local/android-sdk --junit .local/android-sdk/junit.jar --hamcrest .local/android-sdk/hamcrest-core.jar --unsigned
 ```
 
-The aligned development APK is written to `build/0.23.23/aligned.apk`. For installation over an existing official app, use the release on the download page.
+The aligned development APK is written to `build/0.23.24/aligned.apk`. For installation over an existing official app, use the release on the download page.
 
 The native tests exercise Android views and scoring behavior. The web suite covers the phone interfaces, scoring interoperability and temporary sharing. See the [test guide](TESTING.md) for the commands and prerequisites appropriate to these suites.
 
@@ -63,3 +63,7 @@ website-only change does not alter release feeds, APKs or Play tracks.
 ## Nutzungsstatistik: öffentliche Startseite
 
 Ein im eigenen Tab sichtbar gewordener Besuch der öffentlichen Startseite wird einmal als aggregierter Aufruf erfasst. Kein Cookie oder Gerätekennzeichen wird angelegt; Herkunft und Geräteklasse bleiben grob. Ein Land wird nur angezeigt, wenn es der Hosting-Dienst übermittelt. Private Handy-Links, Schiedsrichter- und Zuschaueransichten führen dieses Startseiten-Skript nicht aus. Diese Web-Änderung ändert keine Wear-OS-Version oder APK.
+
+## Live chart retention migration 0009
+
+Migration 0009 adds only two nullable columns to the existing live score relay table for a separate authenticated chart ciphertext and bounded expiry. Existing score ciphertext and rows are unchanged. Apply through the Site deployment’s packaged migrations before new chart-capable clients are advertised. Old clients send neither optional field and remain compatible; a missing field clears a prior chart. The relay never returns expired chart ciphertext and purges it on relevant requests. No production data was queried or altered in local QA. Test with a migrated synthetic legacy row before deployment.
