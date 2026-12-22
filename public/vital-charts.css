@@ -22,3 +22,9 @@
 #live-vital-charts{margin-block:0;min-width:0}
 @media (prefers-color-scheme:light){.minute-chart-card{--chart:#d76a81}}
 @media(max-width:370px){.minute-chart-card{padding:.4rem}.minute-values table{font-size:.7rem}}
+
+.minute-end-legend{display:flex;flex-wrap:wrap;gap:.3rem .6rem;align-items:center;margin-top:.6rem;color:var(--muted,#b4c2d3);font-size:.84rem}
+.minute-end-label{display:flex;align-items:center;gap:.35rem;font-weight:650}
+.minute-end-label::before{content:'';height:1rem;border-inline-start:2px dashed currentColor}
+.minute-end-marks{display:flex;flex-wrap:wrap;gap:.25rem .4rem;list-style:none;padding:0;margin:0}
+.minute-end-marks>li{padding:.12rem .35rem;border:1px solid var(--line,#304052);border-radius:.3rem;white-space:nowrap}

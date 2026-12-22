@@ -45,3 +45,19 @@
 .replay-card .replay-slider input[type="range"] { margin:0; width:100%; min-height:2rem; }
 .replay-card > .replay-muted { font-size:.78rem; color:var(--muted); margin:.5rem 0 0; }
 .replay-card > .replay-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; padding:0; margin:0; }
+
+/* Vitals replay: compact metric values and a single measured timeline. */
+.replay-vitals{min-width:0;margin-top:.85rem;padding-top:.7rem;border-top:1px solid var(--line,#304052)}
+.replay-vitals .context-help-title{font-size:1rem}
+.replay-vitals-approximation,.replay-vitals-minute,.replay-vitals-range{font-size:.84rem;color:var(--muted);margin:.3rem 0;overflow-wrap:anywhere}
+.replay-vitals-minute{font-weight:650}
+.replay-vitals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.5rem 0}
+.replay-vitals-value{border:1px solid var(--line);border-radius:.5rem;padding:.45rem;min-width:0;overflow-wrap:anywhere}
+.replay-vitals-value>dt{font-size:.78rem;color:var(--muted)}
+.replay-vitals-value>dd{font-variant-numeric:tabular-nums;font-weight:720;font-size:1.04rem;margin:.2rem 0}
+.replay-vitals-level{font-weight:700;font-size:.9rem;margin:.4rem 0 .15rem;color:var(--muted)}
+.replay-vitals-level[data-level=below]{color:#9dcfff}
+.replay-vitals-level[data-level=typical]{color:#a4eadb}
+.replay-vitals-level[data-level=above]{color:#ffce91}
+.minute-replay-cursor{stroke:#f6f7fb;stroke-width:1.4;stroke-dasharray:3 2}
+.minute-reference-band{fill:#4aab94;opacity:.17}

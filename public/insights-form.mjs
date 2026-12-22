@@ -1,4 +1,5 @@
 import {chartRow,disclosure,preview} from './insight-cards.mjs?v=1';
+import {contextHelp} from './context-help.mjs?v=1';
 import {t,language} from './locale.mjs';
 import {durationText,modeText,momentText,sportText,tx} from './transfer-copy.mjs?v=16';
 import {newest,matchDuration} from './transfer-state.mjs?v=10';
@@ -55,6 +56,7 @@ const copy={
   bo5Explain:['Percentages use only completed best-of-five squash matches with verifiable game scores. Best-of-three matches are not included.','Die Prozentwerte beziehen sich nur auf abgeschlossene Best-of-5-Partien mit nachvollziehbaren Spielständen. Best-of-3-Partien zählen nicht mit.','Les pourcentages utilisent seulement les matchs au meilleur des cinq jeux terminés dont les scores sont vérifiables. Les matchs au meilleur des trois sont exclus.','Los porcentajes solo usan partidos al mejor de cinco completados con marcadores verificables. Los partidos al mejor de tres no se incluyen.'],
   bo5Retired:['Retirements excluded: {0}','Aufgaben nicht mitgezählt: {0}','Abandons exclus : {0}','Abandonos excluidos: {0}'],
   bo5Unknown:['Unknown format or incomplete scores excluded: {0}','Unbekanntes Format oder unvollständige Spielstände nicht mitgezählt: {0}','Format inconnu ou scores incomplets exclus : {0}','Formato desconocido o marcadores incompletos excluidos: {0}'],
+  bo5Heading:['Match length distribution','Verteilung nach Satzanzahl','Répartition par nombre de manches','Distribución por duración'],
   bo5Distribution:['Share of matches by length, not win rate.','Anteil nach Satzanzahl, nicht die Siegquote.','Répartition par nombre de jeux, pas le taux de victoire.','Proporción por número de juegos, no tasa de victorias.'],
   more:['Show more matches','Weitere Partien anzeigen','Afficher plus de matchs','Mostrar más partidos'],
 };
@@ -192,7 +194,10 @@ function bo5Panel(rows){
   const {card,summary,content}=disclosure('stats-bo5',msg('bo5'),msg('shortBo5'));
   const {counts,winsByLength,retired,unknown,completed}=bestOfFiveSquash(rows);
   preview(summary,completed?msg('bo5Summary',counts[3],counts[4],counts[5]):msg('completedBo5',0));
-  content.append(el('p',msg('bo5Distribution'),'stats-subline'));
+  const notes=[msg('bo5Distribution'),msg('bo5Explain')];
+  if(retired)notes.push(msg('bo5Retired',retired));
+  if(unknown)notes.push(msg('bo5Unknown',unknown));
+  content.append(contextHelp(el('h4',msg('bo5Heading')),t('What counts?','Was zählt mit?','Quels matchs sont inclus ?','¿Qué partidos cuentan?'),notes));
   for(const k of [3,4,5]){
     const row=chartRow(msg('bo5Games',k),completed?100*counts[k]/completed:null,msg('bo5Share',counts[k],completed));
     row.classList.add('phone-bo5-row');
@@ -204,12 +209,6 @@ function bo5Panel(rows){
     const outcome=el('small',tx('{0} won · {1} lost',winsByLength[k],counts[k]-winsByLength[k]),'stats-subline');
     row.append(bar,outcome);content.append(row);
   }
-  const help=el('details',undefined,'insight-disclosure');
-  help.append(el('summary',t('What counts?','Was zählt mit?','Quels matchs sont inclus ?','¿Qué partidos cuentan?')),
-    el('p',msg('bo5Explain'),'stats-subline'));
-  if(retired)help.append(el('p',msg('bo5Retired',retired),'stats-subline'));
-  if(unknown)help.append(el('p',msg('bo5Unknown',unknown),'stats-subline'));
-  content.append(help);
   return card;
 }
 

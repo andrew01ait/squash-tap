@@ -14,10 +14,11 @@
   <link rel="stylesheet" href="/transfer.css?v=26">
   <link rel="stylesheet" href="/journal-banners.css?v=2">
   <link rel="stylesheet" href="/journal-vitals.css?v=2">
-  <link rel="stylesheet" href="/vital-charts.css?v=1">
-  <link rel="stylesheet" href="/insights-replay.css?v=1">
+  <link rel="stylesheet" href="/vital-charts.css?v=2">
+  <link rel="stylesheet" href="/context-help.css?v=1">
+  <link rel="stylesheet" href="/insights-replay.css?v=2">
   <link rel="stylesheet" href="/phone-stats-polish.css?v=4">
-  <script type="module" src="/transfer.mjs?v=35"></script>
+  <script type="module" src="/transfer.mjs?v=37"></script>
 </head>
 <body>
 <main>
@@ -122,8 +123,8 @@
       </details>
       <details class="stats-disclosure monthly-panel" id="stats-months">
         <summary><span class="stats-card-title" id="month-chart-title" data-i="Month by month">Month by month</span></summary>
-        <div class="stats-disclosure-body"><div class="month-chart-head">
-          <label id="month-metric-field"><span data-i="Metric">Metric</span><select id="month-metric">
+        <div class="stats-disclosure-body"><div class="month-chart-head context-help-header">
+          <label id="month-metric-field" class="context-help-title"><span data-i="Metric">Metric</span><select id="month-metric">
             <option value="played" data-i="Matches">Matches</option>
             <option value="won" data-i="Wins">Wins</option>
             <option value="lost" data-i="Losses">Losses</option>
@@ -131,9 +132,12 @@
             <option value="totalSeconds" data-i="Recorded playing time">Recorded playing time</option>
             <option value="averageSeconds" data-i="Average duration">Average duration</option>
           </select></label>
+          <details id="month-chart-time-note" class="context-help" hidden>
+            <summary data-aria="About time statistics" aria-label="About time statistics">?</summary>
+            <div class="context-help-body"><p data-i="Time statistics exclude unusually long durations and require both timestamps.">Time statistics exclude unusually long durations and require both timestamps.</p></div>
+          </details>
         </div>
         <p id="month-chart-empty" class="muted" data-i="No matches in this selection." hidden>No matches in this selection.</p>
-        <p id="month-chart-time-note" class="muted" data-i="Time statistics exclude unusually long durations and require both timestamps." hidden>Time statistics exclude unusually long durations and require both timestamps.</p>
         <dl id="month-chart" class="month-chart" aria-labelledby="month-chart-title"></dl>
         <div id="month-pages" class="pagination" hidden>
           <button type="button" class="secondary" id="older-months" data-i="Older">Older</button><span id="month-page" aria-live="polite"></span><button type="button" class="secondary" id="newer-months" data-i="Newer">Newer</button>

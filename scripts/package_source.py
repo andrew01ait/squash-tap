@@ -4,7 +4,6 @@ from pathlib import Path
 import argparse
 import json
 import re
-import shutil
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,7 +100,14 @@ def package(github_directory=None):
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             raise RuntimeError('GitHub export directory must be empty')
     payload = [(file, source_bytes(file)) for file in source_files()]
-    destination = ROOT / 'public/KeepScore-source.zip'
+    # Keep a local source backup outside the deployed assets. Public source download
+    # URLs redirect to a dedicated GitHub snapshot of the current release.
+    destination = ROOT / 'outputs/KeepScore-source.zip'
+    destination.parent.mkdir(exist_ok=True)
+    legacy = ROOT / 'public/SquashTap-source.zip'
+    previous = ROOT / 'public/KeepScore-source.zip'
+    if legacy.exists() and (not previous.is_file() or legacy.read_bytes() != previous.read_bytes()):
+        raise RuntimeError('Legacy source archive differs; preserve it for review')
     with zipfile.ZipFile(destination, 'w', zipfile.ZIP_DEFLATED) as archive:
         for file, body in payload:
             entry = zipfile.ZipInfo('KeepScore/' + file.relative_to(ROOT).as_posix(),
@@ -110,8 +116,9 @@ def package(github_directory=None):
             mode = 0o755 if file.stat().st_mode & 0o111 else 0o644
             entry.external_attr = mode << 16
             archive.writestr(entry, body)
-    # Older links use the original app name for the current source download.
-    shutil.copyfile(destination, ROOT / 'public/SquashTap-source.zip')
+    # Preserve the local generated backup, and leave the deployed public paths to the Worker.
+    previous.unlink(missing_ok=True)
+    legacy.unlink(missing_ok=True)
     if target is not None:
         target.mkdir(parents=True, exist_ok=True)
         for file, body in payload:

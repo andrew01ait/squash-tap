@@ -89,12 +89,33 @@ try{
     assert.equal(await js("document.querySelectorAll('.vitals-slot').length"),2);
     assert.equal(await js(focused+".querySelectorAll('.minute-chart-card').length"),4);
     assert.equal(await js(focused+".querySelectorAll('.minute-line').length"),26);
+    const helper=focused+".querySelector('.minute-timeline details.context-help')";
+    assert.equal(await js(helper+".open"),false);
+    assert.equal(await js(helper+".querySelector('.context-help-body').checkVisibility()"),false);
+    assert.match(await js(helper+".querySelector('summary').getAttribute('aria-label')"),/About these charts/);
+    assert.equal(await js(focused+".querySelectorAll('.minute-end-marks li').length"),2);
+    assert.equal(await js(helper+".querySelector('summary').getBoundingClientRect().width"),44);
+    await js(helper+".querySelector('summary').focus()");
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    assert.equal(await js(helper+".open"),true);
+    assert.match(await js(helper+".querySelector('.context-help-body').innerText"),/Gaps are unmeasured/);
+    assert.equal(await js('document.documentElement.scrollWidth>innerWidth'),false);
+    await js(helper+".querySelector('summary').click()");
+    assert.equal(await js(helper+".open"),false);
+
     assert.equal(await js('document.documentElement.scrollWidth>innerWidth'),false);
     hint={level:'above',sampledAtMs:Date.now()};
     await send('Page.navigate',{url:base+'/live.html?qa='+width+'#'+fragment});
     await until("location.search==='?qa="+width+"' && !document.querySelector('#live-intensity')?.hidden && Boolean(document.querySelector('#live-intensity')?.textContent)");
     assert.match(await js("document.querySelector('#live-intensity').textContent"),/above usual/);
     await until("Boolean(document.querySelector('#live-vital-charts:not([hidden])')) && document.querySelectorAll('#live-vital-charts .minute-chart-card').length===4");
+    assert.equal(await js("document.querySelector('#live-vital-charts details.context-help').open"),false);
+    await js("document.querySelector('#live-vital-charts details.context-help > summary').click()");
+    assert.equal(await js("document.querySelector('#live-vital-charts details.context-help').open"),true);
+    assert.match(await js("document.querySelector('#live-vital-charts .context-help-body').innerText"),/Distance is estimated/);
+    assert.equal(await js('document.documentElement.scrollWidth>innerWidth'),false);
+    await js("document.querySelector('#live-vital-charts details.context-help > summary').click()");
     if(process.env.CHART_SCREENSHOT && width===390){
       const size=await send('Page.getLayoutMetrics');
       const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:390,height:Math.ceil(size.cssContentSize.height),scale:1}});
@@ -110,6 +131,20 @@ try{
   await until(second+".documentElement.lang==='de'");
   assert.match(await js(second+".querySelector('#live-vital-charts').textContent"),/Geteilte Vitalwerte der Person mit der Uhr/);
   assert.equal(await js(second+".documentElement.scrollWidth>390"),false);
+  for(const [lang,helpName] of [['de','Über diese Charts'],['fr','À propos de ces courbes'],['es','Acerca de estos gráficos'],['en','About these charts']]){
+    await js("(()=>{let s="+second+".querySelector('#audience-language select');s.value='"+lang+"';s.dispatchEvent(new Event('change'));return true})()");
+    await until(second+".documentElement.lang==="+JSON.stringify(lang));
+    assert.equal(await js(second+".querySelector('#live-vital-charts details.context-help > summary').getAttribute('aria-label')"),helpName);
+    assert.equal(await js(second+".documentElement.scrollWidth>390"),false);
+  }
+  await js("document.querySelector('#live-vital-charts details.context-help > summary').click()");
+  assert.equal(await js("document.querySelector('#live-vital-charts details.context-help').open"),true);
+  phase='paused';
+  await until("document.querySelector('#phase').textContent==='Paused'");
+  assert.equal(await js("document.querySelector('#live-vital-charts details.context-help').open"),true);
+  phase='playing';
+  await until("document.querySelector('#phase').textContent!=='Paused'");
+
   assert.equal(await js("getComputedStyle(document.querySelector('#live-vital-charts .minute-charts')).gridTemplateColumns.split(' ').length"),2);
   assert.equal(await js("document.querySelector('#score-0').textContent"),'9');
   liveChart=false;

@@ -1,5 +1,13 @@
 # Releases
 
+## 0.23.25 (74) · Play candidate 0.23.25-play.1 (75)
+
+- Compact phone journal and live audience menus, grouped 48dp touch controls and concise scope/expiration text.
+- Private journal remembers two local, default-off switches: include vitals and minute charts. Every new link still requires an explicit Create phone link tap. Turning vitals off clears charts; an existing link retains its original scope.
+- Public live chart consent remains separate and per match, with visible revoke/stop controls and no inheritance from private choices.
+- Correct landing page APK link/version for the current direct release. Both source ZIP addresses redirect to the version-specific public GitHub source snapshot; all existing APKs including the pilot remain untouched.
+- Compact contextual web help and approximate point replay synchronized with available minute-level vitals; missing rates remain explicitly identified and unmeasured.
+
 ## Web journal · 2026-12-22 · Expanded opponent cards
 
 - Expanded opponent and partner records use an understated tinted, rounded panel. Timing labels and values stack on narrow phones to prevent overlap; the three balance rings and collapsed rows are unchanged. Web-only refinement; no APK or Play update.

@@ -1,6 +1,8 @@
 import handler from "vinext/server/fetch-handler";
 import landingHtml from "../public/index.html?raw";
+import releaseProperties from "../public/release.properties?raw";
 import { handleTransfer } from "./relay.mjs";
+import { sourceDownloadAlias } from "./source-download.mjs";
 import { handleRooms } from "./rooms.mjs";
 import { handleLive } from "./live.mjs";
 import { handleImprint, handleSupport } from "./imprint.mjs";
@@ -44,6 +46,8 @@ const analytics = Object.freeze({
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const path = new URL(request.url).pathname;
+    const sourceAlias = sourceDownloadAlias(request, releaseProperties);
+    if (sourceAlias) return sourceAlias;
     if (isAnalyticsRoute(path)) {
       return (await handleAnalytics(request, env.DB, analytics)) ??
         new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });

@@ -1,5 +1,5 @@
 import {freshLiveIntensity} from './vitals-data.mjs?v=2';
-import {cleanAudienceChart,renderVitalTimeline,renderTimelineUnavailable,LIVE_CHART_AGE_MS} from './vital-charts.mjs?v=1';
+import {cleanAudienceChart,renderVitalTimeline,renderTimelineUnavailable,LIVE_CHART_AGE_MS} from './vital-charts.mjs?v=3';
 import {open} from './interchange.mjs?v=charts2';
 import {sportName, sportMarkup} from './sports.mjs?v=0.16.3';
 import {livePeriodComplete,validateLive} from './live-data.mjs?v=2';

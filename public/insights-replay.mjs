@@ -1,3 +1,4 @@
+import {mountReplayVitals} from './replay-vitals.mjs?v=1';
 import {details, rowRules, scorePairs} from './sports.mjs';
 import {traceRecordedGame} from './referee-scoring.mjs?v=insights1';
 import {t} from './locale.mjs';
@@ -49,7 +50,7 @@ const SVG_NS='http://www.w3.org/2000/svg';
 const STEP_MS=660, GAME_BREAK_MS=1050;
 const CHART={left:34,right:390,top:14,bottom:112,zero:63};
 
-export function renderReplay(container,row,replay){
+export function renderReplay(container,row,replay,vitals){
   if(!replay?.games.some(Boolean))return;
   const {format,games}=replay;
   const doc=container.ownerDocument;
@@ -128,6 +129,7 @@ export function renderReplay(container,row,replay){
   const formTitle=t('Last {0} points','Letzte {0} Punkte','{0} derniers points','Últimos {0} puntos',5);
   form.append(formLabel,chips);
   panel.append(summary,label,now,gamePoint,chart,form,caption,controls,sliderLabel,status);
+  const replayVitals=vitals?.timeline?mountReplayVitals(panel,vitals.timeline,games.length,vitals.pulseRange):null;
   if(games.some(value=>!value))panel.append(node('p',t('Games without a recording are skipped.','Sätze ohne Aufzeichnung werden übersprungen.','Les manches non enregistrées sont ignorées.','Se omiten los juegos no registrados.'),'replay-muted'));
 
   let frames=null,gaps=[],recent=[],cursor=0,timer=null,playing=false,gameIndex=firstGame,scale=1;
@@ -172,6 +174,7 @@ export function renderReplay(container,row,replay){
     slider.setAttribute('aria-valuetext',caption.textContent);
     previous.disabled=cursor===0&&prevGame()<0;next.disabled=cursor===last&&nextGame()<0;
     paintChart();
+    replayVitals?.show(gameIndex,last?cursor/last:0);
     if(announce)status.textContent=caption.textContent+' · '+names[0]+' '+frame.score[0]+' : '+frame.score[1]+' '+names[1]+' · '+lead.textContent;
     refreshPlay();
   }

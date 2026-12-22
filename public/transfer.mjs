@@ -1,4 +1,4 @@
-import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=3';
+import {renderMatchVitals,renderVitalsInsights,matchVitalsBaseline} from './journal-vitals.mjs?v=5';
 import {confirmPhoneLinkOpen} from './phone-link-open.mjs?v=1';
 import {vitalsFromSnapshot} from './vitals-data.mjs?v=2';
 import {renderRecentResults} from './journal-recent-results.mjs?v=2';
@@ -7,8 +7,8 @@ import {renderPeriodInsights} from './insights-period.mjs?v=2';
 import {paintDashboard} from './stats-dashboard.mjs?v=2';
 import {renderResultsBanner,renderPlayersBanner} from './journal-banners.mjs?v=2';
 import {preview} from './insight-cards.mjs?v=1';
-import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=2';
-import {formScopes,renderFormInsights} from './insights-form.mjs?v=5';
+import {replaysFromSnapshot,renderReplay} from './insights-replay.mjs?v=3';
+import {formScopes,renderFormInsights} from './insights-form.mjs?v=6';
 import {renderMatchupInsights} from './insights-matchups.mjs?v=2';
 import {journalAction,journalIconFor} from './journal-icons.mjs?v=1';
 import {scoreValue} from './match-sheet.mjs?v=2';
@@ -20,7 +20,7 @@ import {SPORTS,sportMarkup,rowSport,rowMode} from './sports.mjs?v=0.16.3';
 import {open,seal,name,parseCsv,writeCsv,HEADER,statistics,localDate,rowWinner} from './interchange.mjs?v=0.16.0';
 import {addName,incomingPayload,checkRetirementSupport,initialView,filteredRows,sportsByPlayer,inScope,filterPlayers,recentPlayerRanks,playersInLast30Days,matchCountsByPlayer,sortPlayers,EMPTY_MATCH_NOTES,normalizeMatchNotes,sameMatchNotes,notesFromSnapshot,matchNoteEdits,eventLabels,sortResults,last30Days,recordedTime,matchDuration,newest,monthlyStatistics,opponentStatistics,matchesPerson} from './transfer-state.mjs?v=10';
 import {resultCard,shortRecord,renderStatistics,renderSquashTime,renderMonthChart,orderedSports,node,playerHeadToHead} from './transfer-view.mjs?v=20';
-import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=17';
+import {tx,errorText,sportText,modeText,momentText} from './transfer-copy.mjs?v=18';
 
 const $=id=>document.getElementById(id);
 const PAGE_SIZE=25;
@@ -265,13 +265,13 @@ function renderResults(reset=true) {
       }
     }
     const replay=pendingResults.has(id)?null:pointReplays.get(id);
+    const vitals=pendingResults.has(id)?null:matchVitals.get(id);
     if(replay){
       const section=node('div',undefined,'replay-slot');
       card.querySelector('.score-sheet')?.after(section);
       if(!section.parentNode)actions.before(section);
-      try {renderReplay(section,r,replay);} catch {section.remove();}
+      try {renderReplay(section,r,replay,vitals?.timeline?{timeline:vitals.timeline,pulseRange:matchVitalsBaseline(row,vitals,referenceRows,matchVitals).pulseRange}:undefined);} catch {section.remove();}
     }
-    const vitals=pendingResults.has(id)?null:matchVitals.get(id);
     if(vitals){
       const section=node('section',undefined,'vitals-slot');
       renderMatchVitals(section,vitals,{row,rows:referenceRows,reports:matchVitals});

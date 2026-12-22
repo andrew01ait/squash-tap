@@ -1,4 +1,5 @@
 import {t,language} from './locale.mjs';
+import {contextHelp} from './context-help.mjs?v=1';
 
 export const MAX_TIMELINE_MINUTES=360;
 export const MAX_JOURNAL_CHARTS=12;
@@ -41,6 +42,11 @@ export function cleanAudienceChart(frame,now=Date.now(),allowStale=false){
 const copy={
  title:['Match timeline','Verlauf dieser Partie','Courbes du match','Evolución del partido'],
  audience:['Watch wearer’s shared match charts','Geteilte Vitalwerte der Person mit der Uhr','Courbes partagées par la personne qui porte la montre','Gráficos compartidos por quien lleva el reloj'],
+ help:['About these charts','Über diese Charts','À propos de ces courbes','Acerca de estos gráficos'],
+ endsShort:['Set / game ends','Satzenden','Fins de manche','Fines de set'],
+ endShort:['{0}: {1} min','{0}: {1} Min.','{0} : {1} min','{0}: {1} min'],
+ missingSteps:['No minute values for steps / distance','Keine Minutenwerte für Schritte/Distanz','Pas de valeurs minute pour les pas / la distance','Sin valores por minuto de pasos / distancia'],
+ missingMetrics:['No minute values: {0}','Keine Minutenwerte: {0}','Pas de valeurs minute : {0}','Sin valores por minuto: {0}'],
  method:['Minute summaries from actual watch readings. Gaps are unmeasured; rates use verified intervals only. Older step timelines without a verified source may omit rate charts.','Minuten-Zusammenfassungen tatsächlicher Uhrmessungen. Lücken sind nicht gemessen; Raten beruhen nur auf verifizierten Intervallen. Bei älteren Schrittdaten ohne verifizierte Quelle können Raten fehlen.','Résumés à la minute des mesures réelles de la montre. Lacunes non mesurées ; taux issus d’intervalles vérifiés. Les anciens enregistrements sans source vérifiée peuvent omettre certains taux.','Resúmenes por minuto de mediciones reales del reloj. Huecos sin medir; tasas de intervalos verificados. Los registros antiguos sin una fuente verificada pueden omitir tasas.'],
  distance:['Distance is estimated at 0.70 m per step.','Distanz aus Schritten geschätzt (0,70 m pro Schritt).','Distance estimée à 0,70 m par pas.','Distancia estimada a 0,70 m por paso.'],
  pulse:['Heart rate','Puls','Pouls','Pulso'],
@@ -68,7 +74,7 @@ const metrics=[{key:'pulse',unit:'bpm',column:1,kind:'line',digits:0},{key:'step
   {key:'meters',unit:'m/min',column:2,kind:'bars',factor:.7,digits:1},{key:'energy',unit:'kcal/min',column:3,kind:'bars',digits:1}];
 function reading(row,metric){return row[metric.column]===null?null:row[metric.column]*(metric.factor??1);}
 const niceMax=(value,pulse)=>{const max=Math.max(pulse?40:1,value);const step=10**Math.floor(Math.log10(max/4));return Math.ceil(max/step)*step;};
-function chartCard(timeline,metric){
+function chartCard(timeline,metric,{reference=null}={}){
   const values=timeline.rows.map(row=>({m:row[0],v:reading(row,metric)})).filter(p=>p.v!==null);
   if(!values.length)return null;
   const card=node('figure','','minute-chart-card');
@@ -77,9 +83,10 @@ function chartCard(timeline,metric){
   head.append(node('strong',msg(metric.key)),node('span',metric.unit,'minute-unit'));
   const box=svg('svg',{viewBox:'0 0 320 146',role:'img','aria-label':msg(metric.key)+' '+metric.unit});
   const X0=41,X1=306,Y0=8,Y1=111;
-  const max=niceMax(Math.max(...values.map(p=>p.v)),metric.kind==='line');
+  const max=niceMax(Math.max(...values.map(p=>p.v),reference?.high??0),metric.kind==='line');
   const x=m=>X0+(X1-X0)*m/timeline.minutes;
   const y=v=>Y1-(Y1-Y0)*v/max;
+  if(reference&&metric.key==='pulse')box.append(svg('rect',{x:X0,y:y(reference.high),width:X1-X0,height:y(reference.low)-y(reference.high),class:'minute-reference-band'}));
   for(const v of [0,max/2,max]){
     box.append(svg('line',{x1:X0,x2:X1,y1:y(v),y2:y(v),class:'minute-grid'}),text(X0-5,y(v)+3,n(v,1),{'text-anchor':'end',class:'minute-axis'}));
   }
@@ -105,23 +112,56 @@ function chartCard(timeline,metric){
   card.append(head,box);
   return card;
 }
+/** A single compact chart with an approximate replay-position cursor; readings remain actual minute bins. */
+export function replayMetricChart(timeline,reference){
+  const metric=metrics.find(m=>timeline.rows.some(row=>reading(row,m)!==null));
+  if(!metric)return null;
+  const card=chartCard(timeline,metric,{reference:metric.key==='pulse'?reference:null});
+  const box=card.querySelector('svg');
+  const cursor=svg('line',{x1:41,x2:41,y1:8,y2:111,class:'minute-replay-cursor'});
+  box.append(cursor);
+  return {card,move(minute){
+    const position=41+265*Math.max(0,Math.min(timeline.minutes,minute))/timeline.minutes;
+    cursor.setAttribute('x1',String(position));cursor.setAttribute('x2',String(position));
+  }};
+}
 export function renderVitalTimeline(host,raw,{audience=false,observedMinute,paused=false}={}){
   const timeline=cleanVitalTimeline(raw);
   if(!timeline){host.replaceChildren(node('p',msg('missing'),'minute-note'));return;}
   const heading=node('h4',msg(audience?'audience':'title'));
+  const helpWasOpen=host.querySelector('details.context-help')?.open;
+  const oldTrigger=host.querySelector('details.context-help > summary');
+  const focusWasHelp=Boolean(oldTrigger&&oldTrigger===document.activeElement);
+  const valuesWereOpen=host.querySelector('details.minute-values')?.open;
+  const notes=[msg('method'),msg('distance')];
+  if(timeline.ends.length)notes.push(msg('ends')+': '+timeline.ends.map(([index,min])=>msg('end',index+1,n(min))).join(' · '));
+  const helpHeader=contextHelp(heading,msg('help'),notes,{open:helpWasOpen});
   const charts=node('div','','minute-charts');
   for(const metric of metrics){const figure=chartCard(timeline,metric);if(figure)charts.append(figure);}
-  host.replaceChildren(heading);
+  host.replaceChildren(helpHeader);
   if(Number.isSafeInteger(observedMinute)){
     const when=new Intl.DateTimeFormat(language(),{hour:'2-digit',minute:'2-digit'}).format(new Date(observedMinute*60_000));
     host.append(node('p',msg('last',when)+(paused?' · '+msg('paused'):''),'minute-note'));
   }
-  host.append(charts,node('p',msg('method')+' '+msg('distance'),'minute-note'));
+  host.append(charts);
+  const missingMetrics=metrics.filter(metric=>!timeline.rows.some(row=>reading(row,metric)!==null));
+  if(missingMetrics.length){
+    const stepsOnly=missingMetrics.length===2&&missingMetrics.every(metric=>metric.column===2);
+    host.append(node('p',stepsOnly?msg('missingSteps'):msg('missingMetrics',missingMetrics.map(metric=>msg(metric.key)).join(' · ')),'minute-note minute-unavailable-metrics'));
+  }
   if(timeline.minutes===MAX_TIMELINE_MINUTES)host.append(node('p',msg('capped'),'minute-note'));
   if(timeline.ends.length){
-    host.append(node('p',msg('ends')+': '+timeline.ends.map(([index,min])=>msg('end',index+1,n(min))).join(' · '),'minute-note'));
+    const legend=node('div','','minute-end-legend');
+    const label=node('span',msg('endsShort'),'minute-end-label');
+    const marks=node('ul','','minute-end-marks');marks.setAttribute('aria-label',msg('ends'));
+    for(const [index,min] of timeline.ends){
+      const mark=node('li',msg('endShort',index+1,n(min)));
+      mark.setAttribute('aria-label',msg('end',index+1,n(min)));marks.append(mark);
+    }
+    legend.append(label,marks);host.append(legend);
   }
   const details=node('details','','minute-values');
+  details.open=Boolean(valuesWereOpen);
   details.append(node('summary',msg('table')));
   const table=node('table'),thead=node('thead'),header=node('tr');
   for(const label of [msg('minute'),...metrics.map(m=>msg(m.key)+' ('+m.unit+')')]){
@@ -135,6 +175,7 @@ export function renderVitalTimeline(host,raw,{audience=false,observedMinute,paus
     tbody.append(tr);
   }
   table.append(tbody);details.append(table);host.append(details);
+  if(focusWasHelp)helpHeader.querySelector('summary').focus({preventScroll:true});
 }
 export function renderTimelineUnavailable(host,omitted=false,stale=false){
   host.replaceChildren(node('p',msg(stale?'stale':omitted?'omitted':'missing'),'minute-note'));

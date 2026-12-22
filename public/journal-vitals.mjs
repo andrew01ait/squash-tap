@@ -5,7 +5,8 @@ import {newest} from './transfer-state.mjs?v=10';
 import {durationText} from './transfer-copy.mjs?v=17';
 import {chartRow,disclosure,item,preview,shareBar} from './insight-cards.mjs?v=1';
 import {intensityLevels} from './vitals-data.mjs?v=2';
-import {renderVitalTimeline,renderTimelineUnavailable} from './vital-charts.mjs?v=1';
+import {renderVitalTimeline,renderTimelineUnavailable} from './vital-charts.mjs?v=3';
+import {contextHelp} from './context-help.mjs?v=1';
 
 const copy = {
   title:['Vitals','Vitalwerte','Données vitales','Datos vitales'],
@@ -13,6 +14,7 @@ const copy = {
   noData:['No vitals in this selection.','Keine Vitalwerte in dieser Auswahl.','Aucune donnée vitale dans cette sélection.','No hay datos vitales en esta selección.'],
   scope:['{0} of {1} matches with vitals','{0} von {1} Partien mit Vitalwerten','Données vitales pour {0} matchs sur {1}','Datos vitales en {0} de {1} partidos'],
   count:['{0} of {1} matches','{0} von {1} Partien','{0} matchs sur {1}','{0} de {1} partidos'],
+  averages:['Measurements','Messwerte','Mesures','Mediciones'],
   explain:['Only measurements included in this phone transfer. Averages give each measured match equal weight. Missing readings do not count as zero.','Nur Messwerte aus dieser Übertragung. In den Durchschnitten zählt jede gemessene Partie gleich viel. Fehlende Werte zählen nicht als null.','Uniquement les mesures de ce transfert. Chaque match mesuré a le même poids dans la moyenne. Les valeurs manquantes ne valent pas zéro.','Solo mediciones de esta transferencia. Cada partido medido pesa lo mismo en las medias. Los valores ausentes no cuentan como cero.'],
   avPulse:['Avg. heart rate','Ø Puls','Fréquence cardiaque moy.','Frecuencia cardíaca media'],
   range:['Heart rate range','Pulsbereich','Plage de fréquence cardiaque','Rango de frecuencia cardíaca'],
@@ -69,12 +71,14 @@ export function matchVitalsBaseline(row,report,rows=[],reports=new Map()){
   const result=summarizeVitals(eligible,reports);
   const pulses=eligible.map(candidate=>reports.get(candidate[1])?.avgBpm)
     .filter(Number.isFinite).sort((a,b)=>a-b);
-  if(intensityLevels.includes(report.intensity))result.rating={level:report.intensity,source:'onWatch'};
-  else if(Number.isFinite(report.avgBpm)&&pulses.length>=5){
+  if(pulses.length>=5){
     const median=quantile(pulses,.5);
-    const low=Math.min(quantile(pulses,.2),median-3);
-    const high=Math.max(quantile(pulses,.8),median+3);
-    result.rating={level:report.avgBpm<low?'below':report.avgBpm>high?'above':'typical',source:'fromJournal',count:pulses.length};
+    result.pulseRange={low:Math.min(quantile(pulses,.2),median-3),high:Math.max(quantile(pulses,.8),median+3),count:pulses.length};
+  }else result.pulseRange=null;
+  if(intensityLevels.includes(report.intensity))result.rating={level:report.intensity,source:'onWatch'};
+  else if(Number.isFinite(report.avgBpm)&&result.pulseRange){
+    const {low,high,count}=result.pulseRange;
+    result.rating={level:report.avgBpm<low?'below':report.avgBpm>high?'above':'typical',source:'fromJournal',count};
   }else result.rating=null;
   return result;
 }
@@ -171,12 +175,8 @@ export function renderMatchVitals(host,report,{row,rows,reports}={}) {
     extras.append(tile(msg('range'),low+'–'+high+' bpm'));
   }
   if (report.activeSeconds!==undefined) extras.append(tile(msg('active'),durationText(Math.round(report.activeSeconds))));
-  const help=item('details','','vitals-help');
-  help.append(item('summary',msg('baselineDetails')),
-    item('p',msg('baselineHelp')),
-    item('p',msg('distanceMethod')),
-    item('p',msg('intensityHow')+' '+msg('explainIntensity')));
-  host.replaceChildren(title,intensityCard(baseline.rating));
+  const header=contextHelp(title,msg('baselineDetails'),[msg('baselineHelp'),msg('distanceMethod'),msg('intensityHow')+' '+msg('explainIntensity')]);
+  host.replaceChildren(header,intensityCard(baseline.rating));
   if(report.timeline||report.timelineOmitted||report.timelineUnavailable){
     const charts=item('section','','minute-timeline');
     if(report.timeline)renderVitalTimeline(charts,report.timeline);
@@ -185,12 +185,12 @@ export function renderMatchVitals(host,report,{row,rows,reports}={}) {
   }
   if(visual.children.length)host.append(visual);
   if(extras.children.length)host.append(extras);
-  host.append(help);
 }
 export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
   if (!reports.size) {host.replaceChildren();return;}
   const state=host.querySelector('details')?.open;
   const recentOpen=host.querySelector('details.vitals-recent')?.open;
+  const helpOpen=host.querySelector('details.context-help')?.open;
   const stats=summarizeVitals(rows,reports);
   const {card,summary,content}=disclosure('stats-vitals',msg('title'));
   card.open=Boolean(state);
@@ -201,9 +201,8 @@ export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
     return;
   }
   preview(summary,msg('scope',stats.measured.length,rows.length),100*stats.measured.length/rows.length);
-  const help=item('details','','vitals-help');
-  help.append(item('summary',msg('baselineDetails')),item('p',msg('explain')),item('p',msg('distanceMethod')));
-  content.append(help);
+  const notes=[msg('explain'),msg('distanceMethod'),msg('explainIntensity')];
+  content.append(contextHelp(item('h4',msg('averages')),msg('baselineDetails'),notes,{open:helpOpen}));
   const tiles=item('dl','','vitals-tiles');
   for (const [key,label] of [['avgBpm','avPulse'],['steps','avSteps'],['distance','avDistance'],['kcal','avKcal']]){
     const {average,count}=stats[key];
@@ -218,7 +217,7 @@ export function renderVitalsInsights(host,{rows,reports,onMatch,opponents}){
       const count=stats.intensity[level];
       levels.append(chartRow(msg(level),100*count/intensityTotal,msg('count',count,intensityTotal),level==='typical'?'positive':'previous'));
     }
-    content.append(levels,item('p',msg('explainIntensity'),'stats-subline'));
+    content.append(levels);
   }
   const recent=item('details','','vitals-recent');
   recent.open=Boolean(recentOpen);

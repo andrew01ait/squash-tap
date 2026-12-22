@@ -2524,15 +2524,21 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
     }
     private void confirmAudienceCharts(Runnable approved){
+        scrollPositions.remove("audience-chart-choice");
         LinearLayout c=panel(ui.pick("Share numeric match vitals?","Numerische Vitalwerte teilen?","Partager les mesures chiffrées ?","¿Compartir datos vitales numéricos?"),"audience-chart-choice",MenuSection.SHARING);
-        paragraph(c,ui.pick(
-            "Anyone with the audience link (including forwarded copies) can see your minute-level heart rate, steps, estimated distance and calories from this match, only from the moment you turn sharing on. Sharing is optional, per match. You can turn it off; offline removal waits for connection. Viewers may keep copies. Final charts expire with the score.",
-            "Alle mit dem Zuschauerlink (auch weitergeleitet) sehen pro Minute deinen Puls, Schritte, geschätzte Distanz und Kalorien dieser Partie, erst ab dem Zeitpunkt deiner Freigabe. Freiwillig, pro Partie. Ausschalten ist möglich; offline erst bei Verbindung wirksam. Kopien können bleiben. Die Charts laufen mit dem Endstand ab.",
-            "Toute personne ayant le lien, même transféré, peut voir ton pouls, tes pas, ta distance estimée et tes calories par minute de ce match, uniquement dès ton accord. Facultatif, par match. La désactivation hors ligne attend la connexion. Les copies peuvent subsister. Les courbes expirent avec le score.",
-            "Cualquier persona con el enlace, incluso reenviado, puede ver tu pulso, pasos, distancia y calorías estimadas por minuto de este partido, solo desde que das tu permiso. Opcional por partido. Desactivar sin conexión espera la conexión. Los espectadores pueden guardar copias. Los gráficos caducan con el marcador."));
-        primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),this::showLive);
-        secondaryButton(c,ui.pick("Share numeric charts","Numerische Charts teilen","Partager les courbes chiffrées","Compartir gráficos numéricos"),approved);
-        backButton(c,"Back",this::showLive);
+        compactShareText(c,ui.pick(
+            "Anyone with the spectator link (even forwarded) sees your minute-level pulse, steps, estimated distance and calories from consent onward.",
+            "Jeder mit dem Zuschauerlink (auch weitergeleitet) sieht ab Freigabe Puls, Schritte, gesch. Distanz und Kalorien pro Minute.",
+            "Toute personne ayant le lien, même transféré, voit dès ton accord pouls, pas, distance est. et calories par minute.",
+            "Cualquiera con el enlace, incluso reenviado, ve desde tu permiso pulso, pasos, distancia y calorías estimadas por minuto."));
+        compactShareText(c,ui.pick(
+            "This match only. Turn off anytime; offline removal waits for connection. Copies may remain. Expires with score.",
+            "Nur diese Partie. Stopp jederzeit; offline erst bei Verbindung. Kopien können bleiben. Ablauf mit Endstand.",
+            "Ce match uniquement. Arrêt possible ; hors ligne, attend la connexion. Copies possibles. Expire avec le score.",
+            "Solo este partido. Desactiva cuando quieras; sin conexión espera. Pueden quedar copias. Caduca con el marcador."));
+        compactShareButton(primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),this::showLive));
+        compactShareButton(secondaryButton(c,ui.pick("Share numeric charts","Numerische Charts teilen","Partager les courbes chiffrées","Compartir gráficos numéricos"),approved));
+        compactShareButton(backButton(c,"Back",this::showLive));
     }
     private void startAudience(boolean shareIntensity){startAudience(shareIntensity,false);}
     private void startAudience(boolean shareIntensity,boolean shareCharts){
@@ -2545,35 +2551,37 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     void showLive(){
         if(rooms.readOnly()&&!rooms.isHost()){rooms.hub();return;}
-        LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=paragraph(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
+        if(live.session()==null)scrollPositions.remove("live");
+        LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=compactShareText(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
         if(s!=null){
             if(s.ready){
-                primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s));
-                if(nfc.canSend())navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard"));
-                paragraph(c,tr("Anyone with this link can view this match’s score, names and previous-meeting summary. Live links last up to eight hours; final results remain for ten minutes after completion. Audience members cannot change the score."));
-            }else paragraph(c,tr("Creating your audience link… The QR will open when it is ready."));
-            if(s.sharesIntensity)secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();});
-            if(s.sharesCharts)secondaryButton(c,ui.pick("Stop sharing charts","Charts nicht mehr teilen","Ne plus partager les courbes","Dejar de compartir gráficos"),()->{live.stopSharingCharts();showLive();});
-            else if(allowLiveCharts()&&!s.chartsRemovalPending)secondaryButton(c,ui.pick("Share match charts","Partie-Charts teilen","Partager les courbes du match","Compartir gráficos del partido"),()->confirmAudienceCharts(()->{
+                compactShareButton(primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s)));
+                if(nfc.canSend())compactShareButton(navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard")));
+            }else compactShareText(c,ui.pick("Creating link… QR opens when ready.","Link wird erstellt… QR öffnet danach.","Création du lien… QR dès que prêt.","Creando enlace… QR al estar listo."));
+            // Revocation and stopping are easy to reach, not buried below explanatory text.
+            if(s.sharesCharts)compactShareButton(secondaryButton(c,ui.pick("Stop sharing charts","Charts nicht mehr teilen","Ne plus partager les courbes","Dejar de compartir gráficos"),()->{live.stopSharingCharts();showLive();}));
+            else if(allowLiveCharts()&&!s.chartsRemovalPending)compactShareButton(secondaryButton(c,ui.pick("Share match charts","Partie-Charts teilen","Partager les courbes du match","Compartir gráficos del partido"),()->confirmAudienceCharts(()->{
                 if(s==live.session()&&allowLiveCharts()){live.enableSharingCharts();refreshSharedVitals();}showLive();
-            }));
-            if(s.chartsRemovalPending)paragraph(c,ui.pick("Chart removal pending connection.","Chart-Entfernung wartet auf Verbindung.","Retrait des courbes en attente de connexion.","Retirada de gráficos pendiente de conexión."));
-            secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();});
+            })));
+            if(s.chartsRemovalPending)compactShareText(c,ui.pick("Chart removal pending connection.","Chart-Entfernung wartet auf Verbindung.","Retrait des courbes en attente de connexion.","Retirada de gráficos pendiente de conexión."));
+            if(s.sharesIntensity)compactShareButton(secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();}));
+            compactShareButton(secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();}));
+            if(s.ready)compactShareText(c,ui.pick(
+                "View only · anyone with link · up to 8 h; final score 10 min.","Nur Ansicht · jeder mit Link · max. 8 Std.; Endstand 10 Min.","Lecture seule · tout détenteur du lien · 8 h max ; score final 10 min.","Solo lectura · cualquiera con enlace · hasta 8 h; resultado final 10 min."));
         }else{
-            primaryButton(c,tr("Start live sharing"),()->startAudience(false));
-            paragraph(c,tr("Share this match’s score, names and head-to-head summary with an audience. Previous meetings use the same sport and saved players; doubles requires both teams to match. Start with an internet connection, then share the QR link. Offline scores and final results retry when the connection returns."));
-            if(allowLiveCharts())secondaryButton(c,ui.pick("Go live with match charts","Live mit Partie-Charts starten","Direct avec courbes du match","Directo con gráficos del partido"),()->confirmAudienceCharts(()->startAudience(false,true)));
-            if(allowLiveIntensity()){
-                paragraph(c,ui.pick(
-                    "Optional: Anyone with the audience link, including a forwarded copy, can see your effort level compared with past matches. No pulse values are shared. Stopping cannot recall copies viewers made.",
-                    "Optional: Alle mit dem Zuschauerlink sehen deine Belastungsstufe im Vergleich zu früheren Partien, auch wenn der Link weitergeleitet wurde. Pulswerte bleiben privat. Ausschalten löscht keine Kopien der Zuschauer.",
-                    "Facultatif : toute personne ayant reçu le lien peut voir ton niveau d’effort, même si le lien a été transféré. Le pouls reste privé. L’arrêt ne supprime pas les copies des spectateurs.",
-                    "Opcional: cualquiera con el enlace puede ver tu nivel de esfuerzo, aunque se lo reenvíen. El pulso es privado. Dejar de compartir no borra las copias guardadas."));
-                secondaryButton(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),()->startAudience(true));
-            }
+            compactShareText(c,ui.pick(
+                "Anyone with the link sees scores, names and the head-to-head summary. View only · 8 h max; final score 10 min.",
+                "Jeder mit Link sieht Spielstand, Namen und Duell-Bilanz. Nur Ansicht · max. 8 Std.; Endstand 10 Min.",
+                "Toute personne ayant le lien voit scores, noms et bilan des duels. Lecture seule · 8 h max ; score final 10 min.",
+                "Cualquiera con el enlace ve marcador, nombres y resumen de duelos. Solo lectura · 8 h máx.; resultado final 10 min."));
+            compactShareButton(primaryButton(c,tr("Start live sharing"),()->startAudience(false)));
+            if(allowLiveCharts())compactShareButton(secondaryButton(c,ui.pick("Go live with match charts","Live mit Partie-Charts starten","Direct avec courbes du match","Directo con gráficos del partido"),()->confirmAudienceCharts(()->startAudience(false,true))));
+            if(allowLiveIntensity())compactShareChoice(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),ui.pick(
+                "Compared with past matches · no pulse · copies may remain.","Vergleich mit früheren Partien · kein Puls · Kopien können bleiben.","Comparé aux anciens matchs · sans pouls · copies possibles.","Comparación con partidos previos · sin pulso · pueden quedar copias."),false,()->startAudience(true));
+            compactShareText(c,ui.pick("Internet to start. Offline scores retry on reconnect.","Internet zum Start. Offline-Spielstände werden nach Verbindung gesendet.","Internet au départ. Scores hors ligne envoyés à la reconnexion.","Internet al iniciar. Marcadores sin conexión se reenvían al conectar."));
         }
         if(s!=null && s.ready && !book.current().complete())rooms.watchInvitesFromLive(c);
-        backButton(c,rooms.backToSharing(),rooms::hub);
+        compactShareButton(backButton(c,rooms.backToSharing(),rooms::hub));
     }
     private java.util.Map<String,String> backupSettings(){java.util.Map<String,String> out=new java.util.TreeMap<>();for(java.util.Map.Entry<String,?> e:preferences.getAll().entrySet())if(BackupArchive.settingKey(e.getKey()))out.put(e.getKey(),String.valueOf(e.getValue()));return out;}
     private String backupOverride="",transferBackupOverride="";
@@ -2608,7 +2616,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         final boolean backupMode=transferView.equals("backup");
         final List<MatchResult> selected=backupMode?java.util.Collections.emptyList():filtered?new java.util.ArrayList<>(filteredResults()):ResultFilter.select(book,opponents,null,null,null);
-        if(includeNotes&&transferResultId.isEmpty()&&matchSensors!=null&&hasJournalVitals(selected)){
+        if(includeNotes&&transferResultId.isEmpty()){
             confirmJournalVitals(filtered,selected);return;
         }
         createPhoneTransfer(filtered,selected,null);
@@ -2620,29 +2628,100 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return false;
     }
+    // These are local preferences for private journal link creation only. Never read
+    // them from public live sharing or from an existing, already-created link.
+    private static final String JOURNAL_VITALS="journal_include_vitals", JOURNAL_CHARTS="journal_include_charts";
     private void confirmJournalVitals(boolean filtered,List<MatchResult> selected){
+        // Each new link begins at its disclosure, even if a prior choice was scrolled.
+        scrollPositions.remove("phone-vitals-choice");
         LinearLayout content=panel(phoneTitle(),"phone-vitals-choice",phoneSection());
-        primaryButton(content,ui.pick("Continue without vitals","Ohne Vitalwerte fortfahren","Continuer sans mesures","Continuar sin datos vitales"),
-            ()->createPhoneTransfer(filtered,selected,null));
-        paragraph(content,ui.pick(
-            "Optional: Include your own saved match summaries for pulse, steps, estimated calories and personal intensity. Anyone who gets this phone link before it expires can see the summaries. Only use it on your own devices.",
-            "Optional: Teile deine eigenen Zusammenfassungen zu Puls, Schritten, geschätzten Kalorien und persönlicher Intensität. Wer den Handy-Link vor Ablauf erhält, kann diese Daten sehen. Nutze ihn nur auf deinen eigenen Geräten.",
-            "Facultatif : inclure tes résumés du pouls, des pas, des calories estimées et de l’intensité. Toute personne qui reçoit le lien avant son expiration peut les voir. Utilise-le sur tes appareils uniquement.",
-            "Opcional: incluye tus resúmenes de pulso, pasos, calorías estimadas e intensidad. Cualquiera que reciba el enlace antes de que caduque puede verlos. Úsalo solo en tus dispositivos."));
-        secondaryButton(content,ui.pick("Include vitals in this link","Vitalwerte in diesem Link teilen","Inclure les mesures dans ce lien","Incluir datos vitales en este enlace"),()->{
-            try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result)));}
-            catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
+        final boolean available=matchSensors!=null&&hasJournalVitals(selected);
+        compactShareText(content,ui.pick(
+            "1 h · Anyone with link sees selected data. Own devices only.",
+            "1 Std. · Jeder mit Link sieht Daten. Nur eigene Geräte.",
+            "1 h · Tout détenteur du lien voit les données. Tes appareils uniquement.",
+            "1 h · Cualquiera con el enlace ve los datos. Solo tus dispositivos."));
+        boolean savedVitals=preferences.getBoolean(JOURNAL_VITALS,false);
+        boolean savedCharts=preferences.getBoolean(JOURNAL_CHARTS,false)&&savedVitals;
+        android.widget.Switch vitals=shareSwitch(content,ui.pick("Include vitals","Vitalwerte","Mesures","Datos vitales"),savedVitals&&available);
+        android.widget.Switch charts=shareSwitch(content,ui.pick("Include charts","Charts","Courbes","Gráficos"),savedCharts&&available);
+        vitals.setEnabled(available);charts.setEnabled(available&&vitals.isChecked());
+        // Display only relevant data-scope details, immediately above the explicit
+        // creation action; no long explanations break the two toggle rows apart.
+        TextView scope=compactShareText(content,"");
+        Runnable describe=()->{
+            String text=vitals.isChecked()?ui.pick(
+                "Pulse · steps · est. kcal · effort","Puls · Schritte · gesch. kcal · Intensität","Pouls · pas · kcal est. · effort","Pulso · pasos · kcal est. · esfuerzo"):
+                ui.pick("No vitals in this link","Keine Vitalwerte im Link","Aucune mesure dans le lien","Sin datos vitales en el enlace");
+            if(charts.isChecked())text+="\n"+ui.pick("Minute values · incl. est. distance","Minutenwerte · inkl. gesch. Distanz","Valeurs par minute · distance est.","Valores por minuto · distancia est.");
+            scope.setText(text);
+        };
+        describe.run();
+        vitals.setOnCheckedChangeListener((control,checked)->{
+            if(!available)return;
+            if(!checked)charts.setChecked(false);
+            charts.setEnabled(checked);
+            preferences.edit().putBoolean(JOURNAL_VITALS,checked).putBoolean(JOURNAL_CHARTS,checked&&charts.isChecked()).apply();describe.run();
         });
-        paragraph(content,ui.pick(
-            "Or include minute charts (heart rate, steps and estimated distance and energy) from up to 12 selected recent measured matches, where timestamped data exist. Other matches keep summaries. Gaps remain unmeasured; the same one-hour link applies.",
-            "Oder zusätzlich Minuten-Charts (Puls, Schritte, geschätzte Distanz und Energie) aus bis zu 12 ausgewählten, zuletzt gemessenen Partien mit Zeitstempeln. Weitere Partien behalten Zusammenfassungen. Lücken bleiben sichtbar; derselbe Ein-Stunden-Link gilt.",
-            "Ou inclure les courbes par minute (pouls, pas, distance et énergie estimées) de 12 matchs mesurés récents sélectionnés, si horodatés. Les autres gardent les résumés. Les lacunes restent visibles ; le lien dure une heure.",
-            "O incluye gráficos por minuto (pulso, pasos, distancia y energía estimadas) de hasta 12 partidos medidos recientes seleccionados, si hay marcas de tiempo. Los demás conservan resúmenes. Se mantienen los huecos; el enlace dura una hora."));
-        secondaryButton(content,ui.pick("Include vitals and charts","Vitalwerte und Charts teilen","Inclure mesures et courbes","Incluir datos vitales y gráficos"),()->{
-            try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result),true));}
+        // Merely opening or changing a switch creates no link. The user reviews the
+        // current scope on every new creation, then explicitly taps Create link.
+        compactShareButton(primaryButton(content,tr("Create phone link"),()->{
+            try{createPhoneTransfer(filtered,selected,available&&vitals.isChecked()?VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result),charts.isChecked()):null);}
             catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
-        });
-        backButton(content,transferReturnLabel,transferReturn);
+        }));
+        TextView note=compactShareText(content,available?ui.pick(
+            "Charts: up to 12 recent timed matches; others keep summaries. Gaps remain unmeasured.",
+            "Charts: bis 12 letzte Partien mit Zeitstempeln. Sonst Zusammenfassungen. Lücken bleiben sichtbar.",
+            "Courbes : 12 matchs récents horodatés au plus ; sinon résumés. Lacunes visibles.",
+            "Gráficos: hasta 12 partidos con fechas; resto, resúmenes. Sin rellenar huecos."):
+            ui.pick("No recorded vitals in this selection.","Keine Vitalwerte in dieser Auswahl.","Aucune mesure dans cette sélection.","Sin datos vitales en esta selección."));
+        if(available){
+            note.setVisibility(charts.isChecked()?View.VISIBLE:View.GONE);
+            android.widget.CompoundButton.OnCheckedChangeListener updateCharts=(control,checked)->{
+                preferences.edit().putBoolean(JOURNAL_CHARTS,vitals.isChecked()&&checked).apply();
+                describe.run();note.setVisibility(checked?View.VISIBLE:View.GONE);
+            };
+            charts.setOnCheckedChangeListener(updateCharts);
+        }
+        compactShareButton(backButton(content,transferReturnLabel,transferReturn));
+    }
+    private android.widget.Switch shareSwitch(LinearLayout content,String label,boolean checked){
+        android.widget.Switch control=new android.widget.Switch(this);
+        control.setText(label);control.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);control.setTextSize(14);control.setTextColor(MENU_CONTROL_TEXT);control.setSingleLine(false);
+        control.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        control.setMinHeight(dp(48));control.setMinimumHeight(dp(48));
+        control.setPadding(dp(9),dp(4),dp(7),dp(4));
+        control.setSwitchPadding(dp(4));control.setShowText(false);
+        control.setTrackTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}},new int[]{0xff303742,0xff287ac2,0xff495363}));
+        control.setThumbTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}},new int[]{0xff687589,0xffe6f4ff,0xffc7d2de}));
+        GradientDrawable shape=new GradientDrawable();shape.setColor(SECONDARY_FILL);shape.setCornerRadius(dp(ROW_RADIUS_DP));
+        control.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff),shape,null));
+        control.setChecked(checked);control.setMinWidth(0);control.setMinimumWidth(0);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(roundMenu()?roundControlWidth():-1,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.bottomMargin=dp(3);content.addView(control,lp);
+        return control;
+    }
+    private TextView compactShareText(LinearLayout content,String text){
+        TextView view=paragraph(content,text);
+        view.setTextSize(12);
+        view.setPadding(dp(2),dp(2),dp(2),dp(4));
+        return view;
+    }
+    private Button compactShareButton(Button button){
+        // Keep 48dp touch targets; remove vertical space around them, not the targets.
+        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)button.getLayoutParams();
+        lp.bottomMargin=dp(3);lp.topMargin=0;if(roundMenu()){lp.width=roundControlWidth();lp.gravity=Gravity.CENTER_HORIZONTAL;}button.setLayoutParams(lp);
+        button.setPadding(dp(7),dp(4),dp(7),dp(4));
+        if(roundMenu())reserveRoundEnd(roundControlWidth());
+        return button;
+    }
+    private Button compactShareChoice(LinearLayout content,String label,String detail,boolean primary,Runnable action){
+        Button button=compactShareButton(primary?primaryButton(content,label,action):secondaryButton(content,label,action));
+        if(detail!=null){
+            android.text.SpannableString formatted=new android.text.SpannableString(label+"\n"+detail);
+            formatted.setSpan(new android.text.style.RelativeSizeSpan(.86f),label.length()+1,formatted.length(),0);
+            button.setText(formatted);
+        }
+        return button;
     }
     private void createPhoneTransfer(boolean filtered,List<MatchResult> selected,org.json.JSONObject vitals){
         if(transferBusy)return;
@@ -2650,7 +2729,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         final String saved=book.encode(),names=opponents.encode(),myName=preferences.getString("my_name","");final String backupCopy=backupOverride;
         final String sport=selectedSport;final boolean includeVitals=includeNotes&&transferResultId.isEmpty();
         final java.util.Map<String,String> backupSettings=backupSettings();
-        transferBusy=true;LinearLayout content=panel("Preparing phone link","phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());paragraph(content,tr("Creating an encrypted phone link. Both devices need internet."));backButton(content,transferReturnLabel,transferReturn);
+        transferBusy=true;LinearLayout content=panel("Preparing phone link","phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());if(includeNotes&&transferResultId.isEmpty())compactShareText(content,ui.pick("Encrypted link · internet needed on both devices.","Verschlüsselter Link · beide Geräte brauchen Internet.","Lien chiffré · Internet sur les deux appareils.","Enlace cifrado · Internet en ambos dispositivos."));else paragraph(content,tr("Creating an encrypted phone link. Both devices need internet."));backButton(content,transferReturnLabel,transferReturn);
         final Dialog waiting=panel;
         tasks.execute(()->{try{TransferClient.Session created=TransferClient.create(MatchBook.decode(saved),OpponentDirectory.decode(names),selected,sport,myName,backupMode?(backupCopy.isEmpty()?BackupArchive.create(MatchBook.decode(saved),OpponentDirectory.decode(names),backupSettings):backupCopy):null,includeNotes,includeVitals?vitals:null);onUi(()->transferCreated(created,filtered,backupMode,backupCopy,waiting));}catch(Exception error){onUi(()->{transferBusy=false;if(panel==waiting)message(tr("Transfer unavailable"),safe(error),transferReturn);});}});
     }
@@ -2661,30 +2740,44 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(transferView.equals("backup"))return MenuSection.SETTINGS;
         return MenuSection.RESULTS;
     }
-    private String phoneTitle(){return transferView.equals("backup")?tr("Backup & restore"):transferView.equals("opponents")?tr("Edit names on phone"):transferView.equals("import")?tr("Import CSV"):tr("Results on phone");}
+    private String phoneTitle(){return transferView.equals("backup")?tr("Backup & restore"):transferView.equals("opponents")?tr("Edit names on phone"):transferView.equals("import")?tr("Import CSV"):transferView.equals("journal")&&transferResultId.isEmpty()?ui.pick("Phone link","Handylink","Lien téléphone","Enlace móvil"):tr("Results on phone");}
     private String phoneLink(){return transfer.link()+"&view="+(transferView.equals("journal")?"results":transferView)+(transferResultId.isEmpty()?"":"&match="+transferResultId);}
     private void showTransfer(){
         LinearLayout content=panel(phoneTitle(),"phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());
+        final boolean journal=transferView.equals("journal")&&transferResultId.isEmpty();
         if(transfer==null||transfer.expired()){
-            paragraph(content,tr("No active phone link. Create a new encrypted link."));
-            primaryButton(content,tr("Create phone link"),()->{transfer=null;beginTransfer(transferFiltered);});
+            if(journal)compactShareText(content,ui.pick("No active link.","Kein aktiver Link.","Aucun lien actif.","Sin enlace activo."));
+            else paragraph(content,tr("No active phone link. Create a new encrypted link."));
+            Button create=primaryButton(content,tr("Create phone link"),()->{transfer=null;beginTransfer(transferFiltered);});if(journal)compactShareButton(create);
         }else{
             if(transfer.includesNotes==transferView.equals("journal")&&transferSnapshotBackup==transferView.equals("backup")&&(!transfer.includesVitals||transferResultId.isEmpty())){
-                primaryNavigationButton(content,tr("Show phone QR"),()->showQr(phoneLink(),tr("Scan with phone"),this::showTransfer,"Back to phone link"));
-                if(nfc.canSend())navigationButton(content,tr("Share page via NFC"),
-                    ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
+                if(journal){
+                    String scope=transfer.includesVitalCharts?ui.pick("Vitals + charts","Vitalwerte + Charts","Mesures + courbes","Datos + gráficos"):transfer.includesVitals?ui.pick("With vitals","Mit Vitalwerten","Avec mesures","Con datos vitales"):ui.pick("Without vitals","Ohne Vitalwerte","Sans mesures","Sin datos vitales");
+                    String time=java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+                    compactShareText(content,scope+" · "+ui.pick("until ","bis ","jusqu’à ","hasta ")+time);
+                    compactShareText(content,ui.pick("Only your own devices.","Nur eigene Geräte.","Tes appareils uniquement.","Solo tus dispositivos."));
+                }
+                Button qr=primaryNavigationButton(content,tr("Show phone QR"),()->showQr(phoneLink(),tr("Scan with phone"),this::showTransfer,"Back to phone link"));if(journal)compactShareButton(qr);
+                if(nfc.canSend()){
+                    Button nfcButton=navigationButton(content,tr("Share page via NFC"),
+                        ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
+                    if(journal)compactShareButton(nfcButton);
+                }
+                if(!journal){
                 String purpose=transferView.equals("backup")?tr("Download a complete backup, or select a backup file to restore. Restore requires a separate watch confirmation."):transferView.equals("opponents")?tr("Edit saved names in your phone browser."):transferView.equals("import")?tr("Select a Keep Score CSV in your phone browser."):transfer.includesNotes?tr("Use this link to edit results and personal match notes on your phone."):tr("Add or edit results, browse statistics or download CSV in your browser.");
                 if(transfer.includesVitalCharts)paragraph(content,ui.pick("This link includes vitals and minute charts.","Dieser Link enthält Vitalwerte und Minuten-Charts.","Ce lien inclut les mesures et courbes.","Este enlace incluye datos vitales y gráficos."));
                 else if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
                 paragraph(content,purpose+tr("\n\nExpires ")+java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+tr(". Send edits on the phone, then receive them here."));
+                }
             }else{
                 paragraph(content,tr("End the current phone link to open this one."));
             }
-            section(content,"On this watch");
+            if(!journal)section(content,"On this watch");
             Button receive=navigationButton(content,transferBusy?tr("Receiving…"):tr("Receive changes"),this::receiveTransfer);receive.setEnabled(!transferBusy);
-            secondaryButton(content,tr("End transfer"),()->{if(transferBusy)return;final TransferClient.Session ending=transfer;transfer=null;tasks.execute(()->{try{TransferClient.end(ending);}catch(Exception ignored){}});showTransfer();});
+            Button end=secondaryButton(content,tr("End transfer"),()->{if(transferBusy)return;final TransferClient.Session ending=transfer;transfer=null;tasks.execute(()->{try{TransferClient.end(ending);}catch(Exception ignored){}});showTransfer();});
+            if(journal){compactShareButton(receive);compactShareButton(end);compactShareText(content,ui.pick("Send edits on the phone, then receive them here.","Änderungen am Handy senden, dann hier empfangen.","Envoie les modifications sur le téléphone, puis reçois-les ici.","Envía los cambios en el teléfono y recíbelos aquí."));}
         }
-        backButton(content,transferReturnLabel,transferReturn);
+        Button back=backButton(content,transferReturnLabel,transferReturn);if(journal)compactShareButton(back);
     }
     private void receiveTransfer(){
         if(transferBusy||transfer==null)return;final TransferClient.Session session=transfer;transferBusy=true;showTransfer();final Dialog waiting=panel;
@@ -3139,7 +3232,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         scroll.addView(content,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         boolean customTitle=titleKind==PanelTitle.CUSTOM;
         if(!customTitle){
-            locationHeader(content,sharedArea?null:selectedSport,titleKind==PanelTitle.PLAYER_NAME?title:tr(title),route.equals("results")&&round);
+            boolean compactPhone=route.equals("phone-vitals-choice")||route.equals("phone-transfer:journal")||route.equals("live")||route.equals("audience-chart-choice");
+            String heading=titleKind==PanelTitle.PLAYER_NAME?title:tr(title);
+            if(compactPhone){
+                LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
+                content.addView(header,new LinearLayout.LayoutParams(-1,-2));
+                TextView titleView=panelHeading(header,heading,true);
+                if(round)titleView.setLayoutParams(new LinearLayout.LayoutParams(Math.round(metrics.widthPixels*.66f),-2));
+                bindMenuPath(header,header,heading);
+            }else locationHeader(content,sharedArea?null:selectedSport,heading,route.equals("results")&&round);
         }
         content.setAccessibilityPaneTitle(titleKind==PanelTitle.PLAYER_NAME?title:tr(title));
         panelShortcut=!customTitle&&(titleKind==PanelTitle.PLAYER_NAME||!title.equals("Menu")&&!title.equals("Choose sport")&&!title.endsWith("?"))&&book.current().format().sport.equals(selectedSport)&&(sessionOngoing()||needsResume());
