@@ -36,6 +36,34 @@
       "when": 1795000258533,
       "tag": "0004_room_members",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797497824739,
+      "tag": "0005_site_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797498290124,
+      "tag": "0006_site_usage_exchanges",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797498616080,
+      "tag": "0007_site_usage_device_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797500268641,
+      "tag": "0008_site_usage_phone_links",
+      "breakpoints": true
     }
   ]
 }

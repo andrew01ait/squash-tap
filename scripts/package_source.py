@@ -46,7 +46,7 @@ def source_files():
                      and not PRIVATE_PARTS.intersection(p.relative_to(ROOT).parts)
                      and p.suffix not in PRIVATE_SUFFIXES)
     public = ROOT / 'public'
-    metadata = {'_headers', 'robots.txt', 'sitemap.xml', 'builds.json', 'release.properties', 'SHA256SUMS.txt',
+    metadata = {'.assetsignore', '_headers', 'robots.txt', 'sitemap.xml', 'builds.json', 'release.properties', 'SHA256SUMS.txt',
                 'test-results.txt', 'THIRD_PARTY_NOTICES.txt'}
     files.update(p for p in public.iterdir() if p.is_file()
                  and (p.suffix in ('.html', '.css', '.mjs', '.js', '.svg', '.png', '.webp')
@@ -82,6 +82,8 @@ def source_bytes(file):
             text += '\n# Source-only public export; official release artifacts stay separate.\n'
             text += '\n'.join(extra) + '\n'
         body = text.encode()
+    if relative.as_posix() == 'worker/index.ts':
+        body = re.sub(rb'(ownerEmailHash: ")[0-9a-f]{64}(")', lambda match: match[1] + b'UNCONFIGURED' + match[2], body)
     if PRIVATE_CONTENT.search(body):
         raise RuntimeError('Private reference/credential pattern in source: ' + str(relative))
     return body

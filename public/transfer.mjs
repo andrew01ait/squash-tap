@@ -1,4 +1,5 @@
 import {renderMatchVitals,renderVitalsInsights} from './journal-vitals.mjs?v=2';
+import {confirmPhoneLinkOpen} from './phone-link-open.mjs?v=1';
 import {vitalsFromSnapshot} from './vitals-data.mjs?v=1';
 import {renderRecentResults} from './journal-recent-results.mjs?v=2';
 import {renderRecentOpponents} from './journal-recent-opponents.mjs?v=1';
@@ -703,6 +704,13 @@ async function initialize(){
     $('download-backup').disabled=!snapshot.fullBackup;$('workspace').hidden=false;$('expiry').hidden=false;
     setTimeout(expire,Math.max(0,expiry-Date.now()));setNotice();renderLanguage();
     if(focus&&rows.some(r=>r[1]===focus)) {$('sport-select').value=rowSport(rows.find(r=>r[1]===focus));renderStats();showMatches('*','all',focus);}
+    requestAnimationFrame(()=>confirmPhoneLinkOpen({
+      currentLink:()=>link&&snapshot&&!$('workspace').hidden?{id:link.id,token:link.token,expiresAt:expiry}:null,
+      isVisible:()=>document.visibilityState==='visible',
+      usesPreview:/^\/__transfer-preview(?:\/|$)/.test(location.pathname),
+      topLevel:window.top===window,
+      document,fetch,
+    }));
   }catch(err){report(err);}
 }
 mountLanguage($('language-control'),renderLanguage);

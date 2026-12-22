@@ -1,10 +1,13 @@
 import {mountLanguage, language, t} from './locale.mjs';
 import {bindPageCopy} from './page-copy.mjs';
+import {mountRallyDemo} from './landing-interaction.mjs?v=3';
 import {landingCopy} from './landing-copy.mjs';
 
 const applyCopy = bindPageCopy(document, landingCopy);
+let refreshDemo = () => {};
 function render() {
   applyCopy();
+  refreshDemo();
   const lang = language();
   for (const link of document.querySelectorAll('[data-imprint]')) link.search = '?lang=' + lang;
   for (const link of document.querySelectorAll('a[href^="/watch-menus"]')) link.href = '/watch-menus?lang=' + (lang === 'de' ? 'de' : 'en');
@@ -23,3 +26,4 @@ function render() {
 }
 mountLanguage(document.querySelector('[data-language-control]'), render, new URLSearchParams(location.search).get('lang'));
 render();
+refreshDemo = mountRallyDemo();

@@ -1,5 +1,13 @@
 # Releases
 
+## Landing page · Example scoreboard
+
+- Briefly highlight only the point total that changed in each example rally. Replay, reduced motion and offscreen behavior are unchanged. No watch or real-match changes.
+
+## Website analytics · pending
+
+- The private owner dashboard shows public landing traffic and counts newly accepted website transfers without reading their content. Views of private links, polling and Wear OS app opens are not counted. Google Play metrics are not included. The landing report includes an estimated device breakdown for newly measured views. The dashboard now uses Keep Score’s dark navy, scoreboard blue and sport colours. It also distinguishes zero synced accounts from the number of currently valid temporary phone links. The owner dashboard shows daily landing visits and accepted transfers in bar charts with an exact-values table. The seven-day view uses daily bars; longer windows use seven-day groups. First successful phone-link opens are separately counted once per link, and the live account/link snapshot appears below the charts.
+
 ## Web journal · 2026-12-16 · Activity, results and players
 
 - Activity gives each of the four rolling weeks an aligned date, proportional bar and count; the current week is highlighted.
