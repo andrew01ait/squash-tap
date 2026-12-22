@@ -82,6 +82,9 @@ def source_bytes(file):
             text += '\n# Source-only public export; official release artifacts stay separate.\n'
             text += '\n'.join(extra) + '\n'
         body = text.encode()
+    if relative.as_posix() == 'public/_headers':
+        # The private distribution's stage-specific pilot routes are not part of the public source.
+        body = re.sub(rb'(?m)^/pilot-updates/[^\r\n]*\r?\n(?:[ \t][^\r\n]*\r?\n)*', b'', body).rstrip() + b'\n'
     if relative.as_posix() == 'worker/index.ts':
         body = re.sub(rb'(ownerEmailHash: ")[0-9a-f]{64}(")', lambda match: match[1] + b'UNCONFIGURED' + match[2], body)
     if PRIVATE_CONTENT.search(body):

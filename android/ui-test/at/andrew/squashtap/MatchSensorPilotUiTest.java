@@ -273,6 +273,26 @@ public class MatchSensorPilotUiTest {
         service.callback.onExerciseUpdateReceived(update);
         shadowOf(Looper.getMainLooper()).idle();
     }
+    @Test public void liveScoringThroughExtendedDeuceKeepsCaptureUntilTheActualBreakAndResumes(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        app.action(TouchTargets.MENU);button("Current match").performClick();button("Resume match").performClick();
+        deliverSensorService(); assertTrue(pilot.isRecording("live"));
+        ScoreView score=ReflectionHelpers.getField(app,"counter");
+        for(int i=1;i<10;i++){app.action(TouchTargets.BLUE);app.action(TouchTargets.RED);}
+        assertTrue(pilot.isRecording("live"));
+        assertTrue(score.getContentDescription().toString().contains("Recording match sensors."));
+        for(int i=10;i<14;i++){app.action(TouchTargets.BLUE);app.action(TouchTargets.RED);}
+        app.action(TouchTargets.BLUE);assertTrue(pilot.isRecording("live"));
+        data(service,148,ExerciseState.ACTIVE);
+        app.action(TouchTargets.BLUE);
+        assertTrue(pilot.isActive("live"));assertFalse(pilot.isRecording("live"));
+        assertTrue(score.getContentDescription().toString().contains("Sensor recording paused."));
+        data(service,0,ExerciseState.USER_PAUSED);
+        app.action(TouchTargets.NEW);data(service,150,ExerciseState.ACTIVE);
+        assertTrue(pilot.isRecording("live"));assertEquals(1,service.starts);assertEquals(0,service.ends);
+        MatchBook book=MatchBook.decode(scores.getString("match_book",""));
+        assertEquals(2,book.current().gameCount());assertEquals(16,book.current().game(0).blue());assertEquals(14,book.current().game(0).red());
+    }
     @Test public void actualSetTransitionsAndUndoNeverDuplicateSensorSplits(){
         SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
         startSensorThroughMenu();

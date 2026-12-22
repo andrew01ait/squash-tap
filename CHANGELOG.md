@@ -1,5 +1,11 @@
 # Releases
 
+## 0.23.23 · Direct APK code 70 · Play candidate 71
+
+- A dedicated REC badge keeps the active vital recording visible at double-digit scores, game/match ball and in ambient. PAUSE distinguishes a real recording break; no recording is claimed when it is off.
+- The scoreboard shows the latest two completed games when readable; tap the score menu for the completed-score strip and full set/game list. Scoring touch targets, sensor capture timing, history and privacy are unchanged.
+- Shared-source Play candidate 0.23.23-play.1 (71) uses the existing Play package and upload identity. No Play track submission.
+
 ## Landing page · Example scoreboard
 
 - Briefly highlight only the point total that changed in each example rally. Replay, reduced motion and offscreen behavior are unchanged. No watch or real-match changes.

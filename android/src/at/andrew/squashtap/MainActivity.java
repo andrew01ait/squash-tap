@@ -380,6 +380,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         LinearLayout menu=panel("Menu","sport-menu:"+selectedSport,MenuSection.SPORTS);
         boolean here=book.current().format().sport.equals(selectedSport)&&(hasCurrentMatch()||scoreMenu);
         section(menu,"Match");
+        if(here&&scoreMenu&&!book.current().complete())runningSetScoresButton(menu,this::showMenu,"Back to Menu");
         if(!sportLocked() && !unsavedFinish()){
             primaryNavigationButton(menu,here?tr("New match"):newSportMatchLabel(),()->showNewMatch(this::showMenu));
             if(here)navigationButton(menu,tr("Current match"),()->openMatchControls(this::showMenu,"Back to Menu"));
@@ -468,6 +469,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             games.setTextColor(side==0?0xff96caff:0xffffa6b0);
         }
         paragraph(score,ui.periodUnit(match.format(),true)+(finished||match.nextReady()?"":"  ·  "+tr("Points")+"  "+tr(match.game().displayPoint(0))+"–"+tr(match.game().displayPoint(1)))).setTextSize(12);
+        if(!finished)runningSetScoresButton(menu,this::showMatchControls,"Back to Current match");
         if(!finished&&matchSensors!=null&&matchSensors.enabled()){
             LinearLayout vitals=vitalBox(menu);
             pilotCurrentPanel=panel;
@@ -974,6 +976,28 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return text.toString();
     }
+    /** The top scoreboard menu exposes every completed period without a second trip through Current match. */
+    private void runningSetScoresButton(LinearLayout page,Runnable back,String backLabel){
+        MatchState match=book.current();
+        StringBuilder scores=new StringBuilder();
+        int completed=0;
+        for(int i=0;i<match.gameCount();i++){
+            ScoreState period=match.game(i);
+            if(period.winner()==ScoreState.NONE)continue;
+            if(completed>0)scores.append(completed%2==0?'\n':' ').append(completed%2==0?"":"· ");
+            scores.append(period.blue()).append('–').append(period.red());
+            completed++;
+        }
+        if(completed==0)return;
+        String title=tr("Set scores");
+        navigationButton(page,title+"\n"+scores,()->showRunningSetScores(back,backLabel));
+    }
+    private void showRunningSetScores(Runnable back,String backLabel){
+        MatchState match=book.current();
+        LinearLayout page=panel("Set scores",null,MenuSection.CURRENT_MATCH);
+        showSetScores(page,match,match.format().doubles?teamName(match.id(),0):ownName(),match.format().doubles?teamName(match.id(),1):opponentName(match.id()));
+        backButton(page,backLabel,back);
+    }
     private void showCurrentMatch(){
         MatchState match=book.current();LinearLayout content=panel("Match details",null,MenuSection.CURRENT_MATCH);
         showSetScores(content,match,match.format().doubles?teamName(match.id(),0):ownName(),match.format().doubles?teamName(match.id(),1):opponentName(match.id()));
@@ -1206,7 +1230,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         String metrics=android.text.TextUtils.join(" · ",bits);
         String conflict=pilotLocalMatch()&&matchSensors.enabled()&&!matchSensors.disabledFor(id)&&matchSensors.workoutConflict(id)
             ?ui.pick("OTHER WORKOUT ACTIVE","ANDERES TRAINING AKTIV","AUTRE ENTRAÎNEMENT ACTIF","OTRO ENTRENAMIENTO ACTIVO"):"";
-        counter.pilotDisplay(recording,metrics,conflict);
+        counter.pilotDisplay(matchSensors.isActive(id),recording,metrics,conflict);
         if(recording&&sensorRequestedFrom!=null&&panel==sensorRequestedFrom&&resumed&&!ambient)sensorRequestedFrom=null;
         if(panel!=null&&panel==pilotCurrentPanel&&pilotCurrent!=null)pilotCurrent.setText(matchSensors.enabled()?pilotPanelStatus():tr("Off"));
         if(panel!=null&&panel==pilotPanel&&pilotStatus!=null){

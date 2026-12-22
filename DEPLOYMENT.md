@@ -1,6 +1,6 @@
 # Building and installing Keep Score
 
-The current direct Wear OS release is **v0.23.20**, Android version code **64**. To install or update the app on a watch, follow the [phone installation guide](INSTALLATION.md). The latest user-facing changes are in the [changelog](CHANGELOG.md).
+The current direct Wear OS release is **v0.23.23**, Android version code **70**. To install or update the app on a watch, follow the [phone installation guide](INSTALLATION.md). The latest user-facing changes are in the [changelog](CHANGELOG.md).
 
 ## Development builds
 
@@ -13,7 +13,7 @@ python3 scripts/bootstrap_android.py
 python3 scripts/build.py --sdk .local/android-sdk --junit .local/android-sdk/junit.jar --hamcrest .local/android-sdk/hamcrest-core.jar --unsigned
 ```
 
-The aligned development APK is written to `build/0.23.20/aligned.apk`. For installation over an existing official app, use the release on the download page.
+The aligned development APK is written to `build/0.23.23/aligned.apk`. For installation over an existing official app, use the release on the download page.
 
 The native tests exercise Android views and scoring behavior. The web suite covers the phone interfaces, scoring interoperability and temporary sharing. See the [test guide](TESTING.md) for the commands and prerequisites appropriate to these suites.
 
@@ -55,7 +55,7 @@ deleted along with that row. This requires additive migration `0008`; it does
 not change native clients, recordings, or any existing expiry rules.
 
 Open `/admin` with the authorized ChatGPT account and set a separate dashboard
-password. Public-source exports leave ownerEmailHash as UNCONFIGURED; the owner dashboard fails closed until an authorized deployer configures their own owner hash. The dashboard does not connect to Google Play. Migrations are additive;
+password. The dashboard does not connect to Google Play. Migrations are additive;
 do not copy test fixtures or admin credentials to a hosted database. This
 website-only change does not alter release feeds, APKs or Play tracks.
 

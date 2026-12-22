@@ -1,6 +1,11 @@
 # Testing and verification
 
-Current watch release: **v0.23.22 / code 68**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.23 / code 70**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+
+## Direct v0.23.23 and Play-source v0.23.23-play.1 · 2026-12-22
+
+- Fresh results: 378 core and 181 web/relay tests; 352 direct watch UI and 370 Play-source watch UI tests. The new cases exercise the actual live scoring actions through 10:10, 15:14, 16:14, break and NEXT, the REC/PAUSE indicator in ambient, round 192dp and rectangular 200×240dp score layouts, and a completed-score strip/full list that does not change the stored match.
+- Direct APK signed with the original certificate and checked against the previously published APK; package, version, alignment and all retained APK hashes verified. Play package and installer exclusions verified; the candidate is not submitted to Play. No physical-watch recording or handset installation claim.
 
 ## Direct v0.23.22 · 2026-12-15
 

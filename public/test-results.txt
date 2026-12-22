@@ -1,6 +1,9 @@
-Keep Score 0.23.22 (68) · direct watch release
-Core tests: 378 passed
-Watch UI (Robolectric): 347 passed
-Web and relay: 159 passed
-APK update signature, alignment, and retained downloads verified.
-Physical watch check not performed.
+Keep Score 0.23.23 — automated direct-release verification
+
+Core tests passed: 378
+Native watch UI tests passed (Robolectric): 352
+Web and relay tests passed: 181
+Total: 911
+
+Verified the APK signing certificate, package identity, version and ZIP alignment.
+Verified retained APK checksums.

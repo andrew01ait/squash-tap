@@ -39,9 +39,8 @@ public class ScorePeriodPanelUiTest {
     }
     private static class Display extends Canvas {
         final List<Label> labels=new ArrayList<>();
-        Display(){
-            super(Bitmap.createBitmap(DIAMETER,DIAMETER,Bitmap.Config.ARGB_8888));
-        }
+        Display(){this(DIAMETER,DIAMETER);}
+        Display(int width,int height){super(Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888));}
         @Override public void drawText(String text,float x,float y,Paint paint){
             labels.add(new Label(text,x,y,paint));
             super.drawText(text,x,y,paint);
@@ -61,7 +60,7 @@ public class ScorePeriodPanelUiTest {
         view.layout(0,0,DIAMETER,DIAMETER);return view;
     }
     private Display render(ScoreView view){
-        Display display=new Display();view.draw(display);return display;
+        Display display=new Display(view.getWidth(),view.getHeight());view.draw(display);return display;
     }
     private void insideRoundFace(Label label){
         float r=DIAMETER/2f;
@@ -127,6 +126,49 @@ public class ScorePeriodPanelUiTest {
             insideRoundFace(name);
         }
         assertEquals(2,screen.labels.stream().filter(label->label.text.equals("10")).count());
+    }
+    private void verifyRecordingBadgeAndGameStatus(boolean round){
+        RuntimeEnvironment.setFontScale(1.3f);
+        MatchState match=new MatchState("long-game",5);
+        for(int i=0;i<10;i++){assertTrue(match.add(0));assertTrue(match.add(1));}
+        ScoreView view=view(match,"en");
+        if(!round)view.layout(0,0,400,480);
+        view.session(true,false);
+        view.pilotDisplay(true,true,"148 bpm · 2690 Steps · ≈ 1.88 km","");
+        Display display=render(view);
+        Label active=display.require("REC"),metrics=display.require("148 bpm · 2690 Steps · ≈ 1.88 km");
+        assertTrue(active.bounds.right<metrics.bounds.left);
+        if(round)insideRoundFace(active);
+        for(int i=0;i<4;i++){assertTrue(match.add(0));assertTrue(match.add(1));}
+        assertTrue(match.add(0));view.match(match);display=render(view);
+        active=display.require("REC");Label gameBall=display.require("GAME BALL · ME");
+        assertTrue(active.bounds.right<gameBall.bounds.left);
+        display.require("15");display.require("14");
+        assertTrue(view.getContentDescription().toString().contains("Recording match sensors."));
+        assertTrue(match.add(0));view.match(match);
+        view.pilotDisplay(true,false,"","");display=render(view);
+        display.require("16");display.require("14");display.require("PAUSE");
+        assertNull(display.find("REC"));
+        assertTrue(view.getContentDescription().toString().contains("Sensor recording paused."));
+        assertTrue(match.nextGame());view.match(match);view.pilotDisplay(true,true,"","");
+        display=render(view);display.require("REC");display.require("Last 16–14");
+        view.ambient(true,true);display=render(view);display.require("REC");
+        view.pilotDisplay(false,false,"","");display=render(view);assertNull(display.find("REC"));assertNull(display.find("PAUSE"));
+    }
+    @Test public void deuceGameBallBreakAndAmbientRetainClearSensorBadgeOnSmallRoundWatch(){verifyRecordingBadgeAndGameStatus(true);}
+    @Test @Config(qualifiers="w200dp-h240dp-notround-xhdpi")
+    public void deuceGameBallBreakAndAmbientRetainClearSensorBadgeOnRectangle(){verifyRecordingBadgeAndGameStatus(false);}
+    @Test @Config(qualifiers="w200dp-h240dp-notround-xhdpi")
+    public void runningRectangularScoreboardShowsTwoRecentCompletedScoresWithoutReplacingTally(){
+        MatchState match=new MatchState("recent-scores",5);
+        assertTrue(match.enterCompletedSet(11,7));assertTrue(match.nextGame());
+        assertTrue(match.enterCompletedSet(8,11));assertTrue(match.nextGame());
+        ScoreView view=view(match,"en");view.layout(0,0,400,480);
+        Display display=render(view);display.require("1–1");display.require("Game 3/5");
+        Label history=display.require("11–7 · 8–11");
+        assertTrue(history.size>=14);assertTrue(history.bounds.bottom<480*TouchTargets.area(TouchTargets.BLUE,200,240,false)[1]);
+        assertTrue(view.getContentDescription().toString().contains("Game 1: 11–7"));
+        assertTrue(view.getContentDescription().toString().contains("Game 2: 8–11"));
     }
     @Test public void finalAndRetirementKeepActualPeriodScoresInEveryPaletteAndAmbient(){
         MatchState match=new MatchState("final",3);

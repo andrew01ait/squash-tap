@@ -1,6 +1,6 @@
 # Keep Score on GitHub
 
-The official watch release is **0.23.22 (68)**. Its public source includes optional match vitals, watch statistics and a private phone journal. App and website changes are reviewed together in [pull request #5](https://github.com/andrew01ait/squash-tap/pull/5). The same source is available as a [ZIP download](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip).
+The official watch release is **0.23.23 (70)**. Its public source includes optional match vitals, watch statistics and a private phone journal. App and website changes are reviewed together in [pull request #5](https://github.com/andrew01ait/squash-tap/pull/5). The same source is available as a [ZIP download](https://squash-tap-andrew.endruuu.chatgpt.site/KeepScore-source.zip).
 
 ## Finding the source
 
