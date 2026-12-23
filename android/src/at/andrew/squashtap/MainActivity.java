@@ -101,7 +101,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private static final int SETTINGS_NOTIFICATION_REQUEST=71, SETUP_NOTIFICATION_REQUEST=72;
     private Runnable pendingMatchNotifications;
     private MatchSensorPilot matchSensors;
-    private final Runnable sensorObserver=()->{refreshPilotSensors();refreshSharedIntensity();};
+    private final Runnable sensorObserver=()->{refreshPilotSensors();refreshSharedVitals();};
     private android.app.Dialog sensorRequestedFrom;
     private TextView pilotStatus,pilotCurrent;
     private LinearLayout pilotTimelinePanel;
@@ -380,6 +380,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         LinearLayout menu=panel("Menu","sport-menu:"+selectedSport,MenuSection.SPORTS);
         boolean here=book.current().format().sport.equals(selectedSport)&&(hasCurrentMatch()||scoreMenu);
         section(menu,"Match");
+        if(here&&scoreMenu&&!book.current().complete())runningSetScoresButton(menu,this::showMenu,"Back to Menu");
         if(!sportLocked() && !unsavedFinish()){
             primaryNavigationButton(menu,here?tr("New match"):newSportMatchLabel(),()->showNewMatch(this::showMenu));
             if(here)navigationButton(menu,tr("Current match"),()->openMatchControls(this::showMenu,"Back to Menu"));
@@ -468,6 +469,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             games.setTextColor(side==0?0xff96caff:0xffffa6b0);
         }
         paragraph(score,ui.periodUnit(match.format(),true)+(finished||match.nextReady()?"":"  ·  "+tr("Points")+"  "+tr(match.game().displayPoint(0))+"–"+tr(match.game().displayPoint(1)))).setTextSize(12);
+        if(!finished)runningSetScoresButton(menu,this::showMatchControls,"Back to Current match");
         if(!finished&&matchSensors!=null&&matchSensors.enabled()){
             LinearLayout vitals=vitalBox(menu);
             pilotCurrentPanel=panel;
@@ -974,6 +976,28 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return text.toString();
     }
+    /** The top scoreboard menu exposes every completed period without a second trip through Current match. */
+    private void runningSetScoresButton(LinearLayout page,Runnable back,String backLabel){
+        MatchState match=book.current();
+        StringBuilder scores=new StringBuilder();
+        int completed=0;
+        for(int i=0;i<match.gameCount();i++){
+            ScoreState period=match.game(i);
+            if(period.winner()==ScoreState.NONE)continue;
+            if(completed>0)scores.append(completed%2==0?'\n':' ').append(completed%2==0?"":"· ");
+            scores.append(period.blue()).append('–').append(period.red());
+            completed++;
+        }
+        if(completed==0)return;
+        String title=tr("Set scores");
+        navigationButton(page,title+"\n"+scores,()->showRunningSetScores(back,backLabel));
+    }
+    private void showRunningSetScores(Runnable back,String backLabel){
+        MatchState match=book.current();
+        LinearLayout page=panel("Set scores",null,MenuSection.CURRENT_MATCH);
+        showSetScores(page,match,match.format().doubles?teamName(match.id(),0):ownName(),match.format().doubles?teamName(match.id(),1):opponentName(match.id()));
+        backButton(page,backLabel,back);
+    }
     private void showCurrentMatch(){
         MatchState match=book.current();LinearLayout content=panel("Match details",null,MenuSection.CURRENT_MATCH);
         showSetScores(content,match,match.format().doubles?teamName(match.id(),0):ownName(),match.format().doubles?teamName(match.id(),1):opponentName(match.id()));
@@ -1206,13 +1230,13 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         String metrics=android.text.TextUtils.join(" · ",bits);
         String conflict=pilotLocalMatch()&&matchSensors.enabled()&&!matchSensors.disabledFor(id)&&matchSensors.workoutConflict(id)
             ?ui.pick("OTHER WORKOUT ACTIVE","ANDERES TRAINING AKTIV","AUTRE ENTRAÎNEMENT ACTIF","OTRO ENTRENAMIENTO ACTIVO"):"";
-        counter.pilotDisplay(recording,metrics,conflict);
+        counter.pilotDisplay(matchSensors.isActive(id),recording,metrics,conflict);
         if(recording&&sensorRequestedFrom!=null&&panel==sensorRequestedFrom&&resumed&&!ambient)sensorRequestedFrom=null;
         if(panel!=null&&panel==pilotCurrentPanel&&pilotCurrent!=null)pilotCurrent.setText(matchSensors.enabled()?pilotPanelStatus():tr("Off"));
         if(panel!=null&&panel==pilotPanel&&pilotStatus!=null){
             pilotStatus.setText(pilotPanelStatus());
             if(pilotTimelinePanel!=null)renderPilotCharts(pilotTimelinePanel,pilotCharts,m,pilotLiveProfile,
-                matchSensors.liveStartedAt(id),matchSensors.liveZoneId(id),book.currentStartedAt(),book.currentZoneId());
+                matchSensors.liveStartedAt(id),matchSensors.liveZoneId(id),book.currentStartedAt(),book.currentZoneId(),null);
         }
     }
     private String pilotPanelStatus(){
@@ -1423,44 +1447,54 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         });
         c.addView(box,new LinearLayout.LayoutParams(-1,-2));
     }
-    private String pilotMetricTitle(int metric){
+    private String pilotMetricTitle(int metric,boolean rate){
         if(metric==0)return tr("Heart rate")+" · bpm";
-        if(metric==1)return tr("Steps");
-        if(metric==2)return ui.pick("Estimated distance","Geschätzte Distanz","Distance estimée","Distancia estimada")+" · km";
-        return tr("Calorie estimate")+" · kcal/min";
+        if(metric==1)return rate?ui.pick("Steps / min","Schritte / Min.","Pas / min","Pasos / min"):tr("Steps");
+        if(metric==2)return ui.pick("Estimated distance","Geschätzte Distanz","Distance estimée","Distancia estimada")+(rate?" · m/min":" · km");
+        return tr("Calorie estimate")+(rate?" · kcal/min":" · kcal");
     }
-    private float pilotChartValue(MatchSensorSummary.ChartPoint p,int metric){
+    private float pilotChartValue(MatchSensorSummary.ChartPoint p,int metric,boolean rate){
         if(metric==0)return p.bpm==null?Float.NaN:p.bpm;
         if(metric==1)return p.steps==null?Float.NaN:p.steps;
-        if(metric==2)return p.steps==null?Float.NaN:(float)(MatchSensorSummary.estimatedMeters(p.steps)/1000);
+        if(metric==2)return p.steps==null?Float.NaN:(float)(MatchSensorSummary.estimatedMeters(p.steps)/(rate?1:1000));
         return p.calories==null?Float.NaN:p.calories.floatValue();
     }
     private void renderPilotCharts(LinearLayout target,PilotSensorChartView[] charts,MatchSensorSummary summary,
-            PilotVitalProfile profile,long measurementStart,String measurementZone,long matchStart,String matchZone){
+            PilotVitalProfile profile,long measurementStart,String measurementZone,long matchStart,String matchZone,
+            java.util.SortedMap<Integer,Long> setEnds){
+        boolean postMatch=setEnds!=null;
         String origin=clockLabel(measurementStart,measurementZone);
         String matchClock=clockLabel(matchStart,matchZone);
         String sourceCaption=matchClock.isEmpty()?"":tr("Start")+": "+matchClock;
         if(!origin.isEmpty())
             sourceCaption+=(sourceCaption.isEmpty()?"":" · ")+ui.pick("Recording","Messung","Mesure","Medición")+": "+origin;
+        if(postMatch)sourceCaption=setEnds.isEmpty()?"":ui.pick("Markers: set ends","Markierungen: Satzenden","Repères : fins de manche","Marcas: fin de sets");
         TextView clock=(TextView)target.getTag();
         if(clock==null){clock=paragraph(target,sourceCaption);clock.setTextSize(11);target.setTag(clock);}
         clock.setText(sourceCaption);clock.setVisibility(sourceCaption.isEmpty()?View.GONE:View.VISIBLE);
         final int[] colors={0xffffaeb4,0xff9adacd,0xffa0c9ff,0xffffd093};
         boolean showReference=profile!=null&&preferences.getBoolean("pilot_vital_reference",true);
         for(int metric=0;metric<charts.length;metric++){
+            boolean rate=summary!=null&&(metric==3&&summary.hasCaptureTimes(metric)||postMatch&&(metric==1||metric==2)&&summary.hasVerifiedStepCaptureTimes());
             List<Float> entries=new ArrayList<>();List<Long> times=new ArrayList<>();
-            MatchSensorSummary.ChartPoint previous=null;
-            int pairs=0;
+            long previousTime=-1;
+            int previousSegment=-1,pairs=0;
+            float previousValue=Float.NaN;
             if(summary!=null)for(MatchSensorSummary.ChartPoint point:summary.chart()){
-                float value=pilotChartValue(point,metric);if(!Float.isFinite(value))continue;
-                if(previous!=null){
-                    if(previous.segment!=point.segment||point.millis-previous.millis>PilotVitalProfile.MAX_INTERVAL_MS){
-                        entries.add(Float.NaN);times.add((previous.millis+point.millis)/2);
-                    }else if(point.millis>previous.millis&&value>=pilotChartValue(previous,metric))pairs++;
+                float value=pilotChartValue(point,metric,rate);
+                Long stamp=point.capturedAt(metric);
+                if(!Float.isFinite(value)||rate&&stamp==null||rate&&(metric==1||metric==2)&&point.stepsSource!=1)continue;
+                long time=stamp==null?point.millis:stamp;
+                if(previousTime>=0){
+                    long interval=time-previousTime;
+                    if(previousSegment!=point.segment||interval>PilotVitalProfile.MAX_INTERVAL_MS||interval<=0||rate&&value<previousValue){
+                        entries.add(Float.NaN);times.add((previousTime+time)/2);
+                    }else if(rate)pairs++;
                 }
-                entries.add(value);times.add(point.millis);previous=point;
+                entries.add(value);times.add(time);previousTime=time;
+                previousSegment=point.segment;previousValue=value;
             }
-            boolean visible=metric==3?pairs>0:!entries.isEmpty();
+            boolean visible=rate?pairs>0:!entries.isEmpty();
             PilotSensorChartView view=charts[metric];
             if(!visible){if(view!=null){view.setVisibility(View.GONE);((View)view.getTag()).setVisibility(View.GONE);}continue;}
             long duration=Math.max(1,summary.millis);
@@ -1468,19 +1502,22 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             String start=origin.isEmpty()?"0:00":origin;
             float reference=Float.NaN;
             if(showReference&&metric==0&&profile.heart.count()>=3)reference=(float)profile.heart.median();
-            if(showReference&&metric==3&&profile.energyRate.count()>=3)reference=(float)profile.energyRate.median();
-            String title=pilotMetricTitle(metric);
+            if(showReference&&metric==3&&rate&&profile.energyRate.count()>=3)reference=(float)profile.energyRate.median();
+            String title=pilotMetricTitle(metric,rate);
             String ref=Float.isFinite(reference)?ui.pick("Usual","Üblich","Habituel","Habitual")+" "+vitalNumber(reference,metric==3?1:0):"";
             String spoken=title+" · "+start+" · "+atEnd+(ref.isEmpty()?"":" · "+ref);
+            if(postMatch)for(java.util.Map.Entry<Integer,Long> end:setEnds.entrySet()){
+                spoken+=" · "+ui.pick("End of set ","Ende von Satz ","Fin de manche ","Fin del set ")+(end.getKey()+1)+" +"+clockDuration(end.getValue());
+            }
             float[] series=new float[entries.size()];long[] elapsed=new long[times.size()];
             for(int i=0;i<series.length;i++){series[i]=entries.get(i);elapsed[i]=times.get(i);}
             if(view==null){
                 TextView heading=paragraph(target,title);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                view=new PilotSensorChartView(this,spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
-                view.setTag(heading);charts[metric]=view;target.addView(view,new LinearLayout.LayoutParams(-1,-2));
+                view=new PilotSensorChartView(this,spoken,series,elapsed,duration,start,atEnd,colors[metric],rate,reference,ref);
+                view.setTag(heading);if(postMatch)view.setPeriodEnds(setEnds);charts[metric]=view;target.addView(view,new LinearLayout.LayoutParams(-1,-2));
             }else{
                 view.setVisibility(View.VISIBLE);((View)view.getTag()).setVisibility(View.VISIBLE);
-                view.update(spoken,series,elapsed,duration,start,atEnd,colors[metric],metric==3,reference,ref);
+                view.update(spoken,series,elapsed,duration,start,atEnd,colors[metric],rate,reference,ref);
             }
         }
     }
@@ -1491,47 +1528,67 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         MatchSensorPilot.Report report=matchSensors.report(result.id);
         LinearLayout c=panel(matchVitalsTitle(),"result-vitals:"+result.id,MenuSection.RESULTS);
         if(report==null){paragraph(c,tr("No readings available."));backButton(c,"Back to Result",back);return;}
-        LinearLayout head=vitalBox(c);
-        if(!report.finished)paragraph(head,tr("Partial session. Only measured time is shown.")).setTextSize(11);
-        sensorReading(head,report.totals);
-        if(report.totals.steps>=0)paragraph(head,report.totals.steps+" "+tr("Steps")+" · "+distanceLabel(report.totals.distanceMeters()));
-        if(report.totals.calories>=0)paragraph(head,calorieLabel(report.totals.calories));
-        PilotVitalProfile profile=pilotProfile(result.format,result);
-        PilotVitalProfile.Level level=profile.rate(report.finished?report.totals:null);
-        LinearLayout rating=vitalBox(c);
-        paragraph(rating,ui.pick("Relative match intensity","Relative Matchbelastung","Intensité relative du match","Intensidad relativa del partido")).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        String view;
-        switch(level){
-            case LOWER:view=ui.pick("↓ Below usual","↓ Unter deinem üblichen Bereich","↓ Sous votre niveau habituel","↓ Por debajo de lo habitual");break;
-            case HIGHER:view=ui.pick("↑ Above usual","↑ Über deinem üblichen Bereich","↑ Au-dessus de votre niveau habituel","↑ Por encima de lo habitual");break;
-            case TYPICAL:view=ui.pick("● As usual","● In deinem üblichen Bereich","● Dans votre zone habituelle","● Dentro de lo habitual");break;
-            default:view=ui.pick("Not enough reliable pulse data","Noch nicht genug verlässliche Pulswerte","Pas assez de mesures fiables","No hay suficientes datos fiables");
+        if(!report.sets.isEmpty()){
+            section(c,ui.pick("Average pulse by set","Ø Puls je Satz","Pouls moyen par manche","Pulso medio por set"));
+            LinearLayout comparison=vitalBox(c);
+            java.util.SortedMap<Integer,MatchSensorSummary> bySet=new java.util.TreeMap<>();
+            for(int i=0;i<result.gameCount();i++)if(result.setComplete(i)&&report.sets.containsKey(i))bySet.put(i,report.sets.get(i));
+            int highest=MatchVitalTimeline.highestAverage(bySet,result.gameCount());
+            int scale=1;
+            for(MatchSensorSummary part:bySet.values())if(MatchVitalTimeline.comparable(part))scale=Math.max(scale,part.average);
+            for(int i=0;i<result.gameCount();i++){
+                MatchSensorSummary part=bySet.get(i);
+                boolean comparable=MatchVitalTimeline.comparable(part),top=i==highest;
+                String label=ui.periodUnit(result.format,false)+" "+(i+1);
+                TextView row=paragraph(comparison,label+"  ·  "+(comparable?part.average+" bpm":"—"));
+                row.setTextSize(13);row.setPadding(0,dp(4),0,dp(3));row.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                row.setContentDescription(label+": "+(comparable?part.average+" bpm":ui.pick("Not enough pulse data","Zu wenige Pulswerte","Pouls insuffisant","Pulso insuficiente")));
+                if(comparable){
+                    ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                    bar.setMax(scale);bar.setProgress(part.average);
+                    bar.setProgressTintList(android.content.res.ColorStateList.valueOf(top?0xffffcf86:0xff9adacd));
+                    bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff34465b));
+                    bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    comparison.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));
+                }
+                if(top)paragraph(comparison,ui.pick("Highest average","Höchster Ø-Puls","Moyenne la plus haute","Media más alta")).setTextSize(11);
+            }
         }
-        TextView badge=paragraph(rating,view);
-        badge.setTextColor(level==PilotVitalProfile.Level.HIGHER?0xffffd093:level==PilotVitalProfile.Level.LOWER?0xffa0c9ff:0xff9adacd);
-        paragraph(rating,ui.pick("Average pulse vs your last 10 matches in this sport and mode (5 usable needed). Not a health rating.",
-            "Mittlerer Puls im Vergleich zu deinen letzten 10 Partien in Sport und Modus (mind. 5 mit Messwerten). Keine Gesundheitsbewertung.",
-            "Pouls moyen comparé à vos 10 derniers matchs de ce sport et mode (5 mesures valides). Pas un avis médical.",
-            "Pulso medio frente a tus últimos 10 partidos del mismo deporte y modo (5 válidos). No es una evaluación médica.")).setTextSize(11);
-        if(!report.totals.chart().isEmpty()){
+        LinearLayout head=vitalBox(c);
+        MatchSensorSummary total=report.totals;
+        if(total.samples>0){
+            TextView pulse=paragraph(head,"Ø "+total.average+" bpm");
+            pulse.setTextSize(22);pulse.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            paragraph(head,ui.pick("Peak ","Spitze ","Pic ","Máx. ")+total.peak+" bpm").setTextSize(12);
+        }
+        if(total.steps>=0)paragraph(head,total.steps+" "+tr("Steps")+" · "+distanceLabel(total.distanceMeters())).setTextSize(12);
+        if(total.calories>=0)paragraph(head,"≈ "+vitalNumber(total.calories,0)+" kcal").setTextSize(12);
+        if(total.samples==0&&total.steps<0&&total.calories<0)paragraph(head,tr("No readings available."));
+        if(!report.finished)paragraph(head,ui.pick("Partial recording","Teilmessung","Mesure partielle","Medición parcial")).setTextSize(11);
+        PilotVitalProfile profile=pilotProfile(result.format,result);
+        PilotVitalProfile.Level level=profile.rate(report.finished?total:null);
+        if(level!=PilotVitalProfile.Level.INSUFFICIENT){
+            String comparison;
+            switch(level){
+                case LOWER:comparison=ui.pick("↓ Below usual","↓ Unter deinem üblichen Puls","↓ Sous ton pouls habituel","↓ Por debajo del pulso habitual");break;
+                case HIGHER:comparison=ui.pick("↑ Above usual","↑ Über deinem üblichen Puls","↑ Au-dessus de ton pouls habituel","↑ Por encima del pulso habitual");break;
+                default:comparison=ui.pick("● As usual","● Puls im üblichen Bereich","● Pouls habituel","● Pulso habitual");
+            }
+            paragraph(head,comparison).setTextSize(12);
+        }
+
+        if(!total.chart().isEmpty()){
+            section(c,ui.pick("Timeline","Verlauf","Courbes","Evolución"));
             LinearLayout timeline=new LinearLayout(this);timeline.setOrientation(LinearLayout.VERTICAL);
             PilotSensorChartView[] charts=new PilotSensorChartView[4];
-            Runnable draw=()->renderPilotCharts(timeline,charts,report.totals,profile,report.startedAt,report.zoneId,result.startedAt,result.zoneId);
-            referenceToggle(c,draw);c.addView(timeline);draw.run();
-        }
-        for(int i=0;i<result.gameCount();i++){
-            MatchSensorSummary part=report.sets.get(i);
-            if(part==null||part.samples==0)continue;
-            LinearLayout card=vitalBox(c);paragraph(card,ui.periodUnit(result.format,false)+" "+(i+1)).setTypeface(android.graphics.Typeface.DEFAULT_BOLD);sensorReading(card,part);
+            java.util.SortedMap<Integer,Long> ends=new java.util.TreeMap<>();
+            for(java.util.Map.Entry<Integer,Long> end:report.setEnds.entrySet())
+                if(end.getKey()<result.gameCount()&&result.setComplete(end.getKey()))ends.put(end.getKey(),end.getValue());
+            Runnable draw=()->renderPilotCharts(timeline,charts,total,profile,report.startedAt,report.zoneId,result.startedAt,result.zoneId,ends);
+            c.addView(timeline);draw.run();
+            if(profile.heart.count()>=3||profile.energyRate.count()>=3)referenceToggle(c,draw);
         }
         backButton(c,"Back to Result",back);
-    }
-    private void sensorReading(LinearLayout c,MatchSensorSummary value){
-        if(value.samples>0){
-            paragraph(c,tr("Low / average / peak")+"\n"+value.minimum+" / "+value.average+" / "+value.peak+" bpm");
-            paragraph(c,value.samples+" "+tr("readings")+" · "+value.buckets+"/"+value.totalBuckets+" "+tr("15-second windows sampled"));
-            if(!value.reliable())paragraph(c,tr("Sparse readings. Do not compare this average."));
-        }else paragraph(c,tr("No heart-rate readings."));
     }
 
     private void showMatchNotes(String id,Runnable back,String backLabel){
@@ -2297,9 +2354,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return lastSharedIntensity;
     }
-    private void refreshSharedIntensity(){
+    private void refreshSharedVitals(){
         LiveScoreClient.Session session=live==null?null:live.session();
-        if(session==null||!session.sharesIntensity||!session.matchId.equals(book.current().id()))return;
+        if(session==null||(!session.sharesIntensity&&!session.sharesCharts)||!session.matchId.equals(book.current().id()))return;
         try{live.offer(liveSnapshot());}catch(Exception ignored){}
     }
     private org.json.JSONObject liveSnapshot()throws Exception{
@@ -2316,6 +2373,34 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             org.json.JSONObject intensity=sharedIntensity(activeLink,m);
             if(intensity!=null)snapshot.put("vitalIntensity",intensity);
         }else lastSharedIntensity=null;
+        if(activeLink!=null&&activeLink.sharesCharts&&activeLink.matchId.equals(m.id())&&!remote&&
+                matchSensors!=null&&(rooms==null||!rooms.readOnly())&&!matchSensors.disabledFor(m.id())){
+            MatchSensorSummary totals;java.util.SortedMap<Integer,Long> ends;
+            long started;
+            if(m.complete()){
+                MatchSensorPilot.Report report=matchSensors.report(m.id());
+                totals=report!=null&&report.finished?report.totals:null;
+                ends=report!=null&&report.finished?report.setEnds:java.util.Collections.emptySortedMap();
+                started=report!=null?report.startedAt:0;
+            }else{
+                totals=matchSensors.liveSummary(m.id());ends=matchSensors.liveSetEnds(m.id());
+                started=matchSensors.liveStartedAt(m.id());
+            }
+            if(totals!=null&&started>0){
+                java.util.SortedMap<Integer,Long> verifiedEnds=new java.util.TreeMap<>();
+                for(java.util.Map.Entry<Integer,Long> end:ends.entrySet())if(end.getKey()<m.gameCount()&&m.game(end.getKey()).winner()>=0)verifiedEnds.put(end.getKey(),end.getValue());
+                long observed=VitalChartSharing.latestCapture(totals);
+                org.json.JSONObject timeline=VitalChartSharing.aggregate(totals,verifiedEnds,m.complete(),Math.max(0,activeLink.chartsConsentAt-started));
+                if(observed>=0&&timeline!=null){
+                    org.json.JSONArray sharedRows=timeline.getJSONArray("rows");
+                    // A reading omitted from the aggregate must not refresh stale chart data.
+                    observed=Math.min(observed,(sharedRows.getJSONArray(sharedRows.length()-1).getInt(0)+1L)*VitalChartSharing.MINUTE-1);
+                    org.json.JSONObject shared=VitalChartSharing.sanitizePublic(new org.json.JSONObject()
+                        .put("timeline",timeline).put("observedMinute",(started+observed)/VitalChartSharing.MINUTE),m.complete(),System.currentTimeMillis());
+                    if(shared!=null)snapshot.put("vitalChart",shared);
+                }
+            }
+        }
         return snapshot;
     }
 
@@ -2433,39 +2518,70 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             !book.current().complete()&&!matchSensors.disabledFor(book.current().id())&&
             (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
     }
-    private void startAudience(boolean shareIntensity){
+    private boolean allowLiveCharts(){
+        return matchSensors!=null&&matchSensors.enabled()&&!book.current().complete()&&
+            !matchSensors.disabledFor(book.current().id())&&
+            (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
+    }
+    private void confirmAudienceCharts(Runnable approved){
+        scrollPositions.remove("audience-chart-choice");
+        LinearLayout c=panel(ui.pick("Share numeric match vitals?","Numerische Vitalwerte teilen?","Partager les mesures chiffrées ?","¿Compartir datos vitales numéricos?"),"audience-chart-choice",MenuSection.SHARING);
+        compactShareText(c,ui.pick(
+            "Anyone with the spectator link (even forwarded) sees your minute-level pulse, steps, estimated distance and calories from consent onward.",
+            "Jeder mit dem Zuschauerlink (auch weitergeleitet) sieht ab Freigabe Puls, Schritte, gesch. Distanz und Kalorien pro Minute.",
+            "Toute personne ayant le lien, même transféré, voit dès ton accord pouls, pas, distance est. et calories par minute.",
+            "Cualquiera con el enlace, incluso reenviado, ve desde tu permiso pulso, pasos, distancia y calorías estimadas por minuto."));
+        compactShareText(c,ui.pick(
+            "This match only. Turn off anytime; offline removal waits for connection. Copies may remain. Expires with score.",
+            "Nur diese Partie. Stopp jederzeit; offline erst bei Verbindung. Kopien können bleiben. Ablauf mit Endstand.",
+            "Ce match uniquement. Arrêt possible ; hors ligne, attend la connexion. Copies possibles. Expire avec le score.",
+            "Solo este partido. Desactiva cuando quieras; sin conexión espera. Pueden quedar copias. Caduca con el marcador."));
+        compactShareButton(primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),this::showLive));
+        compactShareButton(secondaryButton(c,ui.pick("Share numeric charts","Numerische Charts teilen","Partager les courbes chiffrées","Compartir gráficos numéricos"),approved));
+        compactShareButton(backButton(c,"Back",this::showLive));
+    }
+    private void startAudience(boolean shareIntensity){startAudience(shareIntensity,false);}
+    private void startAudience(boolean shareIntensity,boolean shareCharts){
         try{
-            live.start(liveSnapshot(),shareIntensity&&allowLiveIntensity());
-            refreshSharedIntensity();
+            live.start(liveSnapshot(),shareIntensity&&allowLiveIntensity(),shareCharts&&allowLiveCharts());
+            refreshSharedVitals();
             LiveScoreClient.Session started=live.session();
             if(started!=null&&started.ready)showAudienceQr(started);else showLive();
         }catch(Exception e){message(tr("Cannot share"),safe(e),this::showLive);}
     }
     void showLive(){
         if(rooms.readOnly()&&!rooms.isHost()){rooms.hub();return;}
-        LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=paragraph(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
+        if(live.session()==null)scrollPositions.remove("live");
+        LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=compactShareText(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
         if(s!=null){
             if(s.ready){
-                primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s));
-                if(nfc.canSend())navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard"));
-                paragraph(c,tr("Anyone with this link can view this match’s score, names and previous-meeting summary. Live links last up to eight hours; final results remain for ten minutes after completion. Audience members cannot change the score."));
-            }else paragraph(c,tr("Creating your audience link… The QR will open when it is ready."));
-            if(s.sharesIntensity)secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();});
-            secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();});
+                compactShareButton(primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s)));
+                if(nfc.canSend())compactShareButton(navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard")));
+            }else compactShareText(c,ui.pick("Creating link… QR opens when ready.","Link wird erstellt… QR öffnet danach.","Création du lien… QR dès que prêt.","Creando enlace… QR al estar listo."));
+            // Revocation and stopping are easy to reach, not buried below explanatory text.
+            if(s.sharesCharts)compactShareButton(secondaryButton(c,ui.pick("Stop sharing charts","Charts nicht mehr teilen","Ne plus partager les courbes","Dejar de compartir gráficos"),()->{live.stopSharingCharts();showLive();}));
+            else if(allowLiveCharts()&&!s.chartsRemovalPending)compactShareButton(secondaryButton(c,ui.pick("Share match charts","Partie-Charts teilen","Partager les courbes du match","Compartir gráficos del partido"),()->confirmAudienceCharts(()->{
+                if(s==live.session()&&allowLiveCharts()){live.enableSharingCharts();refreshSharedVitals();}showLive();
+            })));
+            if(s.chartsRemovalPending)compactShareText(c,ui.pick("Chart removal pending connection.","Chart-Entfernung wartet auf Verbindung.","Retrait des courbes en attente de connexion.","Retirada de gráficos pendiente de conexión."));
+            if(s.sharesIntensity)compactShareButton(secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();}));
+            compactShareButton(secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();}));
+            if(s.ready)compactShareText(c,ui.pick(
+                "View only · anyone with link · up to 8 h; final score 10 min.","Nur Ansicht · jeder mit Link · max. 8 Std.; Endstand 10 Min.","Lecture seule · tout détenteur du lien · 8 h max ; score final 10 min.","Solo lectura · cualquiera con enlace · hasta 8 h; resultado final 10 min."));
         }else{
-            primaryButton(c,tr("Start live sharing"),()->startAudience(false));
-            paragraph(c,tr("Share this match’s score, names and head-to-head summary with an audience. Previous meetings use the same sport and saved players; doubles requires both teams to match. Start with an internet connection, then share the QR link. Offline scores and final results retry when the connection returns."));
-            if(allowLiveIntensity()){
-                paragraph(c,ui.pick(
-                    "Optional: Anyone with the audience link, including a forwarded copy, can see your effort level compared with past matches. No pulse values are shared. Stopping cannot recall copies viewers made.",
-                    "Optional: Alle mit dem Zuschauerlink sehen deine Belastungsstufe im Vergleich zu früheren Partien, auch wenn der Link weitergeleitet wurde. Pulswerte bleiben privat. Ausschalten löscht keine Kopien der Zuschauer.",
-                    "Facultatif : toute personne ayant reçu le lien peut voir ton niveau d’effort, même si le lien a été transféré. Le pouls reste privé. L’arrêt ne supprime pas les copies des spectateurs.",
-                    "Opcional: cualquiera con el enlace puede ver tu nivel de esfuerzo, aunque se lo reenvíen. El pulso es privado. Dejar de compartir no borra las copias guardadas."));
-                secondaryButton(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),()->startAudience(true));
-            }
+            compactShareText(c,ui.pick(
+                "Anyone with the link sees scores, names and the head-to-head summary. View only · 8 h max; final score 10 min.",
+                "Jeder mit Link sieht Spielstand, Namen und Duell-Bilanz. Nur Ansicht · max. 8 Std.; Endstand 10 Min.",
+                "Toute personne ayant le lien voit scores, noms et bilan des duels. Lecture seule · 8 h max ; score final 10 min.",
+                "Cualquiera con el enlace ve marcador, nombres y resumen de duelos. Solo lectura · 8 h máx.; resultado final 10 min."));
+            compactShareButton(primaryButton(c,tr("Start live sharing"),()->startAudience(false)));
+            if(allowLiveCharts())compactShareButton(secondaryButton(c,ui.pick("Go live with match charts","Live mit Partie-Charts starten","Direct avec courbes du match","Directo con gráficos del partido"),()->confirmAudienceCharts(()->startAudience(false,true))));
+            if(allowLiveIntensity())compactShareChoice(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),ui.pick(
+                "Compared with past matches · no pulse · copies may remain.","Vergleich mit früheren Partien · kein Puls · Kopien können bleiben.","Comparé aux anciens matchs · sans pouls · copies possibles.","Comparación con partidos previos · sin pulso · pueden quedar copias."),false,()->startAudience(true));
+            compactShareText(c,ui.pick("Internet to start. Offline scores retry on reconnect.","Internet zum Start. Offline-Spielstände werden nach Verbindung gesendet.","Internet au départ. Scores hors ligne envoyés à la reconnexion.","Internet al iniciar. Marcadores sin conexión se reenvían al conectar."));
         }
         if(s!=null && s.ready && !book.current().complete())rooms.watchInvitesFromLive(c);
-        backButton(c,rooms.backToSharing(),rooms::hub);
+        compactShareButton(backButton(c,rooms.backToSharing(),rooms::hub));
     }
     private java.util.Map<String,String> backupSettings(){java.util.Map<String,String> out=new java.util.TreeMap<>();for(java.util.Map.Entry<String,?> e:preferences.getAll().entrySet())if(BackupArchive.settingKey(e.getKey()))out.put(e.getKey(),String.valueOf(e.getValue()));return out;}
     private String backupOverride="",transferBackupOverride="";
@@ -2500,7 +2616,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         final boolean backupMode=transferView.equals("backup");
         final List<MatchResult> selected=backupMode?java.util.Collections.emptyList():filtered?new java.util.ArrayList<>(filteredResults()):ResultFilter.select(book,opponents,null,null,null);
-        if(includeNotes&&transferResultId.isEmpty()&&matchSensors!=null&&hasJournalVitals(selected)){
+        if(includeNotes&&transferResultId.isEmpty()){
             confirmJournalVitals(filtered,selected);return;
         }
         createPhoneTransfer(filtered,selected,null);
@@ -2512,20 +2628,100 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         }
         return false;
     }
+    // These are local preferences for private journal link creation only. Never read
+    // them from public live sharing or from an existing, already-created link.
+    private static final String JOURNAL_VITALS="journal_include_vitals", JOURNAL_CHARTS="journal_include_charts";
     private void confirmJournalVitals(boolean filtered,List<MatchResult> selected){
+        // Each new link begins at its disclosure, even if a prior choice was scrolled.
+        scrollPositions.remove("phone-vitals-choice");
         LinearLayout content=panel(phoneTitle(),"phone-vitals-choice",phoneSection());
-        primaryButton(content,ui.pick("Continue without vitals","Ohne Vitalwerte fortfahren","Continuer sans mesures","Continuar sin datos vitales"),
-            ()->createPhoneTransfer(filtered,selected,null));
-        paragraph(content,ui.pick(
-            "Optional: Include your own saved match summaries for pulse, steps, estimated calories and personal intensity. Anyone who gets this phone link before it expires can see the summaries. Only use it on your own devices.",
-            "Optional: Teile deine eigenen Zusammenfassungen zu Puls, Schritten, geschätzten Kalorien und persönlicher Intensität. Wer den Handy-Link vor Ablauf erhält, kann diese Daten sehen. Nutze ihn nur auf deinen eigenen Geräten.",
-            "Facultatif : inclure tes résumés du pouls, des pas, des calories estimées et de l’intensité. Toute personne qui reçoit le lien avant son expiration peut les voir. Utilise-le sur tes appareils uniquement.",
-            "Opcional: incluye tus resúmenes de pulso, pasos, calorías estimadas e intensidad. Cualquiera que reciba el enlace antes de que caduque puede verlos. Úsalo solo en tus dispositivos."));
-        secondaryButton(content,ui.pick("Include vitals in this link","Vitalwerte in diesem Link teilen","Inclure les mesures dans ce lien","Incluir datos vitales en este enlace"),()->{
-            try{createPhoneTransfer(filtered,selected,VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result)));}
-            catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
+        final boolean available=matchSensors!=null&&hasJournalVitals(selected);
+        compactShareText(content,ui.pick(
+            "1 h · Anyone with link sees selected data. Own devices only.",
+            "1 Std. · Jeder mit Link sieht Daten. Nur eigene Geräte.",
+            "1 h · Tout détenteur du lien voit les données. Tes appareils uniquement.",
+            "1 h · Cualquiera con el enlace ve los datos. Solo tus dispositivos."));
+        boolean savedVitals=preferences.getBoolean(JOURNAL_VITALS,false);
+        boolean savedCharts=preferences.getBoolean(JOURNAL_CHARTS,false)&&savedVitals;
+        android.widget.Switch vitals=shareSwitch(content,ui.pick("Include vitals","Vitalwerte","Mesures","Datos vitales"),savedVitals&&available);
+        android.widget.Switch charts=shareSwitch(content,ui.pick("Include charts","Charts","Courbes","Gráficos"),savedCharts&&available);
+        vitals.setEnabled(available);charts.setEnabled(available&&vitals.isChecked());
+        // Display only relevant data-scope details, immediately above the explicit
+        // creation action; no long explanations break the two toggle rows apart.
+        TextView scope=compactShareText(content,"");
+        Runnable describe=()->{
+            String text=vitals.isChecked()?ui.pick(
+                "Pulse · steps · est. kcal · effort","Puls · Schritte · gesch. kcal · Intensität","Pouls · pas · kcal est. · effort","Pulso · pasos · kcal est. · esfuerzo"):
+                ui.pick("No vitals in this link","Keine Vitalwerte im Link","Aucune mesure dans le lien","Sin datos vitales en el enlace");
+            if(charts.isChecked())text+="\n"+ui.pick("Minute values · incl. est. distance","Minutenwerte · inkl. gesch. Distanz","Valeurs par minute · distance est.","Valores por minuto · distancia est.");
+            scope.setText(text);
+        };
+        describe.run();
+        vitals.setOnCheckedChangeListener((control,checked)->{
+            if(!available)return;
+            if(!checked)charts.setChecked(false);
+            charts.setEnabled(checked);
+            preferences.edit().putBoolean(JOURNAL_VITALS,checked).putBoolean(JOURNAL_CHARTS,checked&&charts.isChecked()).apply();describe.run();
         });
-        backButton(content,transferReturnLabel,transferReturn);
+        // Merely opening or changing a switch creates no link. The user reviews the
+        // current scope on every new creation, then explicitly taps Create link.
+        compactShareButton(primaryButton(content,tr("Create phone link"),()->{
+            try{createPhoneTransfer(filtered,selected,available&&vitals.isChecked()?VitalSharing.journal(selected,matchSensors::report,result->pilotProfile(result.format,result),charts.isChecked()):null);}
+            catch(Exception e){message(tr("Transfer unavailable"),safe(e),transferReturn);}
+        }));
+        TextView note=compactShareText(content,available?ui.pick(
+            "Charts: up to 12 recent timed matches; others keep summaries. Gaps remain unmeasured.",
+            "Charts: bis 12 letzte Partien mit Zeitstempeln. Sonst Zusammenfassungen. Lücken bleiben sichtbar.",
+            "Courbes : 12 matchs récents horodatés au plus ; sinon résumés. Lacunes visibles.",
+            "Gráficos: hasta 12 partidos con fechas; resto, resúmenes. Sin rellenar huecos."):
+            ui.pick("No recorded vitals in this selection.","Keine Vitalwerte in dieser Auswahl.","Aucune mesure dans cette sélection.","Sin datos vitales en esta selección."));
+        if(available){
+            note.setVisibility(charts.isChecked()?View.VISIBLE:View.GONE);
+            android.widget.CompoundButton.OnCheckedChangeListener updateCharts=(control,checked)->{
+                preferences.edit().putBoolean(JOURNAL_CHARTS,vitals.isChecked()&&checked).apply();
+                describe.run();note.setVisibility(checked?View.VISIBLE:View.GONE);
+            };
+            charts.setOnCheckedChangeListener(updateCharts);
+        }
+        compactShareButton(backButton(content,transferReturnLabel,transferReturn));
+    }
+    private android.widget.Switch shareSwitch(LinearLayout content,String label,boolean checked){
+        android.widget.Switch control=new android.widget.Switch(this);
+        control.setText(label);control.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);control.setTextSize(14);control.setTextColor(MENU_CONTROL_TEXT);control.setSingleLine(false);
+        control.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        control.setMinHeight(dp(48));control.setMinimumHeight(dp(48));
+        control.setPadding(dp(9),dp(4),dp(7),dp(4));
+        control.setSwitchPadding(dp(4));control.setShowText(false);
+        control.setTrackTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}},new int[]{0xff303742,0xff287ac2,0xff495363}));
+        control.setThumbTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}},new int[]{0xff687589,0xffe6f4ff,0xffc7d2de}));
+        GradientDrawable shape=new GradientDrawable();shape.setColor(SECONDARY_FILL);shape.setCornerRadius(dp(ROW_RADIUS_DP));
+        control.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff),shape,null));
+        control.setChecked(checked);control.setMinWidth(0);control.setMinimumWidth(0);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(roundMenu()?roundControlWidth():-1,-2);lp.gravity=Gravity.CENTER_HORIZONTAL;lp.bottomMargin=dp(3);content.addView(control,lp);
+        return control;
+    }
+    private TextView compactShareText(LinearLayout content,String text){
+        TextView view=paragraph(content,text);
+        view.setTextSize(12);
+        view.setPadding(dp(2),dp(2),dp(2),dp(4));
+        return view;
+    }
+    private Button compactShareButton(Button button){
+        // Keep 48dp touch targets; remove vertical space around them, not the targets.
+        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)button.getLayoutParams();
+        lp.bottomMargin=dp(3);lp.topMargin=0;if(roundMenu()){lp.width=roundControlWidth();lp.gravity=Gravity.CENTER_HORIZONTAL;}button.setLayoutParams(lp);
+        button.setPadding(dp(7),dp(4),dp(7),dp(4));
+        if(roundMenu())reserveRoundEnd(roundControlWidth());
+        return button;
+    }
+    private Button compactShareChoice(LinearLayout content,String label,String detail,boolean primary,Runnable action){
+        Button button=compactShareButton(primary?primaryButton(content,label,action):secondaryButton(content,label,action));
+        if(detail!=null){
+            android.text.SpannableString formatted=new android.text.SpannableString(label+"\n"+detail);
+            formatted.setSpan(new android.text.style.RelativeSizeSpan(.86f),label.length()+1,formatted.length(),0);
+            button.setText(formatted);
+        }
+        return button;
     }
     private void createPhoneTransfer(boolean filtered,List<MatchResult> selected,org.json.JSONObject vitals){
         if(transferBusy)return;
@@ -2533,7 +2729,7 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         final String saved=book.encode(),names=opponents.encode(),myName=preferences.getString("my_name","");final String backupCopy=backupOverride;
         final String sport=selectedSport;final boolean includeVitals=includeNotes&&transferResultId.isEmpty();
         final java.util.Map<String,String> backupSettings=backupSettings();
-        transferBusy=true;LinearLayout content=panel("Preparing phone link","phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());paragraph(content,tr("Creating an encrypted phone link. Both devices need internet."));backButton(content,transferReturnLabel,transferReturn);
+        transferBusy=true;LinearLayout content=panel("Preparing phone link","phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());if(includeNotes&&transferResultId.isEmpty())compactShareText(content,ui.pick("Encrypted link · internet needed on both devices.","Verschlüsselter Link · beide Geräte brauchen Internet.","Lien chiffré · Internet sur les deux appareils.","Enlace cifrado · Internet en ambos dispositivos."));else paragraph(content,tr("Creating an encrypted phone link. Both devices need internet."));backButton(content,transferReturnLabel,transferReturn);
         final Dialog waiting=panel;
         tasks.execute(()->{try{TransferClient.Session created=TransferClient.create(MatchBook.decode(saved),OpponentDirectory.decode(names),selected,sport,myName,backupMode?(backupCopy.isEmpty()?BackupArchive.create(MatchBook.decode(saved),OpponentDirectory.decode(names),backupSettings):backupCopy):null,includeNotes,includeVitals?vitals:null);onUi(()->transferCreated(created,filtered,backupMode,backupCopy,waiting));}catch(Exception error){onUi(()->{transferBusy=false;if(panel==waiting)message(tr("Transfer unavailable"),safe(error),transferReturn);});}});
     }
@@ -2544,29 +2740,44 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(transferView.equals("backup"))return MenuSection.SETTINGS;
         return MenuSection.RESULTS;
     }
-    private String phoneTitle(){return transferView.equals("backup")?tr("Backup & restore"):transferView.equals("opponents")?tr("Edit names on phone"):transferView.equals("import")?tr("Import CSV"):tr("Results on phone");}
+    private String phoneTitle(){return transferView.equals("backup")?tr("Backup & restore"):transferView.equals("opponents")?tr("Edit names on phone"):transferView.equals("import")?tr("Import CSV"):transferView.equals("journal")&&transferResultId.isEmpty()?ui.pick("Phone link","Handylink","Lien téléphone","Enlace móvil"):tr("Results on phone");}
     private String phoneLink(){return transfer.link()+"&view="+(transferView.equals("journal")?"results":transferView)+(transferResultId.isEmpty()?"":"&match="+transferResultId);}
     private void showTransfer(){
         LinearLayout content=panel(phoneTitle(),"phone-transfer:"+transferView+(transferResultId.isEmpty()?"":":card"),phoneSection());
+        final boolean journal=transferView.equals("journal")&&transferResultId.isEmpty();
         if(transfer==null||transfer.expired()){
-            paragraph(content,tr("No active phone link. Create a new encrypted link."));
-            primaryButton(content,tr("Create phone link"),()->{transfer=null;beginTransfer(transferFiltered);});
+            if(journal)compactShareText(content,ui.pick("No active link.","Kein aktiver Link.","Aucun lien actif.","Sin enlace activo."));
+            else paragraph(content,tr("No active phone link. Create a new encrypted link."));
+            Button create=primaryButton(content,tr("Create phone link"),()->{transfer=null;beginTransfer(transferFiltered);});if(journal)compactShareButton(create);
         }else{
             if(transfer.includesNotes==transferView.equals("journal")&&transferSnapshotBackup==transferView.equals("backup")&&(!transfer.includesVitals||transferResultId.isEmpty())){
-                primaryNavigationButton(content,tr("Show phone QR"),()->showQr(phoneLink(),tr("Scan with phone"),this::showTransfer,"Back to phone link"));
-                if(nfc.canSend())navigationButton(content,tr("Share page via NFC"),
-                    ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
+                if(journal){
+                    String scope=transfer.includesVitalCharts?ui.pick("Vitals + charts","Vitalwerte + Charts","Mesures + courbes","Datos + gráficos"):transfer.includesVitals?ui.pick("With vitals","Mit Vitalwerten","Avec mesures","Con datos vitales"):ui.pick("Without vitals","Ohne Vitalwerte","Sans mesures","Sin datos vitales");
+                    String time=java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+                    compactShareText(content,scope+" · "+ui.pick("until ","bis ","jusqu’à ","hasta ")+time);
+                    compactShareText(content,ui.pick("Only your own devices.","Nur eigene Geräte.","Tes appareils uniquement.","Solo tus dispositivos."));
+                }
+                Button qr=primaryNavigationButton(content,tr("Show phone QR"),()->showQr(phoneLink(),tr("Scan with phone"),this::showTransfer,"Back to phone link"));if(journal)compactShareButton(qr);
+                if(nfc.canSend()){
+                    Button nfcButton=navigationButton(content,tr("Share page via NFC"),
+                        ()->{if(transfer!=null && !transfer.expired())nfc.shareLink(phoneLink(),this::showTransfer,"Back to phone link");else showTransfer();});
+                    if(journal)compactShareButton(nfcButton);
+                }
+                if(!journal){
                 String purpose=transferView.equals("backup")?tr("Download a complete backup, or select a backup file to restore. Restore requires a separate watch confirmation."):transferView.equals("opponents")?tr("Edit saved names in your phone browser."):transferView.equals("import")?tr("Select a Keep Score CSV in your phone browser."):transfer.includesNotes?tr("Use this link to edit results and personal match notes on your phone."):tr("Add or edit results, browse statistics or download CSV in your browser.");
-                if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
+                if(transfer.includesVitalCharts)paragraph(content,ui.pick("This link includes vitals and minute charts.","Dieser Link enthält Vitalwerte und Minuten-Charts.","Ce lien inclut les mesures et courbes.","Este enlace incluye datos vitales y gráficos."));
+                else if(transfer.includesVitals)paragraph(content,ui.pick("This link includes vitals.","Dieser Link enthält Vitalwerte.","Ce lien inclut les mesures.","Este enlace incluye datos vitales."));
                 paragraph(content,purpose+tr("\n\nExpires ")+java.time.Instant.ofEpochMilli(transfer.expiresAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+tr(". Send edits on the phone, then receive them here."));
+                }
             }else{
                 paragraph(content,tr("End the current phone link to open this one."));
             }
-            section(content,"On this watch");
+            if(!journal)section(content,"On this watch");
             Button receive=navigationButton(content,transferBusy?tr("Receiving…"):tr("Receive changes"),this::receiveTransfer);receive.setEnabled(!transferBusy);
-            secondaryButton(content,tr("End transfer"),()->{if(transferBusy)return;final TransferClient.Session ending=transfer;transfer=null;tasks.execute(()->{try{TransferClient.end(ending);}catch(Exception ignored){}});showTransfer();});
+            Button end=secondaryButton(content,tr("End transfer"),()->{if(transferBusy)return;final TransferClient.Session ending=transfer;transfer=null;tasks.execute(()->{try{TransferClient.end(ending);}catch(Exception ignored){}});showTransfer();});
+            if(journal){compactShareButton(receive);compactShareButton(end);compactShareText(content,ui.pick("Send edits on the phone, then receive them here.","Änderungen am Handy senden, dann hier empfangen.","Envoie les modifications sur le téléphone, puis reçois-les ici.","Envía los cambios en el teléfono y recíbelos aquí."));}
         }
-        backButton(content,transferReturnLabel,transferReturn);
+        Button back=backButton(content,transferReturnLabel,transferReturn);if(journal)compactShareButton(back);
     }
     private void receiveTransfer(){
         if(transferBusy||transfer==null)return;final TransferClient.Session session=transfer;transferBusy=true;showTransfer();final Dialog waiting=panel;
@@ -3021,7 +3232,15 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         scroll.addView(content,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         boolean customTitle=titleKind==PanelTitle.CUSTOM;
         if(!customTitle){
-            locationHeader(content,sharedArea?null:selectedSport,titleKind==PanelTitle.PLAYER_NAME?title:tr(title),route.equals("results")&&round);
+            boolean compactPhone=route.equals("phone-vitals-choice")||route.equals("phone-transfer:journal")||route.equals("live")||route.equals("audience-chart-choice");
+            String heading=titleKind==PanelTitle.PLAYER_NAME?title:tr(title);
+            if(compactPhone){
+                LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);header.setGravity(Gravity.CENTER_HORIZONTAL);
+                content.addView(header,new LinearLayout.LayoutParams(-1,-2));
+                TextView titleView=panelHeading(header,heading,true);
+                if(round)titleView.setLayoutParams(new LinearLayout.LayoutParams(Math.round(metrics.widthPixels*.66f),-2));
+                bindMenuPath(header,header,heading);
+            }else locationHeader(content,sharedArea?null:selectedSport,heading,route.equals("results")&&round);
         }
         content.setAccessibilityPaneTitle(titleKind==PanelTitle.PLAYER_NAME?title:tr(title));
         panelShortcut=!customTitle&&(titleKind==PanelTitle.PLAYER_NAME||!title.equals("Menu")&&!title.equals("Choose sport")&&!title.endsWith("?"))&&book.current().format().sport.equals(selectedSport)&&(sessionOngoing()||needsResume());

@@ -1,6 +1,22 @@
 # Testing and verification
 
-Current watch release: **v0.23.19 / code 62**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+Current watch release: **v0.23.24 / code 72**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
+
+## Direct v0.23.24 and Play-source v0.23.24-play.1 · 2026-12-22
+
+- Fresh results: 378 core and 186 web/relay tests; 356 direct watch UI and 374 Play-source watch UI tests. Synthetic chart regression checks verified source-stamped step rates, missing intervals and stale readings; distinct journal versus live consent; queued idle revocation; two viewer documents, German localization, and 320/360/390px mobile, 852×393 landscape, tablet and desktop layouts.
+- Server independently gates encrypted chart expiry, denies retrieval after the deadline, purges expired chart ciphertext on relevant requests, and preserves ordinary score data. The additive 0009 fixture migrated a synthetic legacy row and verified unchanged old watch update/read behavior. No production data was queried or changed.
+- Both signing identities matched the existing direct APK and registered Play upload certificate. Direct APK metadata and ZIP alignment; Play bundle structure, signature, absence of the sideload installer; all retained official APK checksums. No actual physical-watch sensor, real-phone or Play-track installation claim.
+
+## Direct v0.23.23 and Play-source v0.23.23-play.1 · 2026-12-22
+
+- Fresh results: 378 core and 181 web/relay tests; 352 direct watch UI and 370 Play-source watch UI tests. The new cases exercise the actual live scoring actions through 10:10, 15:14, 16:14, break and NEXT, the REC/PAUSE indicator in ambient, round 192dp and rectangular 200×240dp score layouts, and a completed-score strip/full list that does not change the stored match.
+- Direct APK signed with the original certificate and checked against the previously published APK; package, version, alignment and all retained APK hashes verified. Play package and installer exclusions verified; the candidate is not submitted to Play. No physical-watch recording or handset installation claim.
+
+## Direct v0.23.22 · 2026-12-15
+
+- 378 core, 347 direct watch UI and 159 web/relay tests passed. The cadence regression checks that a later pulse reading in the same bucket cannot move a step reading or change a 60 steps/min, 42 estimated m/min interval.
+- Original direct signing certificate, package and alignment verified. No physical-watch check. Play closed test not changed.
 
 ## Phone journal player sorting · 2026-12-06
 

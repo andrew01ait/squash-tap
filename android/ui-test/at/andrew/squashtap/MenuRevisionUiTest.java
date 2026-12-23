@@ -94,6 +94,30 @@ public class MenuRevisionUiTest {
         assertEquals(Color.TRANSPARENT,image.getPixel(150,180));
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers="w192dp-h192dp-round-xhdpi")
+    public void scoreMenuListsCompletedGamesImmediatelyAndOpensFullScoresWithoutChangingMatch(){
+        close();
+        RuntimeEnvironment.setFontScale(1.3f);
+        MatchBook history=new MatchBook(new MatchState("current",5));
+        assertTrue(history.enterCompletedSet(16,14));assertTrue(history.nextGame());
+        assertTrue(history.enterCompletedSet(7,11));assertTrue(history.nextGame());
+        assertTrue(history.enterCompletedSet(12,10));assertTrue(history.nextGame());
+        assertTrue(history.enterCompletedSet(4,11));assertTrue(history.nextGame());assertTrue(history.add(1));
+        preferences.edit().putString("match_book",history.encode()).commit();launch();
+        String original=book().encode();root();
+        Button strip=button("Set scores");
+        assertEquals("Set scores\n16–14 · 7–11\n12–10 · 4–11",strip.getText().toString());
+        assertTrue(all().indexOf(strip)<all().indexOf(button("Current match")));
+        layout();
+        assertTrue(strip.getHeight()>=activity.dp(48));
+        click("Set scores");assertTrue(has("16 – 14"));assertTrue(has("7 – 11"));
+        assertTrue(has("12 – 10"));assertTrue(has("4 – 11"));assertTrue(has("0 – 1"));
+        assertEquals(original,book().encode());
+        click("Back to Menu");assertNotNull(button("Set scores"));
+        click("Current match");assertEquals(strip.getText().toString(),button("Set scores").getText().toString());
+        click("Set scores");click("Back to Current match");assertEquals(original,book().encode());
+    }
+
     @Test public void playerSearchFiltersAcrossPagesKeepsFocusAndRestoresAfterDetail(){
         close();OpponentDirectory d=OpponentDirectory.decode(preferences.getString("opponent_book",""));
         for(int i=0;i<14;i++)d.add("Player "+i);
@@ -975,7 +999,7 @@ public class MenuRevisionUiTest {
     }
     @Test public void importPhoneActionTargetsImportAndReturnsToResultOptions(){readyTransfer();results();click("Options");click("Import CSV");String link=ReflectionHelpers.callInstanceMethod(activity,"phoneLink");assertTrue(link.endsWith("&view=import"));back();assertTrue(hasButton("Delete all results"));assertTrue(hasButton("Export CSV"));}
     @Test public void namesPhoneActionPreservesItsOpponentPickerCaller(){readyTransfer();match();click("Match options");click("Opponent: Alice");click("Edit names on phone");String link=ReflectionHelpers.callInstanceMethod(activity,"phoneLink");assertTrue(link.endsWith("&view=opponents"));back();assertTrue(hasButton("No name"));assertTrue(hasButton("Bob"));back();assertTrue(hasButton("Match length: Best of 3"));}
-    @Test public void aLatePhoneLinkCannotReopenPanelsAfterReturningToScoreboard(){results();click("Options");click("View results on phone");Dialog waiting=dialog();assertTrue(has("Preparing phone link"));click("Scoreboard");assertFalse(waiting.isShowing());TransferClient.Session created=new TransferClient.Session();created.expiresAt=System.currentTimeMillis()+600000;ReflectionHelpers.callInstanceMethod(activity,"transferCreated",ReflectionHelpers.ClassParameter.from(TransferClient.Session.class,created),ReflectionHelpers.ClassParameter.from(boolean.class,false),ReflectionHelpers.ClassParameter.from(boolean.class,false),ReflectionHelpers.ClassParameter.from(String.class,""),ReflectionHelpers.ClassParameter.from(Dialog.class,waiting));assertFalse(ShadowDialog.getLatestDialog().isShowing());assertEquals(created,ReflectionHelpers.getField(activity,"transfer"));assertTrue(awake());}
+    @Test public void aLatePhoneLinkCannotReopenPanelsAfterReturningToScoreboard(){results();click("Options");click("View results on phone");click("Create phone link");Dialog waiting=dialog();assertTrue(has("Preparing phone link"));click("Scoreboard");assertFalse(waiting.isShowing());TransferClient.Session created=new TransferClient.Session();created.expiresAt=System.currentTimeMillis()+600000;ReflectionHelpers.callInstanceMethod(activity,"transferCreated",ReflectionHelpers.ClassParameter.from(TransferClient.Session.class,created),ReflectionHelpers.ClassParameter.from(boolean.class,false),ReflectionHelpers.ClassParameter.from(boolean.class,false),ReflectionHelpers.ClassParameter.from(String.class,""),ReflectionHelpers.ClassParameter.from(Dialog.class,waiting));assertFalse(ShadowDialog.getLatestDialog().isShowing());assertEquals(created,ReflectionHelpers.getField(activity,"transfer"));assertTrue(awake());}
     private void assertPrimary(Button button){
         assertNotNull(button.getBackgroundTintList());
         for(int[] state:new int[][]{{android.R.attr.state_enabled},{android.R.attr.state_enabled,android.R.attr.state_pressed}}){

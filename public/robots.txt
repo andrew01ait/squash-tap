@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+Disallow: /usage/
 Disallow: /apks/
 Disallow: /KeepScore-source.zip
 Disallow: /SquashTap-source.zip

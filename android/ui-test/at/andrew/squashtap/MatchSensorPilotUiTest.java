@@ -123,13 +123,23 @@ public class MatchSensorPilotUiTest {
         assertFalse(sensors.contains("live"));
     }
     @Test public void resultEntryShowsMeasuredSummaryAndErasablePrivateHistory(){
-        sensors.edit().putString("past","squash;9;true;8:130:145:111:209:6:8:115000:127.2;0=4:120:133:111:-1:2:4:59000").commit();
+        sensors.edit().putString("past","squash;9;true;8:130:145:111:209:6:8:115000:127.2"
+            +"@1000,0,111,0,0.0,1000,1000,1000,1@31000,0,130,24,15.0,31000,31000,31000,1@61000,1,145,30,20.0,61000,61000,61000,1@91000,1,140,50,40.0,91000,91000,91000,1"
+            +";0=5:120:133:111:-1:3:4:59000;1=7:140:150:115:-1:3:4:53000;ends=0:59000,1:115000").commit();
         app.action(TouchTargets.MENU);button("Results (1)").performClick();
         for(View v:views())if(v.isClickable()&&v.getContentDescription()!=null&&v.getContentDescription().toString().contains("Open match result.")){v.performClick();break;}
         button("Vitals for this match").performClick();
-        assertTrue(text().contains("111 / 130 / 145 bpm"));assertTrue(text().contains("6/8"));
-        assertTrue(text().contains("209 Steps"));assertTrue(text().contains("Estimated total energy: 127 kcal"));assertTrue(text().contains("Not enough reliable pulse data"));
-        assertTrue(text().contains("Relative match intensity"));
+        assertTrue(text().contains("Ø 130 bpm"));assertTrue(text().contains("Peak 145 bpm"));
+        assertTrue(text().contains("209 Steps"));assertTrue(text().contains("≈ 127 kcal"));
+        assertTrue(text().contains("120 bpm"));assertTrue(text().contains("140 bpm"));
+        assertTrue(text().contains("Highest average"));
+        assertTrue(text().contains("Steps / min"));assertTrue(text().contains("Estimated distance · m/min"));
+        assertFalse(text().contains("6/8"));assertFalse(text().contains("windows sampled"));
+        int graphs=0;for(View v:views())if(v instanceof PilotSensorChartView){
+            graphs++;String spoken=v.getContentDescription().toString();
+            assertTrue(spoken,spoken.contains("End of set 1 +0:59"));
+        }
+        assertEquals(4,graphs);
         capture("pilot-result-summary-fixture-192dp");
         app.action(TouchTargets.MENU);button("Settings").performClick();vitalSettings().performClick();
         button("Delete all sensor summaries").performClick();button("Delete").performClick();
@@ -263,6 +273,26 @@ public class MatchSensorPilotUiTest {
         service.callback.onExerciseUpdateReceived(update);
         shadowOf(Looper.getMainLooper()).idle();
     }
+    @Test public void liveScoringThroughExtendedDeuceKeepsCaptureUntilTheActualBreakAndResumes(){
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        app.action(TouchTargets.MENU);button("Current match").performClick();button("Resume match").performClick();
+        deliverSensorService(); assertTrue(pilot.isRecording("live"));
+        ScoreView score=ReflectionHelpers.getField(app,"counter");
+        for(int i=1;i<10;i++){app.action(TouchTargets.BLUE);app.action(TouchTargets.RED);}
+        assertTrue(pilot.isRecording("live"));
+        assertTrue(score.getContentDescription().toString().contains("Recording match sensors."));
+        for(int i=10;i<14;i++){app.action(TouchTargets.BLUE);app.action(TouchTargets.RED);}
+        app.action(TouchTargets.BLUE);assertTrue(pilot.isRecording("live"));
+        data(service,148,ExerciseState.ACTIVE);
+        app.action(TouchTargets.BLUE);
+        assertTrue(pilot.isActive("live"));assertFalse(pilot.isRecording("live"));
+        assertTrue(score.getContentDescription().toString().contains("Sensor recording paused."));
+        data(service,0,ExerciseState.USER_PAUSED);
+        app.action(TouchTargets.NEW);data(service,150,ExerciseState.ACTIVE);
+        assertTrue(pilot.isRecording("live"));assertEquals(1,service.starts);assertEquals(0,service.ends);
+        MatchBook book=MatchBook.decode(scores.getString("match_book",""));
+        assertEquals(2,book.current().gameCount());assertEquals(16,book.current().game(0).blue());assertEquals(14,book.current().game(0).red());
+    }
     @Test public void actualSetTransitionsAndUndoNeverDuplicateSensorSplits(){
         SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
         startSensorThroughMenu();
@@ -288,6 +318,8 @@ public class MatchSensorPilotUiTest {
         MatchSensorPilot.Report result=pilot.report("live");
         assertNotNull(result);assertEquals(2,result.totals.samples);
         assertEquals(1,result.sets.size());assertEquals(135,result.sets.get(1).average);
+        assertFalse(result.setEnds.containsKey(0));assertTrue(result.setEnds.containsKey(1));
+        assertTrue(result.setEnds.get(1)>0&&result.setEnds.get(1)<=result.totals.millis);
     }
     @Test public void baselineExcludesTheCurrentLaterAndDifferentSportSessions(){
         for(int i=1;i<=5;i++)sensors.edit().putString("earlier-"+i,"squash;"+i+";true;8:"+(110+i)+":160:102:-1:6:8:115000").apply();

@@ -1,5 +1,6 @@
-import {freshLiveIntensity} from './vitals-data.mjs?v=1';
-import {open} from './interchange.mjs?v=0.16.1';
+import {freshLiveIntensity} from './vitals-data.mjs?v=2';
+import {cleanAudienceChart,renderVitalTimeline,renderTimelineUnavailable,LIVE_CHART_AGE_MS} from './vital-charts.mjs?v=3';
+import {open} from './interchange.mjs?v=charts2';
 import {sportName, sportMarkup} from './sports.mjs?v=0.16.3';
 import {livePeriodComplete,validateLive} from './live-data.mjs?v=2';
 import {language, mountLanguage} from './locale.mjs';
@@ -16,7 +17,7 @@ const historyFields = ['history-name-0','history-name-1','history-balance','hist
 let timer, expiryTimer, controller, fetching = false, closed, last, updated = 0, expiresAt = 0;
 let statusKey = 'Open an audience link shared from a watch.';
 let statusError = false;
-let intensityTimer, freshConnection = false;
+let intensityTimer, chartTimer, chartSignature='', freshConnection = false, chartExpiresAt=0;
 
 function status(key, error = false) {
   statusKey = key;
@@ -43,9 +44,30 @@ function renderIntensity(d) {
   intensityTimer = setTimeout(clearIntensity, Math.max(0, hint.expiresAtMs - Date.now()));
 }
 
+function clearVitalCharts(){
+  clearTimeout(chartTimer);chartSignature='';
+  const el=$('live-vital-charts');el.hidden=true;el.replaceChildren();
+}
+function renderAudienceCharts(frame){
+  if(!freshConnection||document.hidden||Date.now()>=chartExpiresAt){clearVitalCharts();return;}
+  const valid=cleanAudienceChart(frame,Date.now(),true);
+  if(!valid){clearVitalCharts();return;}
+  const el=$('live-vital-charts'),final=frame.phase==='finished';
+  const recent=final||Date.now()-valid.observedMinute*60_000<LIVE_CHART_AGE_MS;
+  const paused=['paused','interval'].includes(frame.phase);
+  const signature=JSON.stringify([language(),frame.phase,recent,valid]);
+  if(signature!==chartSignature){
+    chartSignature=signature;
+    if(recent)renderVitalTimeline(el,valid.timeline,{audience:true,observedMinute:valid.observedMinute,paused});
+    else renderTimelineUnavailable(el,false,true);
+  }
+  el.hidden=false;
+  clearTimeout(chartTimer);
+  chartTimer=setTimeout(()=>renderAudienceCharts(frame),Math.max(0,(recent?Math.min(chartExpiresAt,final?chartExpiresAt:valid.observedMinute*60_000+LIVE_CHART_AGE_MS):chartExpiresAt)-Date.now()));
+}
 function showEnded(title, detail) {
   freshConnection = false;
-  clearIntensity();
+  clearIntensity();clearVitalCharts();
   closed = {title, detail};
   clearTimeout(timer);
   clearTimeout(expiryTimer);
@@ -167,10 +189,11 @@ function render(d) {
       note: current ? label('Current') : final && !complete ? label('Unfinished') : ''
     };
   }));
-  $('freshness').textContent = label('Last score update {0}. Updates arrive after a rally or match action.', clock(updated, true));
+  $('freshness').textContent = label('Last broadcast update {0}. Scores update after a rally or match action; shared chart readings refresh separately.', clock(updated, true));
   $('expires').textContent = final ? label('Final result available until {0} · {1} min remaining',clock(expiresAt),minutesLeft()) : '';
   renderHistory(d, names);
   renderIntensity(d);
+  renderAudienceCharts(d);
 }
 
 function renderLanguage() {
@@ -208,6 +231,15 @@ async function poll() {
     if (!Number.isFinite(data.updatedAt) || !Number.isFinite(data.expiresAt)) throw Error('Invalid live response');
     if (Date.now() >= data.expiresAt) { expire(); return; }
     const score = validateLive(JSON.parse(await open(link.id, 'out', link.key, data.cipher)));
+    // No embedded chart is ever trusted: only the relay-gated envelope is opened.
+    delete score.vitalChart;chartExpiresAt=0;
+    if(typeof data.chartCipher==='string'&&Number.isSafeInteger(data.chartExpiresAt)&&data.chartExpiresAt>Date.now()&&data.chartExpiresAt<=data.expiresAt){
+      try{
+        const chart=JSON.parse(await open(link.id,'chart',link.key,data.chartCipher));
+        const normalized=cleanAudienceChart({...score,vitalChart:chart},Date.now(),true);
+        if(normalized){score.vitalChart=normalized;chartExpiresAt=data.chartExpiresAt;}
+      }catch{ /* A broken optional chart never prevents the score rendering. */ }
+    }
     if (closed) return;
     if (score.phase === 'discarded') {
       showEnded('Match discarded', 'The scoring watch discarded this match. No result was saved.');
@@ -223,7 +255,7 @@ async function poll() {
     status(score.phase === 'finished' ? 'Match finished · final result' : 'Connected · following this match');
   } catch {
     freshConnection = false;
-    clearIntensity();
+    clearIntensity();clearVitalCharts();
     if (!document.hidden && !closed) status(last ? 'Connection interrupted · showing the last received score' : 'Could not connect · retrying shortly', true);
   } finally {
     clearTimeout(timeout);
@@ -237,7 +269,7 @@ document.addEventListener('visibilitychange', () => {
   clearTimeout(timer);
   if (document.hidden) {
     freshConnection = false;
-    clearIntensity();
+    clearIntensity();clearVitalCharts();
     controller?.abort();
   }
   else if (!closed && expiresAt && Date.now() >= expiresAt) expire();
@@ -246,7 +278,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', poll);
 window.addEventListener('offline', () => {
   freshConnection = false;
-  clearIntensity();
+  clearIntensity();clearVitalCharts();
   controller?.abort();
 });
 $('palette').addEventListener('change', () => { document.body.dataset.palette = $('palette').value; });

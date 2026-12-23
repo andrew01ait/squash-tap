@@ -5,7 +5,7 @@ import java.util.function.Function;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Explicit wire allowlists; raw samples, time series and baselines never leave the watch. */
+/** Explicit wire allowlists; raw samples and personal baselines never leave the watch. */
 final class VitalSharing {
     static final long LIVE_MAX_AGE_MS = 15_000L;
     static final int MAX_REPORTS = 40;
@@ -14,7 +14,13 @@ final class VitalSharing {
 
     static JSONObject journal(List<MatchResult> selected, Function<String,MatchSensorPilot.Report> reports,
             Function<MatchResult,PilotVitalProfile> profiles) throws JSONException {
+        return journal(selected,reports,profiles,false);
+    }
+
+    static JSONObject journal(List<MatchResult> selected, Function<String,MatchSensorPilot.Report> reports,
+            Function<MatchResult,PilotVitalProfile> profiles, boolean charts) throws JSONException {
         JSONObject out = new JSONObject();
+        int chartCount=0, chartBudget=VitalChartSharing.MAX_JOURNAL_CHART_BYTES;
         for (MatchResult match : selected) {
             if (out.length() >= MAX_REPORTS) break;
             MatchSensorPilot.Report report = reports.apply(match.id);
@@ -28,6 +34,18 @@ final class VitalSharing {
             if (Double.isFinite(totals.calories) && totals.calories >= 0) summary.put("kcal", totals.calories);
             String intensity = level(profiles.apply(match).rate(totals));
             if (!intensity.isEmpty()) summary.put("intensity", intensity);
+            if(charts){
+                java.util.SortedMap<Integer,Long> ends=new java.util.TreeMap<>();
+                for(java.util.Map.Entry<Integer,Long> end:report.setEnds.entrySet())
+                    if(end.getKey()<match.gameCount()&&match.setComplete(end.getKey()))ends.put(end.getKey(),end.getValue());
+                JSONObject timeline=VitalChartSharing.aggregate(totals,ends,true);
+                if(timeline!=null){
+                    int bytes=timeline.toString().length()+20;
+                    if(chartCount<VitalChartSharing.MAX_JOURNAL_CHARTS&&bytes<=chartBudget){
+                        summary.put("timeline",timeline);chartCount++;chartBudget-=bytes;
+                    }else summary.put("timelineOmitted",true);
+                }else summary.put("timelineUnavailable",true);
+            }
             if (summary.length() > 0) out.put(match.id, summary);
         }
         return out;
@@ -50,6 +68,10 @@ final class VitalSharing {
             if (Double.isFinite(n) && n >= min && n <= max && ("kcal".equals(key) || n == Math.rint(n)))
                 out.put(key,value);
         }
+        JSONObject timeline=VitalChartSharing.sanitize(candidate.optJSONObject("timeline"));
+        if(timeline!=null)out.put("timeline",timeline);
+        else if(Boolean.TRUE.equals(candidate.opt("timelineOmitted")))out.put("timelineOmitted",true);
+        else if(Boolean.TRUE.equals(candidate.opt("timelineUnavailable")))out.put("timelineUnavailable",true);
         Object label = candidate.opt("intensity");
         if ("below".equals(label) || "typical".equals(label) || "above".equals(label)) out.put("intensity",label);
         return out;

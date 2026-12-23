@@ -62,13 +62,19 @@ public final class ScoreView extends View {
         setFocusable(true);
         refresh();
     }
-    private boolean recordingPilot;
+    private boolean activePilot,recordingPilot;
     private String pilotMetrics="",pilotNotice="";
-    void pilotRecording(boolean value){pilotDisplay(value,"","");}
-    void pilotDisplay(boolean value,String metrics,String notice){
-        if(recordingPilot!=value||!pilotMetrics.equals(metrics)||!pilotNotice.equals(notice)){
-            recordingPilot=value;pilotMetrics=metrics;pilotNotice=notice;refresh();
+    void pilotRecording(boolean value){pilotDisplay(value,value,"","");}
+    void pilotDisplay(boolean active,boolean recording,String metrics,String notice){
+        if(activePilot!=active||recordingPilot!=recording||!pilotMetrics.equals(metrics)||!pilotNotice.equals(notice)){
+            activePilot=active;recordingPilot=recording;pilotMetrics=metrics;pilotNotice=notice;refresh();
         }
+    }
+    private boolean showPilotBadge(){return remoteStatus==null&&activePilot&&!match.complete();}
+    private String pilotAnnouncement(){
+        if(!showPilotBadge())return "";
+        return recordingPilot?ui.pick("Recording match sensors.","Match-Sensoren zeichnen auf.","Capteurs du match en cours d’enregistrement.","Sensores del partido grabando.")
+            :ui.pick("Sensor recording paused.","Sensoraufzeichnung pausiert.","Enregistrement des capteurs en pause.","Grabación de sensores en pausa.");
     }
     public void available(boolean available) { updateAvailable = available; invalidate(); }
     public void opponent(String name){opponentLabel=name==null||name.isEmpty()?tr("OPPONENT"):name;refresh();}
@@ -94,7 +100,18 @@ public final class ScoreView extends View {
         String detail = periodDetail();
         return periodUnit(true) + " " + match.gamesWon(0) + ui.pick(" to ", " zu ", " à ", " a ") + match.gamesWon(1)
             + ". " + periodUnit(false) + " " + match.gameCount() + ", " + tr("Best of") + " "
-            + match.bestOf() + (detail.isEmpty() ? "" : ". " + detail);
+            + match.bestOf() + (detail.isEmpty() ? "" : ". " + detail)
+            + completedPeriodAnnouncement();
+    }
+    private String completedPeriodAnnouncement(){
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<match.gameCount();i++){
+            ScoreState period=match.game(i);
+            if(period.winner()==ScoreState.NONE)continue;
+            text.append(". ").append(periodUnit(false)).append(' ').append(i+1).append(": ")
+                .append(period.blue()).append('–').append(period.red());
+        }
+        return text.toString();
     }
     private String rallyStatus(ScoreState state) {
         String status = state.status();
@@ -116,7 +133,7 @@ public final class ScoreView extends View {
             invalidate();return;
         }
         setContentDescription(tr("Keep Score. ")+tr(match.format().name())+". "+(match.format().doubles?ownLabel+tr(" and ")+partnerLabel+" ":ownLabel+" ") + tr(match.game().displayPoint(0))+", "+opponentLabel+" "+tr(match.game().displayPoint(1))
-            +". "+periodAnnouncement()+". "+serviceAnnouncement()+tr(" Bottom left Undo; bottom right ")+(match.nextReady()?tr("Next ")+periodUnit(false).toLowerCase(ui.locale):tr("New match"))+tr(". Top opens the ")+tr(match.format().name())+ui.pick(" menu, including live sharing and the referee."," mit Live-Teilen und Schiedsrichter."," avec le partage en direct et l’arbitrage."," con las opciones de compartir en directo y de arbitraje.")+(recordingPilot?". "+tr("Recording match sensors."):"")+(pilotMetrics.isEmpty()?"":". "+pilotMetrics)+(pilotNotice.isEmpty()?"":". "+pilotNotice));
+            +". "+periodAnnouncement()+". "+serviceAnnouncement()+tr(" Bottom left Undo; bottom right ")+(match.nextReady()?tr("Next ")+periodUnit(false).toLowerCase(ui.locale):tr("New match"))+tr(". Top opens the ")+tr(match.format().name())+ui.pick(" menu, including set scores, live sharing and the referee."," mit Satzständen, Live-Teilen und Schiedsrichter."," avec les scores des manches, le partage en direct et l’arbitrage."," con marcadores parciales, opciones de compartir en directo y de arbitraje.")+(pilotAnnouncement().isEmpty()?"":". "+pilotAnnouncement())+(pilotMetrics.isEmpty()?"":". "+pilotMetrics)+(pilotNotice.isEmpty()?"":". "+pilotNotice));
         invalidate();
     }
     @Override protected void onDraw(Canvas canvas) {
@@ -156,13 +173,38 @@ public final class ScoreView extends View {
         else if(!match.complete()&&!paused&&!pilotNotice.isEmpty())status=pilotNotice;
         else if(sessionActive&&recordingPilot&&state.winner()==ScoreState.NONE&&state.gameBall()==-1&&!pilotMetrics.isEmpty()&&!match.complete())
             status=pilotMetrics;
-        if(recordingPilot&&!match.complete()){
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xffa4d6db);canvas.drawCircle(w*.13f,statusCenter,dp(3),paint);
-        }
-        fittedText(canvas,status,w*.5f,statusCenter,s*.041f,w*(recordingPilot?.66f:.84f),statusHeight,
-            palette.id.equals("sunlight")?Color.WHITE:state.winner() == ScoreState.NONE ? 0xffa7b6c9 : 0xffd1f5df, true);
+        statusRow(canvas,status,w,h,s,statusCenter,statusHeight,
+            palette.id.equals("sunlight")?Color.WHITE:state.winner() == ScoreState.NONE ? 0xffa7b6c9 : 0xffd1f5df);
         button(canvas,buttonLeft,top,undo.right,bottom,tr("UNDO"),TouchTargets.UNDO,match.hasPoints()||match.retired(),s);
         button(canvas,next.left,top,w-buttonLeft,bottom,match.nextReady()?tr("NEXT"):tr("NEW"),TouchTargets.NEW,true,s);
+    }
+    // A real, reserved badge rather than a tiny decoration in the changing status string.
+    // The recorder and the game-ball/reminder status never overwrite each other.
+    private void statusRow(Canvas c,String status,float w,float h,float s,float center,float height,int ink){
+        if(!showPilotBadge()){
+            fittedText(c,status,w*.5f,center,s*.041f,w*.84f,height,ink,true);return;
+        }
+        float width=round()?Math.min(w*.86f,Math.min(
+            TouchTargets.roundWidthAt(w,h,center-height/2,dp(2)),
+            TouchTargets.roundWidthAt(w,h,center+height/2,dp(2)))):w*.92f;
+        float left=(w-width)/2,badgeWidth=Math.min(dp(35),width*.27f),gap=dp(3);
+        float badgeHeight=Math.min(height,dp(12)),badgeTop=center-badgeHeight/2,badgeBottom=center+badgeHeight/2;
+        int marker=ambient?0xffbbbbbb:recordingPilot?0xffa4e6d9:0xffffcf86;
+        paint.setStyle(Paint.Style.FILL);
+        if(!ambient){paint.setColor(0xff20363f);c.drawRoundRect(left,badgeTop,left+badgeWidth,badgeBottom,badgeHeight/2,badgeHeight/2,paint);}
+        float x=left+dp(5),radius=Math.min(dp(2.5f),badgeHeight*.22f);
+        paint.setColor(marker);
+        if(recordingPilot)c.drawCircle(x,center,radius,paint);
+        else{
+            float bar=radius*.65f;
+            c.drawRect(x-radius,center-radius,x-radius+bar,center+radius,paint);
+            c.drawRect(x+radius-bar,center-radius,x+radius,center+radius,paint);
+        }
+        float textLeft=left+dp(10),textRight=left+badgeWidth-dp(2);
+        String label=recordingPilot?"REC":ui.pick("PAUSE","PAUSE","PAUSE","PAUSA");
+        fittedText(c,label,(textLeft+textRight)/2,center,s*.043f,textRight-textLeft,badgeHeight-dp(1),marker,true);
+        float statusLeft=left+badgeWidth+gap,statusRight=w-left;
+        fittedText(c,status,(statusLeft+statusRight)/2,center,s*.041f,statusRight-statusLeft,height,ink,true);
     }
     // Use actual text metrics for the narrow chord at the top of round watches.
     private float fittedPixels(String value, float desired, float width, float height, boolean bold) {
@@ -216,6 +258,16 @@ public final class ScoreView extends View {
 
         String detail=periodDetail();
         float x=(divider+right)/2, width=right-divider-2*pad;
+        // Flat-scored games have space for two recent scores when they stay readable.
+        // On a very narrow watch keep the complete latest score; the menu lists them all.
+        if(!match.complete()&&!match.format().nested()){
+            int count=match.gamesWon(0)+match.gamesWon(1);
+            if(count>=2){
+                ScoreState previous=match.game(count-2),latest=match.game(count-1);
+                String pair=(count>2?"… ":"")+previous.blue()+"–"+previous.red()+" · "+latest.blue()+"–"+latest.red();
+                if(fittedPixels(pair,s*.053f*fontScale(),width,h*.46f,false)>=dp(7))detail=pair;
+            }
+        }
         if(detail.isEmpty()){
             fittedText(c,periodNumber(),x,center,s*.058f,width,h*.72f,mainInk,true);
         }else{
@@ -292,7 +344,7 @@ public final class ScoreView extends View {
         text(c,tr(match.game().displayPoint(0)),w*.27f,h*.51f,s*.20f,0xffbbbbbb,false);
         text(c,tr(match.game().displayPoint(1)),w*.73f,h*.51f,s*.20f,0xffbbbbbb,false);
         int server=knownServer();if(serverSide(server)>=0)text(c,serveLabel(server),w*(serverSide(server)==0?.27f:.73f),h*.63f,s*.031f,0xffbbbbbb,true);
-        text(c,remoteStatus!=null?fitLabel(remoteStatus,w*.8f,s*.037f,true):paused?tr("MATCH PAUSED"):match.complete()?tr("MATCH COMPLETE"):sessionActive?tr("MATCH IN PROGRESS"):tr("READY TO PLAY"),w*.5f,h*.72f,s*.037f,0xff999999,false);
+        statusRow(c,remoteStatus!=null?remoteStatus:paused?tr("MATCH PAUSED"):match.complete()?tr("MATCH COMPLETE"):sessionActive?tr("MATCH IN PROGRESS"):tr("READY TO PLAY"),w,h,s,h*.72f,s*.065f,0xff999999);
         text(c,remoteStatus!=null?tr("Wake to view"):tr("Wake to score"),w*.5f,h*.82f,s*.035f,0xff888888,false);c.restore();
     }
     private void button(Canvas c,float l,float t,float r,float b,String label,int target,boolean enabled,float s) {

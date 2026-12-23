@@ -1,5 +1,50 @@
 # Releases
 
+## 0.23.25 (74) · Play candidate 0.23.25-play.1 (75)
+
+- Compact phone journal and live audience menus, grouped 48dp touch controls and concise scope/expiration text.
+- Private journal remembers two local, default-off switches: include vitals and minute charts. Every new link still requires an explicit Create phone link tap. Turning vitals off clears charts; an existing link retains its original scope.
+- Public live chart consent remains separate and per match, with visible revoke/stop controls and no inheritance from private choices.
+- Correct landing page APK link/version for the current direct release. Both source ZIP addresses redirect to the version-specific public GitHub source snapshot; all existing APKs including the pilot remain untouched.
+- Compact contextual web help and approximate point replay synchronized with available minute-level vitals; missing rates remain explicitly identified and unmeasured.
+
+## Web journal · 2026-12-22 · Expanded opponent cards
+
+- Expanded opponent and partner records use an understated tinted, rounded panel. Timing labels and values stack on narrow phones to prevent overlap; the three balance rings and collapsed rows are unchanged. Web-only refinement; no APK or Play update.
+
+## 0.23.24 · Direct candidate code 72 · Play candidate 73
+
+- Optional selected, finished-match minute charts in the one-hour private journal; summaries alone remain the existing option. Up to 12 bounded charts; raw measurements stay on the watch.
+- Separately authorize the current public spectator link to show the watch wearer’s measured charts, only from opt-in. Default off, revoke with the watch, and enforce active chart expiry server-side after at most three minutes without new measured readings. No consent is inherited into a new match or link.
+- Pulse, steps/min, estimated metres/min and estimated kcal/min, with measured gaps, known set ends and a readable values table. The scoreboard remains above charts on phones. Older ambiguous step sources and unsupported interval-only rates are not fabricated; genuine summary totals remain.
+- Same shared sources for the direct and Play candidate. No Play track submission.
+
+## 0.23.23 · Direct APK code 70 · Play candidate 71
+
+- A dedicated REC badge keeps the active vital recording visible at double-digit scores, game/match ball and in ambient. PAUSE distinguishes a real recording break; no recording is claimed when it is off.
+- The scoreboard shows the latest two completed games when readable; tap the score menu for the completed-score strip and full set/game list. Scoring touch targets, sensor capture timing, history and privacy are unchanged.
+- Shared-source Play candidate 0.23.23-play.1 (71) uses the existing Play package and upload identity. No Play track submission.
+
+## Landing page · Example scoreboard
+
+- Briefly highlight only the point total that changed in each example rally. Replay, reduced motion and offscreen behavior are unchanged. No watch or real-match changes.
+
+## Website analytics · pending
+
+- The private owner dashboard shows public landing traffic and counts newly accepted website transfers without reading their content. Views of private links, polling and Wear OS app opens are not counted. Google Play metrics are not included. The landing report includes an estimated device breakdown for newly measured views. The dashboard now uses Keep Score’s dark navy, scoreboard blue and sport colours. It also distinguishes zero synced accounts from the number of currently valid temporary phone links. The owner dashboard shows daily landing visits and accepted transfers in bar charts with an exact-values table. The seven-day view uses daily bars; longer windows use seven-day groups. First successful phone-link opens are separately counted once per link, and the live account/link snapshot appears below the charts.
+
+## Web journal · 2026-12-16 · Activity, results and players
+
+- Activity gives each of the four rolling weeks an aligned date, proportional bar and count; the current week is highlighted.
+- History keeps match details and scores aligned across win and loss rows, and Saved players groups its filters and roster into a single card.
+
+## 0.23.22 · Direct APK code 68 · Play-source candidate 69
+
+- Post-match vitals: compact totals and comparable average heart rate by set. Missing or sparse pulse values are not ranked.
+- Movement charts show steps/min and estimated metres/min from each metric’s capture timestamps. Older recordings without exact times retain cumulative charts. Score-confirmed set ends are shown when recorded; pauses and missing intervals are not filled.
+- Existing local recordings remain readable. Phone journal, public audience sharing, permissions and scoring are unchanged.
+- Play 0.23.22-play.1 (69) is a source candidate only. No Play track changes.
+
 ## v0.23.20 · direct APK code 64 · Play candidate 0.23.20-play.1 / code 65
 
 - **Watch → Settings → Vitals:** Optional match recording for heart rate, steps, estimated distance and energy where the watch supplies the data. A prepared match can opt out before its first start without changing the general setting. Recording pauses during breaks and ends when play is finished or cancelled.

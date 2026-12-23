@@ -10,7 +10,7 @@ final class TransferClient {
     static final class Session {
         final String id,key,owner,guest;long expiresAt;
         final Set<String> sharedResults = new HashSet<>();
-        boolean includesNotes, includesVitals;
+        boolean includesNotes, includesVitals, includesVitalCharts;
         Session(){id=UUID.randomUUID().toString().replace("-","");key=TransferCrypto.random(32);owner=TransferCrypto.random(32);guest=TransferCrypto.random(32);}
         String link(){return BuildConfig.SITE_URL+"/transfer.html#id="+id+"&p="+guest+"&k="+key;}
         boolean expired(){return System.currentTimeMillis()>=expiresAt;}
@@ -27,7 +27,7 @@ final class TransferClient {
     }
     static JSONObject snapshot(Session session,MatchBook book,OpponentDirectory directory,List<MatchResult> selected,boolean includeNotes,JSONObject matchVitals)throws Exception{
         session.sharedResults.clear();
-        session.includesVitals=false;
+        session.includesVitals=false;session.includesVitalCharts=false;
         for (MatchResult result : selected) session.sharedResults.add(result.id);
         session.includesNotes=includeNotes;
         JSONObject snapshot=new JSONObject().put("schema",1).put("sessionId",session.id).put("baseDirectory",base(book,directory))
@@ -42,13 +42,21 @@ final class TransferClient {
             JSONObject replay=pointReplay(selected);
             if(replay!=null)snapshot.put("pointReplay",replay);
             if(matchVitals!=null){
-                JSONObject scoped=new JSONObject();
+                JSONObject scoped=new JSONObject();boolean chartOffer=false;int chartCount=0,chartBudget=VitalChartSharing.MAX_JOURNAL_CHART_BYTES;
                 for(MatchResult result:selected){
                     if(scoped.length()>=VitalSharing.MAX_REPORTS)break;
                     JSONObject summary=VitalSharing.journalFields(matchVitals.optJSONObject(result.id));
+                    JSONObject timeline=summary.optJSONObject("timeline");
+                    chartOffer|=timeline!=null||summary.has("timelineOmitted")||summary.has("timelineUnavailable");
+                    if(timeline!=null){
+                        int bytes=timeline.toString().length()+20;
+                        if(chartCount>=VitalChartSharing.MAX_JOURNAL_CHARTS||bytes>chartBudget){
+                            summary.remove("timeline");summary.put("timelineOmitted",true);
+                        }else {chartCount++;chartBudget-=bytes;session.includesVitalCharts=true;}
+                    }
                     if(summary.length()>0)scoped.put(result.id,summary);
                 }
-                if(scoped.length()>0){snapshot.put("matchVitals",scoped);session.includesVitals=true;}
+                if(scoped.length()>0){snapshot.put("matchVitals",scoped);session.includesVitals=true;if(chartOffer)snapshot.put("vitalChartConsent",true);}
             }
         }
         return snapshot;

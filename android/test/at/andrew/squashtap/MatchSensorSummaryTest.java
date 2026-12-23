@@ -98,4 +98,24 @@ public class MatchSensorSummaryTest {
         assertEquals(720,summary.chart().size());
         assertEquals(summary.encode(),MatchSensorSummary.parse(summary.encode()).encode());
     }
+    @Test public void laterPulseInTheSameBucketCannotInflateStepsOrMetresPerMinute(){
+        for(boolean unrelatedPulse:new boolean[]{false,true}){
+            MatchSensorSummary.Reading recording=new MatchSensorSummary.Reading(0);
+            recording.steps(1000,100,60_000,0);
+            if(unrelatedPulse)recording.pulse(29000,140,60_000,0);
+            recording.steps(31000,130,60_000,0);
+            MatchSensorSummary finished=MatchSensorSummary.parse(recording.summarize(60_000).encode());
+            MatchSensorSummary.ChartPoint a=finished.chart().get(0),b=finished.chart().get(1);
+            assertEquals(Long.valueOf(1000),a.stepsMillis);assertEquals(Long.valueOf(31000),b.stepsMillis);
+            double minutes=(b.stepsMillis-a.stepsMillis)/60000.0;
+            assertEquals(60,(b.steps-a.steps)/minutes,0.0001);
+            assertEquals(42,MatchSensorSummary.estimatedMeters(b.steps-a.steps)/minutes,0.0001);
+        }
+    }
+    @Test public void legacyBucketsRetainTotalsButDoNotClaimExactRateTimestamps(){
+        MatchSensorSummary old=MatchSensorSummary.parse("1:140:140:140:130:1:4:60000@29000,0,140,100,@31000,0,,130,");
+        assertNotNull(old);assertEquals(130,old.steps);assertEquals(2,old.chart().size());
+        assertFalse(old.hasCaptureTimes(1));
+        assertNull(MatchSensorSummary.parse("1:140:140:140:130:1:4:60000@31000,0,,130,,,29000,"));
+    }
 }

@@ -1,0 +1,63 @@
+.replay-card {
+  --replay-you:#82d8ff;
+  --replay-them:#ffa0c4;
+  --replay-tie:#cfdaea;
+  min-inline-size:0;
+}
+.replay-card > summary::before { content:"▷"; color:var(--replay-you); font-size:1.15em; }
+.replay-card > summary:focus-visible { outline:2px solid var(--replay-you); outline-offset:3px; border-radius:4px; }
+.replay-card > .replay-game-picker { margin:.3rem 0 .75rem; align-items:center; grid-template-columns:auto minmax(0,1fr); gap:.5rem; }
+.replay-game-picker select { min-inline-size:0; }
+.replay-card > .replay-scoreboard { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; justify-items:center; gap:0 .4rem; }
+.replay-score-name { grid-row:1; text-align:center; font-size:.86rem; font-weight:700; line-height:1.2; }
+.replay-score-number { grid-row:2; font-size:clamp(1.7rem,8vw,2.4rem); line-height:1.15; font-weight:800; font-variant-numeric:tabular-nums; }
+.replay-score-separator { grid-row:2; grid-column:2; color:var(--muted); font-weight:700; }
+.replay-scoreboard .replay-side-a { grid-column:1; }
+.replay-scoreboard .replay-side-b { grid-column:3; }
+.replay-scoreboard .replay-score-name.replay-side-a::before { content:"● "; }
+.replay-scoreboard .replay-score-name.replay-side-b::before { content:"◆ "; }
+.replay-side-a, .replay-card [data-side="a"] { color:var(--replay-you); }
+.replay-side-b, .replay-card [data-side="b"] { color:var(--replay-them); }
+.replay-card > .replay-game-point { text-align:center; color:var(--muted); margin:.15rem 0; font-size:.82rem; }
+.replay-chart { margin:.75rem 0 .55rem; padding:.55rem .5rem .3rem; background:#0d1724; border:1px solid #2d4056; border-radius:.65rem; }
+.replay-chart-heading { color:var(--muted); font-size:.8rem; font-weight:700; display:flex; flex-wrap:wrap; justify-content:space-between; gap:.2rem .55rem; }
+.replay-lead { color:var(--replay-tie); font-variant-numeric:tabular-nums; }
+.replay-chart svg { display:block; width:100%; height:auto; overflow:visible; }
+.replay-zone-a { fill:#143044; }
+.replay-zone-b { fill:#35263a; }
+.replay-zero { stroke:#9cb1c8; stroke-width:1.25; stroke-dasharray:4 3; }
+.replay-tick { fill:#b4c6d9; font-size:14px; font-variant-numeric:tabular-nums; }
+.replay-trace { fill:none; stroke:#e3edf8; stroke-width:2.6; stroke-linejoin:round; stroke-linecap:round; }
+.replay-cursor { stroke:#94adc5; stroke-width:1; }
+.replay-marker { fill:var(--replay-tie); stroke:#0d1724; stroke-width:2; }
+.replay-marker[data-side="a"] { fill:var(--replay-you); }
+.replay-marker[data-side="b"] { fill:var(--replay-them); }
+.replay-axis { display:grid; grid-template-columns:auto 1fr auto; text-align:center; padding-inline:8.5% 2.5%; color:var(--muted); font-size:.7rem; }
+.replay-form { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.3rem .6rem; font-size:.8rem; color:var(--muted); }
+.replay-form-chips { display:flex; gap:.23rem; font-size:.77rem; }
+.replay-chip { display:grid; place-items:center; width:1.45rem; height:1.45rem; background:#162335; border:1px solid #2b3c52; border-radius:.3rem; }
+.replay-chip[data-side="a"] { background:#143044; border-color:#41779a; }
+.replay-chip[data-side="b"] { background:#35263a; border-color:#875675; }
+.replay-card > .replay-caption { margin:.45rem 0 .5rem; min-block-size:2em; font-size:.85rem; line-height:1.28; color:var(--replay-tie); }
+.replay-card > .replay-controls { grid-template-columns:minmax(2.75rem,auto) minmax(0,1fr) minmax(2.75rem,auto); }
+.replay-step { font-size:1.5rem; line-height:1; padding-inline:.55rem; }
+.replay-card > .replay-slider { margin-block:.45rem 0; font-size:.78rem; color:var(--muted); }
+.replay-card .replay-slider input[type="range"] { margin:0; width:100%; min-height:2rem; }
+.replay-card > .replay-muted { font-size:.78rem; color:var(--muted); margin:.5rem 0 0; }
+.replay-card > .replay-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; padding:0; margin:0; }
+
+/* Vitals replay: compact metric values and a single measured timeline. */
+.replay-vitals{min-width:0;margin-top:.85rem;padding-top:.7rem;border-top:1px solid var(--line,#304052)}
+.replay-vitals .context-help-title{font-size:1rem}
+.replay-vitals-approximation,.replay-vitals-minute,.replay-vitals-range{font-size:.84rem;color:var(--muted);margin:.3rem 0;overflow-wrap:anywhere}
+.replay-vitals-minute{font-weight:650}
+.replay-vitals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.5rem 0}
+.replay-vitals-value{border:1px solid var(--line);border-radius:.5rem;padding:.45rem;min-width:0;overflow-wrap:anywhere}
+.replay-vitals-value>dt{font-size:.78rem;color:var(--muted)}
+.replay-vitals-value>dd{font-variant-numeric:tabular-nums;font-weight:720;font-size:1.04rem;margin:.2rem 0}
+.replay-vitals-level{font-weight:700;font-size:.9rem;margin:.4rem 0 .15rem;color:var(--muted)}
+.replay-vitals-level[data-level=below]{color:#9dcfff}
+.replay-vitals-level[data-level=typical]{color:#a4eadb}
+.replay-vitals-level[data-level=above]{color:#ffce91}
+.minute-replay-cursor{stroke:#f6f7fb;stroke-width:1.4;stroke-dasharray:3 2}
+.minute-reference-band{fill:#4aab94;opacity:.17}

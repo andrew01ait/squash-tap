@@ -37,6 +37,16 @@ final class PilotSensorChartView extends View {
     private String lowLabel;
     private String highLabel;
     private boolean hasObservations;
+    private long[] setEnds=new long[0];
+    private int[] setNumbers=new int[0];
+
+    void setPeriodEnds(java.util.SortedMap<Integer,Long> ends){
+        setEnds=new long[ends.size()];setNumbers=new int[ends.size()];int i=0;
+        for(java.util.Map.Entry<Integer,Long> end:ends.entrySet()){
+            setEnds[i]=end.getValue();setNumbers[i]=end.getKey()+1;i++;
+        }
+        invalidate();
+    }
 
     PilotSensorChartView(Context context, String a11yDescription, float[] samples, long[] elapsedMillis,
             long durationMillis, String startLabel, String endLabel, int accentColor) {
@@ -46,8 +56,8 @@ final class PilotSensorChartView extends View {
 
     /**
      * Samples and times must refer to identical buckets, with NaN for breaks/missing data. Pass
-     * null times for equal spacing. In bar mode input values are cumulative energy (kcal),
-     * so referenceValue, if finite, is in the displayed kcal/min units.
+     * null times for equal spacing. In bar mode input values are cumulative in the title unit,
+     * so referenceValue, if finite, is in that unit per minute.
      * Labels are already localized by the caller, including the optional match-start clock time.
      */
     PilotSensorChartView(Context context, String a11yDescription, float[] samples, long[] elapsedMillis,
@@ -191,13 +201,15 @@ final class PilotSensorChartView extends View {
         boolean reference = hasObservations && Float.isFinite(referenceValue);
         boolean hasReferenceLabel = reference && !referenceLabel.isEmpty();
         float plotTop = top + Math.max(pad, -metrics.ascent * .6f + dp(3))
-                + (hasReferenceLabel ? lineHeight + dp(1) : 0f);
+                + (hasReferenceLabel ? lineHeight + dp(1) : 0f)
+                + (setEnds.length>0 ? lineHeight : 0f);
         float plotBottom = bottom - pad - lineHeight - dp(5);
         if (right <= left || plotBottom <= plotTop) return;
         paint.setColor(GRID);
         paint.setStrokeWidth(dp(1));
         canvas.drawLine(left, plotTop, right, plotTop, paint);
         canvas.drawLine(left, plotBottom, right, plotBottom, paint);
+        drawPeriodEnds(canvas,left,right,plotTop,plotBottom);
         drawValues(canvas, left, right, plotTop, plotBottom);
         if (reference) {
             float y = ordinate(referenceValue, plotTop, plotBottom);
@@ -224,6 +236,27 @@ final class PilotSensorChartView extends View {
         float xBudget = (labelRight - left - dp(8)) / 2f;
         drawLabel(canvas, startLabel, left, axisBaseline, xBudget, false);
         drawLabel(canvas, endLabel, labelRight, axisBaseline, xBudget, true);
+    }
+
+    private void drawPeriodEnds(Canvas canvas,float left,float right,float top,float bottom){
+        if(durationMillis<=0||setEnds.length==0)return;
+        float lastLabel=left-dp(4);
+        paint.setColor(0xff9aaac0);
+        paint.setStrokeWidth(dp(1));
+        paint.setPathEffect(referenceDash);
+        for(int i=0;i<setEnds.length;i++){
+            if(setEnds[i]<=0||setEnds[i]>durationMillis)continue;
+            float x=left+(right-left)*((float)setEnds[i]/durationMillis);
+            canvas.drawLine(x,top,x,bottom,paint);
+            String label=Integer.toString(setNumbers[i]);
+            float w=textPaint.measureText(label);
+            float start=Math.max(left,Math.min(x-w/2,right-w));
+            if(start>=lastLabel+dp(3)){
+                drawLabel(canvas,label,start,top-dp(3),w+dp(1),false);
+                lastLabel=start+w;
+            }
+        }
+        paint.setPathEffect(null);
     }
 
     private void drawValues(Canvas canvas, float left, float right, float top, float bottom) {
