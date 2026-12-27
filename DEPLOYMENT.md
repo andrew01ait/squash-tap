@@ -67,3 +67,14 @@ Ein im eigenen Tab sichtbar gewordener Besuch der öffentlichen Startseite wird 
 ## Live chart retention migration 0009
 
 Migration 0009 adds only two nullable columns to the existing live score relay table for a separate authenticated chart ciphertext and bounded expiry. Existing score ciphertext and rows are unchanged. Apply through the Site deployment’s packaged migrations before new chart-capable clients are advertised. Old clients send neither optional field and remain compatible; a missing field clears a prior chart. The relay never returns expired chart ciphertext and purges it on relevant requests. No production data was queried or altered in local QA. Test with a migrated synthetic legacy row before deployment.
+
+### Historical APK archive
+Older releases through 0.23.4 remain unchanged in the public archive at
+https://keep-score-apk-archiv.endruuu.chatgpt.site/. Keep their exact original
+bytes in the private canonical source checkout. The build validates the explicit
+archive allowlist against `public/builds.json`, then removes only the duplicate
+generated copies from `dist/client/apks`. Old download URLs redirect to fixed
+archive URLs. Keep the current watch updater APK and the separate pilot directly
+served on the original origin; the native updater deliberately rejects redirects.
+Before adding archive entries, first publish and byte-verify the archive
+downloads. Do not remove historical source files or change the release hashes.

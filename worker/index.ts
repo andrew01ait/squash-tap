@@ -2,6 +2,7 @@ import handler from "vinext/server/fetch-handler";
 import landingHtml from "../public/index.html?raw";
 import releaseProperties from "../public/release.properties?raw";
 import { handleTransfer } from "./relay.mjs";
+import { archivedApkResponse } from "./apk-archive.mjs";
 import { sourceDownloadAlias } from "./source-download.mjs";
 import { handleRooms } from "./rooms.mjs";
 import { handleLive } from "./live.mjs";
@@ -46,6 +47,8 @@ const analytics = Object.freeze({
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const path = new URL(request.url).pathname;
+    const archivedApk = archivedApkResponse(request, releaseProperties);
+    if (archivedApk) return archivedApk;
     const sourceAlias = sourceDownloadAlias(request, releaseProperties);
     if (sourceAlias) return sourceAlias;
     if (isAnalyticsRoute(path)) {
