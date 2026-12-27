@@ -1,5 +1,11 @@
 # Releases
 
+## 0.23.26 (76) · Play candidate 0.23.26-play.1 (77)
+
+- One audience-live Start action with independent default-off switches for relative intensity and match charts. The same switches allow consent changes during the link; numeric charts remain explicitly confirmed and no private preferences are inherited.
+- The original player’s watch can retain and publish its own measured vitals during external-referee scoring when explicitly authorized; followers cannot share another match’s vitals.
+- Separate signed distribution builds use their existing package identities and signing keys. No Play track submission.
+
 ## 0.23.25 (74) · Play candidate 0.23.25-play.1 (75)
 
 - Compact phone journal and live audience menus, grouped 48dp touch controls and concise scope/expiration text.

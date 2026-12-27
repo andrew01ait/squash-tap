@@ -100,6 +100,28 @@ public class RoomClientUiTest {
             .put("startedAt", match.hasPoints() ? 1000L : 0L).put("finishedAt", finished ? 2000L : 0L).put("zone", "Europe/Vienna").put("final", finished);
     }
 
+    @Test public void ownSensorTargetFollowsDelegatedScoreAndNeverFollower()throws Exception{
+        Relay relay=new Relay();RoomClient owner=new RoomClient(new MemoryVault(),relay);
+        MatchState local=new MatchState("own-sensor",3);
+        RoomClient.Session score=owner.prepare(snapshot(local,false),false,true);
+        assertSame(local,score.ownedSensorMatch(local));
+        owner.sync();owner.delegate(snapshot(local,false));
+        RoomClient.Session host=owner.sync();
+        MatchState remote=new MatchState(local.id(),3);assertTrue(remote.add(0));
+        JSONObject row=relay.rooms.get(host.id);
+        relay.send("PUT","/"+host.id,row.getString("writer"),new JSONObject()
+            .put("baseRevision",row.getInt("revision")).put("revision",row.getInt("revision")+1).put("final",false)
+            .put("cipher",RoomCrypto.seal(RoomCrypto.roomContext(host.id),host.key,snapshot(remote,false).toString())));
+        host=owner.sync();
+        assertEquals(1,host.ownedSensorMatch(local).game().blue());
+        assertEquals(0,local.game().blue());
+        assertNull(host.ownedSensorMatch(new MatchState("different-local-id",3)));
+        RoomClient follower=new RoomClient(new MemoryVault(),relay);
+        RoomClient.Session follow=follower.findJoin(host.joinCode).accept();
+        assertEquals("follow",follow.role);
+        assertNull(follow.ownedSensorMatch(local)); // same id is insufficient; the host role is necessary.
+    }
+
     @Test public void createAndLastQueuedScoreSurviveOfflineRestartAndLostAcknowledgements() throws Exception {
         MemoryVault storage = new MemoryVault(); Relay relay = new Relay(); RoomClient client = new RoomClient(storage, relay);
         MatchState match = new MatchState("offline-id", 3);

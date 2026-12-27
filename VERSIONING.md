@@ -1,6 +1,6 @@
 # Versions and compatibility
 
-Current official watch release: **v0.23.25**, Android version code **74**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
+Current official watch release: **v0.23.26**, Android version code **76**; package **`at.andrew.squashtap`**. `public/release.properties` is the machine-readable update feed; `public/builds.json` and `SHA256SUMS.txt` record retained artifacts.
 
 The optional `spoken_scores` boolean is included in full backups. An older backup without the setting restores the default, Off. The app reads all earlier match books. B6 carries personal annotations, and rally encodings and CSV retain their existing formats.
 
@@ -119,3 +119,5 @@ The update feed and diagnostic link formats are unchanged. The installed watch a
 
 
 In 0.23.25, the private journal remembers its two locally configured switches for new links. Both default off; charts depend on vitals, and new link creation always requires explicit confirmation via Create phone link. Private preferences cannot opt in for a live audience, and existing links never gain data retroactively.
+
+In 0.23.26, the public audience menu has independent default-off intensity and match chart switches. A delegated referee host can retain and publish only their own local match readings, subject to the same explicit consent and expiry. No score, room, journal or spectator wire schema is changed.

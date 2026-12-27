@@ -75,6 +75,7 @@ final class LiveScoreClient {
             if(!cleared.equals(s.last)){s.last=cleared;s.pending=cleared;if(s.ready)schedule(s);}
         }catch(Exception ignored){}
     }
+    synchronized void enableSharingIntensity(){Session s=session;if(s!=null&&!finished()){s.sharesIntensity=true;s.hasLiveIntensity=false;}}
     synchronized void enableSharingCharts(){Session s=session;if(s!=null&&!s.chartsRemovalPending){s.chartsConsentAt=System.currentTimeMillis();s.sharesCharts=true;}}
     synchronized void stopSharingCharts(){
         Session s=session;if(s==null||!s.sharesCharts)return;

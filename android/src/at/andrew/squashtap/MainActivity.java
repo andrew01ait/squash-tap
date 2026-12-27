@@ -319,7 +319,16 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     private void updateDisplay(){
         if(counter==null||book==null)return;
         boolean paused=preferences.getBoolean("match_paused",false);
-        if(matchSensors!=null){matchSensors.matchChanged(book.current(),rooms==null||!rooms.readOnly(),paused);refreshPilotSensors();}
+        if(matchSensors!=null){
+            MatchState sensorMatch=ownedSensorMatch();
+            boolean delegated=sensorMatch!=null&&rooms!=null&&rooms.isHost();
+            // The local book is frozen for score editing, but the original player's watch
+            // remains responsible for its own recording. Use the actual referee score.
+            matchSensors.matchChanged(sensorMatch==null?book.current():sensorMatch,sensorMatch!=null,paused&&!delegated);
+            if(delegated&&rooms.hostSensorStartReady()&&resumed&&!ambient&&!downloading&&!sensorMatch.complete()&&!sensorMatch.nextReady())
+                matchSensors.requestAutoStart(this,sensorMatch,sensorMatch.gameCount()==1&&sensorMatch.game().rallies()==1);
+            refreshPilotSensors();
+        }
         boolean ongoing=sessionOngoing();updateAmbientSession(ongoing);
         boolean awake=MatchDisplayPolicy.keepAwake(book.current(),preferences.getString(MatchDisplayPolicy.ACTIVE_MATCH,""),paused,preferences.getBoolean("match_keep_awake_v3",true),resumed,panel!=null,ambient);
         if(rooms!=null && rooms.readOnly())awake=rooms.displayed()!=null && !rooms.finalScore() && preferences.getBoolean("match_keep_awake_v3",true) && resumed && panel==null && !ambient;
@@ -1200,6 +1209,10 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             &&!sessionOngoing()&&!needsResume()&&book.currentStartedAt()<=0
             &&!book.current().hasPoints()&&!book.current().hasEnteredSets();
     }
+    private MatchState ownedSensorMatch(){
+        if(book==null)return null;
+        return rooms==null?book.current():rooms.ownedSensorMatch(book.current());
+    }
     private boolean pilotLocalMatch(){return matchSensors!=null&&book!=null&&!book.current().complete()&&(rooms==null||!rooms.readOnly());}
     private void checkPilotWorkout(){
         if(resumed&&!ambient&&panel==null&&pilotLocalMatch()&&matchSensors.enabled()&&!matchSensors.disabledFor(book.current().id())&&matchSensors.selected())matchSensors.checkConflict(book.current().id());
@@ -1218,7 +1231,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     private void refreshPilotSensors(){
         if(counter==null||book==null||matchSensors==null)return;
-        String id=book.current().id();
+        MatchState own=ownedSensorMatch();
+        if(own==null){counter.pilotDisplay(false,false,"","");return;}
+        String id=own.id();
         boolean recording=matchSensors.isRecording(id);
         MatchSensorSummary m=matchSensors.liveSummary(id);
         String hr=matchSensors.live(id);
@@ -2356,7 +2371,8 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
     }
     private void refreshSharedVitals(){
         LiveScoreClient.Session session=live==null?null:live.session();
-        if(session==null||(!session.sharesIntensity&&!session.sharesCharts)||!session.matchId.equals(book.current().id()))return;
+        MatchState own=ownedSensorMatch();
+        if(session==null||own==null||(!session.sharesIntensity&&!session.sharesCharts)||!session.matchId.equals(own.id()))return;
         try{live.offer(liveSnapshot());}catch(Exception ignored){}
     }
     private org.json.JSONObject liveSnapshot()throws Exception{
@@ -2369,12 +2385,14 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         if(history!=null){MatchResult last=history.last;org.json.JSONArray previous=new org.json.JSONArray();for(int i=0;i<last.gameCount();i++)previous.put(new org.json.JSONObject().put("a",last.points(i,0)).put("b",last.points(i,1)).put("matchTie",last.isMatchTie(i)).put("complete",last.setComplete(i)));
             snapshot.put("headToHead",new org.json.JSONObject().put("won",history.won).put("lost",history.lost).put("last",new org.json.JSONObject().put("date",last.date).put("sets",new org.json.JSONArray().put(last.gamesWon(0)).put(last.gamesWon(1))).put("scores",previous).put("winner",last.winner()).put("retiredPlayer",last.retiredPlayer)));}
         LiveScoreClient.Session activeLink=live==null?null:live.session();
-        if(activeLink!=null&&activeLink.sharesIntensity&&activeLink.matchId.equals(m.id())&&!remote&&"playing".equals(phase)){
+        MatchState own=ownedSensorMatch();
+        boolean ownReadings=own!=null&&own.id().equals(m.id());
+        if(activeLink!=null&&activeLink.sharesIntensity&&activeLink.matchId.equals(m.id())&&ownReadings&&"playing".equals(phase)){
             org.json.JSONObject intensity=sharedIntensity(activeLink,m);
             if(intensity!=null)snapshot.put("vitalIntensity",intensity);
         }else lastSharedIntensity=null;
-        if(activeLink!=null&&activeLink.sharesCharts&&activeLink.matchId.equals(m.id())&&!remote&&
-                matchSensors!=null&&(rooms==null||!rooms.readOnly())&&!matchSensors.disabledFor(m.id())){
+        if(activeLink!=null&&activeLink.sharesCharts&&activeLink.matchId.equals(m.id())&&ownReadings&&
+                matchSensors!=null&&!matchSensors.disabledFor(m.id())){
             MatchSensorSummary totals;java.util.SortedMap<Integer,Long> ends;
             long started;
             if(m.complete()){
@@ -2504,26 +2522,26 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
         showResult(id,this::showSports,rooms.text("Back to sports","Zur Sportauswahl","Retour aux sports","Volver a deportes"));
     }
 
-    private String liveState(LiveScoreClient.Session s){return s==null?"none":s.id+(s.ready?":ready":":creating");}
+    private String liveState(LiveScoreClient.Session s){return s==null?"none":s.id+(s.ready?":ready":":creating")+(s.chartsRemovalPending?":removing":"");}
     private void onLiveStatusChanged(String ignored){
         if(!resumed||ambient||isFinishing()||isDestroyed()||panel==null||!panel.isShowing()||!panelPage.equals("Live scoreboard"))return;
         LiveScoreClient.Session s=live.session();String state=liveState(s);
         if(!state.equals(livePanelState)){
-            if(s!=null&&s.ready&&livePanelState.equals(s.id+":creating"))showAudienceQr(s);else showLive();
+            if(s!=null&&s.ready&&livePanelState.startsWith(s.id+":creating"))showAudienceQr(s);else showLive();
         }else if(liveText!=null)liveText.setText(tr(live.status()));
     }
     private void showAudienceQr(LiveScoreClient.Session s){if(s!=live.session()||!s.ready||!s.matchId.equals(book.current().id()))return;showQr(s.link(),tr("Scan to follow live"),this::showLive,"Back to Live scoreboard");}
     private boolean allowLiveIntensity(){
+        MatchState own=ownedSensorMatch();
         return matchSensors!=null&&matchSensors.enabled()&&matchSensors.wantHeart()&&
-            !book.current().complete()&&!matchSensors.disabledFor(book.current().id())&&
-            (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
+            own!=null&&!own.complete()&&!matchSensors.disabledFor(own.id());
     }
     private boolean allowLiveCharts(){
-        return matchSensors!=null&&matchSensors.enabled()&&!book.current().complete()&&
-            !matchSensors.disabledFor(book.current().id())&&
-            (rooms==null||!rooms.readOnly()&&rooms.displayed()==null);
+        MatchState own=ownedSensorMatch();
+        return matchSensors!=null&&matchSensors.enabled()&&
+            own!=null&&!own.complete()&&!matchSensors.disabledFor(own.id());
     }
-    private void confirmAudienceCharts(Runnable approved){
+    private void confirmAudienceCharts(Runnable approved,Runnable cancelled){
         scrollPositions.remove("audience-chart-choice");
         LinearLayout c=panel(ui.pick("Share numeric match vitals?","Numerische Vitalwerte teilen?","Partager les mesures chiffrées ?","¿Compartir datos vitales numéricos?"),"audience-chart-choice",MenuSection.SHARING);
         compactShareText(c,ui.pick(
@@ -2536,9 +2554,9 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             "Nur diese Partie. Stopp jederzeit; offline erst bei Verbindung. Kopien können bleiben. Ablauf mit Endstand.",
             "Ce match uniquement. Arrêt possible ; hors ligne, attend la connexion. Copies possibles. Expire avec le score.",
             "Solo este partido. Desactiva cuando quieras; sin conexión espera. Pueden quedar copias. Caduca con el marcador."));
-        compactShareButton(primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),this::showLive));
+        compactShareButton(primaryButton(c,ui.pick("Do not share charts","Keine Charts teilen","Ne pas partager les courbes","No compartir gráficos"),cancelled));
         compactShareButton(secondaryButton(c,ui.pick("Share numeric charts","Numerische Charts teilen","Partager les courbes chiffrées","Compartir gráficos numéricos"),approved));
-        compactShareButton(backButton(c,"Back",this::showLive));
+        compactShareButton(backButton(c,"Back",cancelled));
     }
     private void startAudience(boolean shareIntensity){startAudience(shareIntensity,false);}
     private void startAudience(boolean shareIntensity,boolean shareCharts){
@@ -2549,7 +2567,23 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
             if(started!=null&&started.ready)showAudienceQr(started);else showLive();
         }catch(Exception e){message(tr("Cannot share"),safe(e),this::showLive);}
     }
-    void showLive(){
+    private android.widget.Switch audienceSwitch(LinearLayout c,String label,String detail,boolean checked){
+        android.widget.Switch control=shareSwitch(c,label,checked);
+        android.text.SpannableString formatted=new android.text.SpannableString(label+"\n"+detail);
+        formatted.setSpan(new android.text.style.RelativeSizeSpan(.86f),label.length()+1,formatted.length(),0);
+        control.setText(formatted);
+        return control;
+    }
+    private android.widget.Switch audienceIntensitySwitch(LinearLayout c,boolean checked){
+        return audienceSwitch(c,ui.pick("Intensity","Intensität","Intensité","Intensidad"),
+            ui.pick("Relative","Vergleich","Relatif","Relativa"),checked);
+    }
+    private android.widget.Switch audienceChartSwitch(LinearLayout c,boolean checked){
+        return audienceSwitch(c,ui.pick("Charts","Charts","Courbes","Gráficos"),
+            ui.pick("Readings","Messwerte","Mesures","Medidas"),checked);
+    }
+    void showLive(){showLive(false,false);}
+    private void showLive(boolean draftIntensity,boolean draftCharts){
         if(rooms.readOnly()&&!rooms.isHost()){rooms.hub();return;}
         if(live.session()==null)scrollPositions.remove("live");
         LinearLayout c=panel("Live scoreboard","live",MenuSection.SHARING);liveText=compactShareText(c,tr(live.status()));LiveScoreClient.Session s=live.session();livePanelState=liveState(s);
@@ -2558,27 +2592,57 @@ public final class MainActivity extends Activity implements ScoreView.Actions,Li
                 compactShareButton(primaryNavigationButton(c,tr("Show audience QR"),()->showAudienceQr(s)));
                 if(nfc.canSend())compactShareButton(navigationButton(c,tr("Share page via NFC"),()->nfc.shareLink(s.link(),this::showLive,"Back to Live scoreboard")));
             }else compactShareText(c,ui.pick("Creating link… QR opens when ready.","Link wird erstellt… QR öffnet danach.","Création du lien… QR dès que prêt.","Creando enlace… QR al estar listo."));
-            // Revocation and stopping are easy to reach, not buried below explanatory text.
-            if(s.sharesCharts)compactShareButton(secondaryButton(c,ui.pick("Stop sharing charts","Charts nicht mehr teilen","Ne plus partager les courbes","Dejar de compartir gráficos"),()->{live.stopSharingCharts();showLive();}));
-            else if(allowLiveCharts()&&!s.chartsRemovalPending)compactShareButton(secondaryButton(c,ui.pick("Share match charts","Partie-Charts teilen","Partager les courbes du match","Compartir gráficos del partido"),()->confirmAudienceCharts(()->{
-                if(s==live.session()&&allowLiveCharts()){live.enableSharingCharts();refreshSharedVitals();}showLive();
-            })));
+            // The same independent switches show each live consent and allow immediate local revocation.
+            if(s.sharesIntensity||allowLiveIntensity()){
+                android.widget.Switch intensity=audienceIntensitySwitch(c,s.sharesIntensity);
+                intensity.setOnCheckedChangeListener((control,checked)->{
+                    if(s!=live.session())return;
+                    if(!checked)live.stopSharingIntensity();
+                    else if(allowLiveIntensity()){live.enableSharingIntensity();lastSharedIntensity=null;refreshSharedVitals();}
+                    showLive();
+                });
+            }
+            if(s.sharesCharts||allowLiveCharts()||s.chartsRemovalPending){
+                android.widget.Switch charts=audienceChartSwitch(c,s.sharesCharts);
+                charts.setEnabled(s.sharesCharts||allowLiveCharts()&&!s.chartsRemovalPending);
+                charts.setOnCheckedChangeListener((control,checked)->{
+                    if(s!=live.session())return;
+                    if(!checked){live.stopSharingCharts();showLive();return;}
+                    if(allowLiveCharts()&&!s.chartsRemovalPending)confirmAudienceCharts(()->{
+                        if(s==live.session()&&allowLiveCharts()){live.enableSharingCharts();refreshSharedVitals();}showLive();
+                    },this::showLive);
+                    else showLive();
+                });
+            }
             if(s.chartsRemovalPending)compactShareText(c,ui.pick("Chart removal pending connection.","Chart-Entfernung wartet auf Verbindung.","Retrait des courbes en attente de connexion.","Retirada de gráficos pendiente de conexión."));
-            if(s.sharesIntensity)compactShareButton(secondaryButton(c,ui.pick("Stop sharing intensity","Intensität nicht mehr teilen","Ne plus partager l’intensité","Dejar de compartir la intensidad"),()->{live.stopSharingIntensity();showLive();}));
             compactShareButton(secondaryButton(c,tr("Stop sharing"),()->{live.stop(true);showLive();}));
             if(s.ready)compactShareText(c,ui.pick(
                 "View only · anyone with link · up to 8 h; final score 10 min.","Nur Ansicht · jeder mit Link · max. 8 Std.; Endstand 10 Min.","Lecture seule · tout détenteur du lien · 8 h max ; score final 10 min.","Solo lectura · cualquiera con enlace · hasta 8 h; resultado final 10 min."));
         }else{
             compactShareText(c,ui.pick(
-                "Anyone with the link sees scores, names and the head-to-head summary. View only · 8 h max; final score 10 min.",
-                "Jeder mit Link sieht Spielstand, Namen und Duell-Bilanz. Nur Ansicht · max. 8 Std.; Endstand 10 Min.",
-                "Toute personne ayant le lien voit scores, noms et bilan des duels. Lecture seule · 8 h max ; score final 10 min.",
-                "Cualquiera con el enlace ve marcador, nombres y resumen de duelos. Solo lectura · 8 h máx.; resultado final 10 min."));
-            compactShareButton(primaryButton(c,tr("Start live sharing"),()->startAudience(false)));
-            if(allowLiveCharts())compactShareButton(secondaryButton(c,ui.pick("Go live with match charts","Live mit Partie-Charts starten","Direct avec courbes du match","Directo con gráficos del partido"),()->confirmAudienceCharts(()->startAudience(false,true))));
-            if(allowLiveIntensity())compactShareChoice(c,ui.pick("Go live with intensity","Live mit Intensität starten","Diffuser avec l’intensité","Transmitir con intensidad"),ui.pick(
-                "Compared with past matches · no pulse · copies may remain.","Vergleich mit früheren Partien · kein Puls · Kopien können bleiben.","Comparé aux anciens matchs · sans pouls · copies possibles.","Comparación con partidos previos · sin pulso · pueden quedar copias."),false,()->startAudience(true));
-            compactShareText(c,ui.pick("Internet to start. Offline scores retry on reconnect.","Internet zum Start. Offline-Spielstände werden nach Verbindung gesendet.","Internet au départ. Scores hors ligne envoyés à la reconnexion.","Internet al iniciar. Marcadores sin conexión se reenvían al conectar."));
+                "Anyone with the link sees scores, names and the head-to-head summary.",
+                "Jeder mit Link sieht Spielstand, Namen und Duell-Bilanz.",
+                "Toute personne ayant le lien voit scores, noms et bilan des duels.",
+                "Cualquiera con el enlace ve marcador, nombres y resumen de duelos."));
+            final android.widget.Switch intensity=allowLiveIntensity()?audienceIntensitySwitch(c,draftIntensity):null;
+            final android.widget.Switch charts=allowLiveCharts()?audienceChartSwitch(c,draftCharts):null;
+            // Do not store either public choice or use the remembered private journal preferences.
+            compactShareButton(primaryButton(c,tr("Start live sharing"),()->{
+                boolean shareIntensity=intensity!=null&&intensity.isChecked();
+                boolean shareCharts=charts!=null&&charts.isChecked();
+                if(shareCharts)confirmAudienceCharts(()->startAudience(shareIntensity,true),()->showLive(shareIntensity,false));
+                else startAudience(shareIntensity,false);
+            }));
+            if(intensity!=null||charts!=null)compactShareText(c,ui.pick(
+                "This match only. Copies may remain.",
+                "Nur diese Partie. Kopien möglich.",
+                "Ce match uniquement. Copies possibles.",
+                "Solo este partido. Pueden quedar copias."));
+            compactShareText(c,ui.pick(
+                "View only · 8 h max; final score 10 min. Internet to start. Offline scores retry on reconnect.",
+                "Nur Ansicht · max. 8 Std.; Endstand 10 Min. Internet zum Start. Offline-Spielstände werden nach Verbindung gesendet.",
+                "Lecture seule · 8 h max ; score final 10 min. Internet au départ. Scores hors ligne envoyés à la reconnexion.",
+                "Solo lectura · 8 h máx.; resultado final 10 min. Internet al iniciar. Marcadores sin conexión se reenvían al conectar."));
         }
         if(s!=null && s.ready && !book.current().complete())rooms.watchInvitesFromLive(c);
         compactShareButton(backButton(c,rooms.backToSharing(),rooms::hub));

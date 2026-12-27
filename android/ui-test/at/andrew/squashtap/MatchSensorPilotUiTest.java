@@ -208,6 +208,109 @@ public class MatchSensorPilotUiTest {
         assertEquals(1,service.starts);assertTrue(pilot.isRecording("live"));
         assertTrue(pilot.liveStartedAt("live")>0);
     }
+    private RoomClient installFakeRoom(RoomClientUiTest.Relay relay){
+        MatchRooms rooms=ReflectionHelpers.getField(app,"rooms");
+        // Use the real native host flow, but run relay synchronization explicitly.
+        rooms.pause();
+        RoomClient client=new RoomClient(new RoomClientUiTest.MemoryVault(),relay);
+        ReflectionHelpers.setField(rooms,"client",client);
+        return client;
+    }
+    private MatchRooms handOffToReferee(){
+        MatchRooms rooms=ReflectionHelpers.getField(app,"rooms");
+        rooms.open(MatchRooms.Entry.MATCH);
+        button("Referee on phone").performClick();
+        assertTrue(rooms.isHost());assertTrue(rooms.readOnly());
+        return rooms;
+    }
+    private RoomClient.Session syncRemote(RoomClient client,MatchRooms rooms)throws Exception{
+        RoomClient.Session session=client.sync();
+        ReflectionHelpers.callInstanceMethod(rooms,"apply",ReflectionHelpers.ClassParameter.from(RoomClient.Session.class,session));
+        app.refreshRoomScore();
+        return session;
+    }
+    @Test public void existingRecordingSurvivesActualRefereeHandoff()throws Exception{
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        startSensorThroughMenu();assertTrue(pilot.isRecording("live"));
+        RoomClient client=installFakeRoom(new RoomClientUiTest.Relay());
+        MatchRooms rooms=handOffToReferee();
+        syncRemote(client,rooms);
+        assertTrue(pilot.isRecording("live"));assertEquals(1,service.starts);assertEquals(0,service.ends);
+        assertTrue((Boolean)ReflectionHelpers.callInstanceMethod(app,"allowLiveCharts"));
+        assertTrue((Boolean)ReflectionHelpers.callInstanceMethod(app,"allowLiveIntensity"));
+        ScoreView score=ReflectionHelpers.getField(app,"counter");
+        assertTrue(score.getContentDescription().toString().contains("Recording match sensors."));
+    }
+    @Test public void refereeFirstPointStartsOwnerRecordingAndSpectatorGetsOnlyConsentedCharts()throws Exception{
+        SensorService service=new SensorService();MatchSensorPilot pilot=installFake(service);
+        MatchBook clean=new MatchBook(new MatchState("live",3));
+        ReflectionHelpers.setField(app,"book",clean);
+        scores.edit().putString("match_book",clean.encode()).putString("match_ready_id","live").commit();
+        RoomClientUiTest.Relay relay=new RoomClientUiTest.Relay();
+        RoomClient client=installFakeRoom(relay);
+        MatchRooms rooms=handOffToReferee();
+        RoomClient.Session room=syncRemote(client,rooms);
+        assertFalse(pilot.isBusy());assertEquals(0,service.starts);
+        assertTrue((Boolean)ReflectionHelpers.callInstanceMethod(app,"allowLiveCharts"));
+
+        // An external writer enters the first actual point. Sync the encrypted score
+        // through RoomClient, not through the local MatchBook, which is deliberately frozen.
+        MatchState delegated=new MatchState("live",3);assertTrue(delegated.add(0));
+        org.json.JSONObject row=relay.rooms.get(room.id);
+        org.json.JSONObject remote=RoomClientUiTest.snapshot(delegated,false).put("startedAt",System.currentTimeMillis());
+        relay.send("PUT","/"+room.id,row.getString("writer"),new org.json.JSONObject()
+            .put("baseRevision",row.getInt("revision")).put("revision",row.getInt("revision")+1).put("final",false)
+            .put("cipher",RoomCrypto.seal(RoomCrypto.roomContext(room.id),room.key,remote.toString())));
+        syncRemote(client,rooms);
+        sensorController=Robolectric.buildService(PilotSensorService.class).create();
+        ReflectionHelpers.setField(sensorController.get(),"roomClient",client);
+        deliverSensorService();
+        assertTrue(pilot.isRecording("live"));assertEquals(1,service.starts);
+        assertEquals(0,MatchBook.decode(scores.getString("match_book","")).current().game().blue());
+        assertEquals(1,rooms.displayed().game().blue());
+
+        LiveScoreClientUiTest.Queue queue=new LiveScoreClientUiTest.Queue();
+        ArrayList<org.json.JSONObject> sent=new ArrayList<>();
+        LiveScoreClient live=new LiveScoreClient(app,(method,path,token,body)->{
+            if(body!=null)sent.add(body);
+            return new org.json.JSONObject().put("expiresAt",System.currentTimeMillis()+3600000).put("revision",1);
+        },queue);
+        ReflectionHelpers.setField(app,"live",live);
+        ReflectionHelpers.callInstanceMethod(app,"startAudience",ReflectionHelpers.ClassParameter.from(boolean.class,false),
+            ReflectionHelpers.ClassParameter.from(boolean.class,false));
+        queue.runAll();
+        assertNotNull(live.session());assertFalse(live.session().sharesCharts);
+        assertFalse(sent.get(sent.size()-1).has("chartCipher"));
+        // Robolectric advances only the monotonic capture clock in this fixture. Map
+        // that simulated timeline to a realistic recent wall-clock interval, including
+        // the consent moment, so production timestamp freshness checks remain intact.
+        MatchSensorSummary.Reading reading=ReflectionHelpers.getField(pilot,"reading");
+        long epoch=System.currentTimeMillis()-70_000L;
+        ReflectionHelpers.setField(pilot,"sessionEpoch",epoch);
+        ReflectionHelpers.setField(pilot,"bootEpoch",epoch-reading.start);
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2));data(service,140,ExerciseState.ACTIVE);
+        assertFalse(((org.json.JSONObject)ReflectionHelpers.callInstanceMethod(app,"liveSnapshot")).has("vitalChart"));
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1));
+        live.enableSharingCharts();assertTrue(live.session().chartsConsentAt>0);
+        live.session().chartsConsentAt=epoch+SystemClock.elapsedRealtime()-reading.start;
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(31));data(service,150,ExerciseState.ACTIVE);
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(32));data(service,145,ExerciseState.ACTIVE);
+        org.json.JSONObject snapshot=ReflectionHelpers.callInstanceMethod(app,"liveSnapshot");
+        assertEquals("1",snapshot.getJSONArray("points").getString(0));
+        assertTrue("Host still recording",pilot.isRecording("live"));
+        assertNotNull("Consented sample appears in the host spectator snapshot",snapshot.optJSONObject("vitalChart"));
+        org.json.JSONObject timeline=snapshot.getJSONObject("vitalChart").getJSONObject("timeline");
+        // The pre-consent pulse (140) does not enter the first minute.
+        assertEquals(150,timeline.getJSONArray("rows").getJSONArray(0).getInt(1));
+        queue.runAll();
+        org.json.JSONObject envelope=sent.get(sent.size()-1);
+        assertTrue(envelope.has("chartCipher"));
+        assertFalse(new org.json.JSONObject(TransferCrypto.open(live.session().id,"out",live.session().key,envelope.getString("cipher"))).has("vitalChart"));
+        assertEquals(150,new org.json.JSONObject(TransferCrypto.open(live.session().id,"chart",live.session().key,envelope.getString("chartCipher")))
+            .getJSONObject("timeline").getJSONArray("rows").getJSONArray(0).getInt(1));
+        live.stopSharingCharts();queue.runAll();assertFalse(sent.get(sent.size()-1).has("chartCipher"));
+        live.stop(true);queue.runAll();
+    }
     @Test public void rawStepCounterCountsOnlyDeltasWithinActiveWindow(){
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions("android.permission.ACTIVITY_RECOGNITION");
         android.hardware.SensorManager manager=app.getSystemService(android.hardware.SensorManager.class);

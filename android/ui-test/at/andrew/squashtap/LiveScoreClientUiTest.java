@@ -52,6 +52,22 @@ public class LiveScoreClientUiTest {
     client.offer(score("optin",5,"playing").put("vitalIntensity",intensity(now)));
     q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
  }
+ @Test public void activeIntensitySwitchDoesNotSendUntilFreshOfferAndRevokesWhileOffline()throws Exception{
+    long now=System.currentTimeMillis();
+    client.start(score("m",0,"playing"));
+    q.runAll();LiveScoreClient.Session s=client.session();int before=calls.size();
+    client.enableSharingIntensity();q.runAll();
+    assertTrue(s.sharesIntensity);assertEquals(before,calls.size());assertFalse(lastScore(s).has("vitalIntensity"));
+    client.offer(score("m",0,"playing").put("vitalIntensity",intensity(now)));q.runAll();
+    assertTrue(lastScore(s).has("vitalIntensity"));assertFalse(s.sharesCharts);
+    offline=true;client.stopSharingIntensity();q.runAll();
+    assertFalse(s.sharesIntensity);
+    offline=false;ConnectivityManager.NetworkCallback callback=ReflectionHelpers.getField(client,"reconnect");
+    assertNotNull(callback);callback.onAvailable(new Network(23));q.runAll();
+    assertFalse(lastScore(s).has("vitalIntensity"));
+    client.offer(score("m",11,"finished"));q.runAll();client.enableSharingIntensity();
+    assertFalse(s.sharesIntensity);
+ }
  @Test public void finalFrameEndsVitalsConsentEvenIfScoreIsReopened()throws Exception{
     long now=System.currentTimeMillis();
     client.start(score("optin",0,"playing").put("vitalIntensity",intensity(now)),true);

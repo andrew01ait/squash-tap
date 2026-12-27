@@ -1,5 +1,12 @@
 # Testing and verification
 
+## 0.23.26 native and web verification
+
+- 378 core, 366 Direct watch UI, 384 Play watch UI and 192 web/relay tests passed (1,320 total).
+- Real native Robolectric round 192 dp and rectangular 200 × 240 dp layouts exercised the same two independent live switches and shared Start; numeric consent, revocation, and no preference inheritance passed.
+- Synthetic owner-to-referee handoff retains recording, starts the owner’s recording from the referee’s first score, and only shares measured post-consent charts in the authenticated spectator envelope. A follower with a matching ID cannot own the recording. The physical watch and actual background reception remain to be tested.
+
+
 Current watch release: **v0.23.24 / code 72**. Record the source revision and actual commands for each verification; do not present historical release results as a fresh rerun.
 
 ## Direct v0.23.24 and Play-source v0.23.24-play.1 · 2026-12-22

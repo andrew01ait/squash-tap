@@ -70,7 +70,7 @@ public final class ScoreView extends View {
             activePilot=active;recordingPilot=recording;pilotMetrics=metrics;pilotNotice=notice;refresh();
         }
     }
-    private boolean showPilotBadge(){return remoteStatus==null&&activePilot&&!match.complete();}
+    private boolean showPilotBadge(){return activePilot&&!match.complete();}
     private String pilotAnnouncement(){
         if(!showPilotBadge())return "";
         return recordingPilot?ui.pick("Recording match sensors.","Match-Sensoren zeichnen auf.","Capteurs du match en cours d’enregistrement.","Sensores del partido grabando.")
@@ -129,7 +129,8 @@ public final class ScoreView extends View {
             setContentDescription(tr("Read-only score.")+" "+tr(match.format().name())+". "+
                 left+" "+tr(match.game().displayPoint(0))+", "+right+" "+tr(match.game().displayPoint(1))+
                 ". "+periodAnnouncement()+
-                ". "+remoteStatus+". "+tr(finalConfirmed?"Save result":"Match menu"));
+                ". "+remoteStatus+". "+tr(finalConfirmed?"Save result":"Match menu")+
+                (pilotAnnouncement().isEmpty()?"":". "+pilotAnnouncement()));
             invalidate();return;
         }
         setContentDescription(tr("Keep Score. ")+tr(match.format().name())+". "+(match.format().doubles?ownLabel+tr(" and ")+partnerLabel+" ":ownLabel+" ") + tr(match.game().displayPoint(0))+", "+opponentLabel+" "+tr(match.game().displayPoint(1))
@@ -165,7 +166,7 @@ public final class ScoreView extends View {
         float buttonLeft=Math.max(undo.left,edge);
         float statusCenter=(left.bottom+top)/2,statusHeight=top-left.bottom-dp(1);
         if(remoteStatus!=null){
-            fittedText(canvas,remoteStatus,w*.5f,statusCenter,s*.041f,w*.84f,statusHeight,palette.muted,true);
+            statusRow(canvas,remoteStatus,w,h,s,statusCenter,statusHeight,palette.muted);
             button(canvas,buttonLeft,top,w-buttonLeft,bottom,tr(finalConfirmed?"Save result":"Match menu"),TouchTargets.MENU,true,s);
             return;
         }

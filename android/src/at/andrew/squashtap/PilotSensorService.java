@@ -21,12 +21,13 @@ public final class PilotSensorService extends Service {
     static final int NOTIFICATION=183;
     private static final String MATCH="match";
     private MatchSensorPilot pilot;
+    private RoomClient roomClient;
     private String currentId;
     private final Runnable changed=this::captureChanged;
     static Intent begin(Context c,String match){return new Intent(c,PilotSensorService.class).setAction(START).putExtra(MATCH,match);}
     static Intent end(Context c,String match){return new Intent(c,PilotSensorService.class).setAction(STOP).putExtra(MATCH,match);}
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public void onCreate(){super.onCreate();pilot=MatchSensorPilot.get(this);}
+    @Override public void onCreate(){super.onCreate();pilot=MatchSensorPilot.get(this);roomClient=new RoomClient(this);}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null){stopSelf();return START_NOT_STICKY;}
         String id=intent.getStringExtra(MATCH);
@@ -42,8 +43,12 @@ public final class PilotSensorService extends Service {
         }
         try{
             SharedPreferences p=getSharedPreferences("squash",MODE_PRIVATE);
-            MatchState match=MatchBook.decode(p.getString("match_book","")).current();
-            if(!match.id().equals(id)||match.complete()||match.hasEnteredSets()||p.getBoolean("match_paused",false)){
+            MatchState local=MatchBook.decode(p.getString("match_book","")).current();
+            RoomClient.Session room=roomClient.current();
+            MatchState match=room==null?local:room.ownedSensorMatch(local);
+            boolean host=room!=null&&"host".equals(room.role);
+            if(match==null||!match.id().equals(id)||match.complete()||match.hasEnteredSets()||(host&&match.nextReady())||
+                    (!host&&p.getBoolean("match_paused",false))){
                 pilot.serviceFailed("The match is not available for measurement.");stopSelf();return START_NOT_STICKY;
             }
             if(!pilot.mayStart(match)){stopSelf();return START_NOT_STICKY;}
@@ -55,7 +60,7 @@ public final class PilotSensorService extends Service {
             pilot.addObserver(changed);
             pilot.start(match,firstPoint,()->{});
             captureChanged();
-        }catch(RuntimeException|LinkageError failure){
+        }catch(Exception|LinkageError failure){
             pilot.serviceFailed("The watch could not start the health service. Start it with Keep Score visible.");
             finishService();
         }

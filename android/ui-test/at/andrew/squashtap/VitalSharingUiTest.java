@@ -120,14 +120,22 @@ public class VitalSharingUiTest {
         LiveScoreClientUiTest.Queue network=new LiveScoreClientUiTest.Queue();
         LiveScoreClient client=new LiveScoreClient(RuntimeEnvironment.getApplication(),(m,p,t,b)->new JSONObject().put("expiresAt",System.currentTimeMillis()+10000),network);
         ReflectionHelpers.setField(activity,"live",client);
-        activity.showLive();assertNotNull(button("Go live with match charts"));
+        activity.showLive();assertFalse(toggle("Intensity").isChecked());assertFalse(toggle("Charts").isChecked());
+        assertNull(button("Go live with match charts"));assertNull(button("Go live with intensity"));
         click("Start live sharing");assertFalse(client.session().sharesCharts);assertFalse(client.session().sharesIntensity);
-        client.stop(true);network.runAll();activity.showLive();click("Go live with match charts");
-        assertNull(client.session());assertNotNull(button("Do not share charts"));
-        click("Do not share charts");assertNull(client.session());click("Go live with match charts");click("Share numeric charts");
-        assertTrue(client.session().sharesCharts);assertFalse(client.session().sharesIntensity);
-        network.runAll();activity.showLive();assertNotNull(button("Stop sharing charts"));click("Stop sharing charts");assertFalse(client.session().sharesCharts);
-        client.stop(true);network.runAll();activity.showLive();click("Start live sharing");assertFalse(client.session().sharesCharts);
+        client.stop(true);network.runAll();
+        activity.showLive();toggle("Intensity").performClick();toggle("Charts").performClick();
+        assertNull(client.session());assertTrue(network.jobs.isEmpty());
+        click("Start live sharing");assertNull(client.session());assertNotNull(button("Do not share charts"));
+        click("Do not share charts");assertNull(client.session());
+        assertTrue(toggle("Intensity").isChecked());assertFalse(toggle("Charts").isChecked());
+        toggle("Charts").performClick();click("Start live sharing");click("Share numeric charts");
+        assertTrue(client.session().sharesCharts);assertTrue(client.session().sharesIntensity);
+        network.runAll();activity.showLive();assertTrue(toggle("Intensity").isChecked());assertTrue(toggle("Charts").isChecked());
+        toggle("Charts").performClick();assertFalse(client.session().sharesCharts);assertTrue(client.session().sharesIntensity);
+        assertFalse(toggle("Charts").isEnabled());network.runAll();activity.showLive();assertTrue(toggle("Charts").isEnabled());
+        client.stop(true);network.runAll();activity.showLive();assertFalse(toggle("Intensity").isChecked());assertFalse(toggle("Charts").isChecked());
+        click("Start live sharing");assertFalse(client.session().sharesCharts);assertFalse(client.session().sharesIntensity);
         client.stop(true);network.runAll();
     }
     private ScrollView scroll(View v){
@@ -182,34 +190,41 @@ public class VitalSharingUiTest {
         LiveScoreClientUiTest.Queue network=new LiveScoreClientUiTest.Queue();
         LiveScoreClient client=new LiveScoreClient(RuntimeEnvironment.getApplication(),(m,path,t,body)->new JSONObject().put("expiresAt",System.currentTimeMillis()+10000),network);
         ReflectionHelpers.setField(activity,"live",client);
-        activity.showLive();layout();Button start=button(activity.tr("Start live sharing"));assertCompactControls(start,button("Live mit Partie-Charts starten"),button("Live mit Intensität starten"));centre(start);capture("live-192-de");
-        click("Live mit Partie-Charts starten");layout();assertCompactControls(button("Keine Charts teilen"),button("Numerische Charts teilen"));centre(button("Numerische Charts teilen"));capture("live-consent-192-de");
-        click("Numerische Charts teilen");network.runAll();activity.showLive();layout();Button revoke=button("Charts nicht mehr teilen"),endLive=button(activity.tr("Stop sharing"));assertCompactControls(revoke,endLive);centre(revoke);capture("live-active-192-de");
-        click("Charts nicht mehr teilen");assertFalse(client.session().sharesCharts);client.stop(true);network.runAll();
+        activity.showLive();layout();Button start=button(activity.tr("Start live sharing"));Switch intensity=toggle("Intensität"),charts=toggle("Charts");assertCompactControls(intensity,charts,start);centre(charts);capture("live-192-de");
+        charts.performClick();click(activity.tr("Start live sharing"));layout();assertCompactControls(button("Keine Charts teilen"),button("Numerische Charts teilen"));centre(button("Numerische Charts teilen"));capture("live-consent-192-de");
+        click("Numerische Charts teilen");network.runAll();activity.showLive();layout();Switch revoke=toggle("Charts");Button endLive=button(activity.tr("Stop sharing"));assertCompactControls(toggle("Intensität"),revoke,endLive);centre(revoke);capture("live-active-192-de");
+        revoke.performClick();assertFalse(client.session().sharesCharts);client.stop(true);network.runAll();
     }
     @Test @Config(qualifiers="w200dp-h240dp-notround-xhdpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void compactJournalAndAudienceOnRectangularWatch()throws Exception{
         openJournal();layout();assertCompactControls(toggle("Include vitals"),toggle("Include charts"));assertCompactControls(button("Create phone link"));capture("journal-200x240-en");
-        vitals.edit().putBoolean("__enabled",true).commit();activity.showLive();layout();assertCompactControls(button("Start live sharing"),button("Go live with match charts"),button("Go live with intensity"));centre(button("Go live with match charts"));capture("live-200x240-en");
-        click("Go live with match charts");layout();assertCompactControls(button("Do not share charts"),button("Share numeric charts"));centre(button("Share numeric charts"));capture("live-consent-200x240-en");
+        vitals.edit().putBoolean("__enabled",true).commit();activity.showLive();layout();assertCompactControls(toggle("Intensity"),toggle("Charts"),button("Start live sharing"));centre(toggle("Charts"));capture("live-200x240-en");
+        toggle("Charts").performClick();click("Start live sharing");layout();assertCompactControls(button("Do not share charts"),button("Share numeric charts"));centre(button("Share numeric charts"));capture("live-consent-200x240-en");
     }
-    @Test public void ordinaryLiveButtonIsSeparateFromExplicitIntensitySharing()throws Exception{
+    @Test public void liveIntensityCanBeEnabledAndDisabledIndependentlyAtAnyTime()throws Exception{
         LiveScoreClientUiTest.Queue network=new LiveScoreClientUiTest.Queue();
         LiveScoreClient client=new LiveScoreClient(RuntimeEnvironment.getApplication(),
             (m,p,t,b)->new JSONObject().put("expiresAt",System.currentTimeMillis()+10000),network);
         ReflectionHelpers.setField(activity,"live",client);
         activity.showLive();
-        assertNull(button("Go live with intensity"));
+        assertNull(findSwitch(screen(),"Intensity"));assertNull(findSwitch(screen(),"Charts"));
         vitals.edit().putBoolean("__enabled",true).commit();
-        activity.showLive();assertNotNull(button("Go live with intensity"));
-        click("Start live sharing");
-        assertFalse(client.session().sharesIntensity);
-        client.stop(true);network.runAll();
-        activity.showLive();click("Go live with intensity");
-        assertTrue(client.session().sharesIntensity);
-        network.runAll();
-        activity.showLive();click("Stop sharing intensity");
-        assertFalse(client.session().sharesIntensity);
+        activity.showLive();assertFalse(toggle("Intensity").isChecked());
+        toggle("Charts").performClick();assertFalse(toggle("Intensity").isChecked());
+        click("Start live sharing");click("Share numeric charts");
+        assertFalse(client.session().sharesIntensity);assertTrue(client.session().sharesCharts);
+        network.runAll();activity.showLive();toggle("Intensity").performClick();
+        assertTrue(client.session().sharesIntensity);assertTrue(client.session().sharesCharts);
+        toggle("Intensity").performClick();
+        assertFalse(client.session().sharesIntensity);assertTrue(client.session().sharesCharts);
+        network.runAll();client.stop(true);network.runAll();
+        activity.showLive();toggle("Intensity").performClick();assertFalse(toggle("Charts").isChecked());
+        click("Start live sharing");assertTrue(client.session().sharesIntensity);assertFalse(client.session().sharesCharts);
+        network.runAll();activity.showLive();toggle("Charts").performClick();
+        assertFalse(client.session().sharesCharts);click("Do not share charts");
+        assertFalse(toggle("Charts").isChecked());assertTrue(toggle("Intensity").isChecked());
+        toggle("Charts").performClick();click("Share numeric charts");
+        assertTrue(client.session().sharesCharts);assertTrue(client.session().sharesIntensity);
         client.stop(true);network.runAll();
     }
     @Test public void livePulseUsesCaptureTimeAndRejectsPauseStaleAndClockShift(){
