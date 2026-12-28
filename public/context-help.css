@@ -1,0 +1,24 @@
+/* A compact native ? disclosure, in flow when open so nothing is obscured on phones. */
+.context-help-header { position:relative; min-width:0; }
+.context-help-header > .context-help-title { display:flex; align-items:center; min-height:44px; margin:0 54px .35rem 0; min-width:0; overflow-wrap:anywhere; }
+.context-help { margin:0; min-width:0; }
+.context-help > summary {
+  position:absolute; inset-inline-end:0; inset-block-start:0;
+  display:grid; place-items:center; box-sizing:border-box; width:44px; height:44px; min-height:44px; padding:0;
+  border-radius:50%; border:1px solid #728ca2; color:#d5ecff; background:#192b40;
+  font-weight:800; font-size:1rem; line-height:1; list-style:none; cursor:pointer;
+}
+.context-help > summary::-webkit-details-marker { display:none; }
+.context-help[open] > summary { color:#132537; background:#b9daef; }
+.context-help > summary:focus-visible { outline:3px solid currentColor; outline-offset:2px; }
+.context-help-body { margin:.25rem 0 .65rem; background:var(--panel-deep,#111e2c); border:1px solid var(--line,#304052);
+  border-radius:.6rem; padding:.7rem; font-size:.875rem; line-height:1.55; color:var(--muted,#b4c2d3); overflow-wrap:anywhere; }
+.context-help-body p { margin:0; }
+.context-help-body p+p { margin-top:.4rem; }
+.context-help:not([open]) .context-help-body { display:none; }
+@media (forced-colors:active) { .context-help > summary { border:1px solid ButtonText; } }
+
+/* Keep the month selector in its familiar stacked layout with room for the help button. */
+#stats-months .month-chart-head.context-help-header { display:block; }
+#stats-months .month-chart-head > .context-help-title { display:grid; gap:.3rem; max-width:16rem; }
+#stats-months .month-chart-head:has(#month-chart-time-note[hidden]) > .context-help-title { margin-inline-end:0; }

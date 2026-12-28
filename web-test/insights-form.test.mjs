@@ -74,7 +74,7 @@ test('best-of-five squash groups verified three-, four- and five-game matches on
     row(8,[gameWin,gameWin,gameWin,gameLoss]),
   ];
   rows[6][11]='3';
-  assert.deepEqual(bestOfFiveSquash(rows),{counts:{3:1,4:1,5:1},retired:1,unknown:3,completed:3});
+  assert.deepEqual(bestOfFiveSquash(rows),{counts:{3:1,4:1,5:1},winsByLength:{3:1,4:1,5:0},retired:1,unknown:3,completed:3});
 });
 
 test('form renders filtered match data, an all-event comparison, and collapsed cards and focused close-game filter and match-length card',async()=>{
@@ -97,6 +97,7 @@ test('form renders filtered match data, an all-event comparison, and collapsed c
     assert.ok(all.some(e=>e.textContent==='Close games only'));
     assert.equal(all.filter(e=>e.className==='stats-chart-row'&&e.textContent.includes('1 won · 1 lost')).length,2);
     assert.ok(all.some(e=>e.textContent==='Completed best-of-five matches: 0'));
+    assert.ok(all.some(e=>e.textContent==='Share of matches by length, not win rate.'));
     const heatmap=all.find(e=>e.tag==='details'&&e.children[0].textContent==='Matches with close games');
     assert.equal(heatmap.querySelectorAll('.stats-game-tile').length,0);
     heatmap.open=true;heatmap.handlers.toggle();
@@ -112,5 +113,29 @@ test('form renders filtered match data, an all-event comparison, and collapsed c
     assert.ok(all.some(e=>e.textContent==='Lost'));
     all.find(e=>e.tag==='button'&&e.textContent.includes('Alice')).handlers.click();
     assert.equal(opened,'m1');
+  }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
+});
+
+
+test('best-of-five visualization uses share of all completed matches with readable wins and losses',async()=>{
+  const {renderFormInsights}=await import('../public/insights-form.mjs');
+  const doc=globalThis.document;globalThis.document={createElement:tag=>Object.assign(new Element(tag),{style:{}})};
+  try{
+    const container=new Element('div');
+    const win=[11,2], loss=[2,11];
+    const rows=[[win,win,win],[loss,loss,loss],[loss,win,loss,win,win],[win,loss,win,win]]
+      .map((scores,i)=>{
+        const row=squash(i+1,{scores});
+        row[6]='5';row[11]=String(scores.filter(pair=>pair===win).length);row[12]=String(scores.filter(pair=>pair===loss).length);
+        return row;
+      });
+    renderFormInsights(container,{rows,sport:'squash',mode:'singles'});
+    const card=container.children.find(el=>el.id==='stats-bo5');
+    const totals=card.querySelectorAll('.phone-bo5-row');
+    assert.match(totals[0].textContent,/3 games 50%/);
+    assert.match(totals[0].textContent,/2 of 4 completed matches/);
+    assert.match(totals[0].textContent,/1 won · 1 lost/);
+    assert.deepEqual(totals[0].querySelector('.phone-bo5-track').children.map(span=>span.style.width),['25%','25%']);
+    assert.deepEqual(totals[2].querySelector('.phone-bo5-track').children.map(span=>span.style.width),['25%','0%']);
   }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
 });

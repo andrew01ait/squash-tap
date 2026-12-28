@@ -57,6 +57,18 @@ final class RoomClient {
             score = r.getString("snapshot");
         }
 
+        /**
+         * A referee is the score writer, not the owner of the match or the watch's sensors.
+         * Only the original scoring/host watch may associate readings with this room.
+         */
+        MatchState ownedSensorMatch(MatchState local) {
+            if (local == null || !matchId.equals(local.id())) return null;
+            if ("score".equals(role)) return local;
+            if (!"host".equals(role)) return null;
+            MatchState delegated = MatchState.decode(snapshot().optString("match"));
+            return delegated.id().equals(local.id()) ? delegated : null;
+        }
+
         JSONObject snapshot() {
             try { return new JSONObject(score); }
             catch (Exception corrupted) { throw new IllegalStateException("Invalid saved shared score", corrupted); }

@@ -33,6 +33,8 @@ test('recent activity shows honest zeros, older volume, and an empty selection',
     assert.match(container.textContent,/Previous 7 days 0 matches/);
     assert.match(container.textContent,/Same number of matches/);
     assert.deepEqual(container.querySelectorAll('progress').map(el=>el.value),[0,1,0,0]);
+    assert.deepEqual(container.querySelectorAll('.recent-results-count').map(el=>el.textContent),['0','1','0','0']);
+    assert.equal(container.querySelectorAll('.recent-results-date').length,4);
     renderRecentResults(container,{rows:[row('2027-01-02')],now});
     assert.match(container.textContent,/↓ 1 fewer/);
     renderRecentResults(container,{rows:[],now});

@@ -38,3 +38,51 @@ test('a delayed offline completion expires against the completion time',async()=
 test('old links retain their live expiry and recover it on Undo',async()=>{const initial=await (await create()).json();await db.prepare('UPDATE live_games SET active_expires_at=NULL').run();await api('/'+id,'PUT',owner,{revision:2,cipher});assert.equal((await (await api('/'+id,'GET',viewer)).json()).expiresAt,initial.expiresAt);await api('/'+id,'PUT',owner,{revision:3,cipher,completedAt:Date.now()});await api('/'+id,'PUT',owner,{revision:4,cipher,completedAt:0});assert.equal((await (await api('/'+id,'GET',viewer)).json()).expiresAt,initial.expiresAt);for(const completedAt of [-1,'now',0.5,Number.MAX_SAFE_INTEGER+1])assert.equal((await api('/'+id,'PUT',owner,{revision:5,cipher,completedAt})).status,400);assert.equal((await api('/'+id,'PUT',viewer,{revision:5,cipher,completedAt:0})).status,403);});
 test('starting a finished broadcast gives ten minutes rather than eight hours',async()=>{const completedAt=Date.now();const r=await api('','POST',null,{id,ownerToken:owner,viewerToken:viewer,cipher,completedAt});assert.equal(r.status,201);assert.equal((await r.json()).expiresAt,completedAt+600000);});
 test('previous meetings and final results are validated with bounded scores and dates',()=>{const d={schema:1,sport:'squash',mode:'singles',names:['Me','Pat'],points:['11','9'],sets:[2,0],setScores:[{a:11,b:9,matchTie:false}],phase:'finished',server:-1,serveName:'',rules:'PAR 11',scoreCall:'',winner:0,retiredPlayer:-1,headToHead:{won:2,lost:1,last:{date:'2026-11-10',sets:[2,1],scores:[{a:11,b:4,matchTie:false,complete:true}],winner:0,retiredPlayer:-1}}};assert.equal(validateLive(d),d);for(const patch of [{won:10001},{won:-1},{won:0,lost:0},{last:{...d.headToHead.last,date:'2026-02-31'}},{last:{...d.headToHead.last,scores:[]}},{last:{...d.headToHead.last,retiredPlayer:5}}])assert.throws(()=>validateLive({...d,headToHead:{...d.headToHead,...patch}}));assert.throws(()=>validateLive({...d,winner:-1}));assert.throws(()=>validateLive({...d,finishedAt:-1}));assert.equal(validateLive({...d,headToHead:undefined}).phase,'finished');});
+
+test('relay gates separately encrypted charts, purges expiration, and idle opt-out without removing score',async()=>{
+ const {seal,open,b64}=await import('../public/interchange.mjs');
+ const key=b64(new Uint8Array(32).fill(7));
+ const score={schema:1,sport:'squash',mode:'singles',names:['Demo A','Demo B'],points:['9','7'],sets:[1,0],setScores:[{a:9,b:7,matchTie:false}],phase:'playing',server:0,serveName:'Demo A',rules:'PAR 11',scoreCall:'',winner:-1};
+ const chart={observedMinute:Math.floor(Date.now()/60_000),timeline:{schema:1,minutes:1,rows:[[0,130,20,3.2]],ends:[]}};
+ const encrypted=await seal(id,'out',key,JSON.stringify(score)),chartCipher=await seal(id,'chart',key,JSON.stringify(chart));
+ const fields={chartCipher,chartExpiresAt:Date.now()+60000000};
+ assert.equal((await api('','POST',null,{id,ownerToken:owner,viewerToken:viewer,cipher:encrypted,...fields})).status,201);
+ const read=async()=>{const r=await api('/'+id,'GET',viewer);assert.match(r.headers.get('Cache-Control'),/no-store/);const data=await r.json();return {data,score:JSON.parse(await open(id,'out',key,data.cipher))};};
+ for(const frame of await Promise.all([read(),read()])){
+  assert.equal(frame.score.vitalChart,undefined);assert.deepEqual(JSON.parse(await open(id,'chart',key,frame.data.chartCipher)),chart);
+  assert.ok(frame.data.chartExpiresAt-Date.now()<=180000);await assert.rejects(open(id,'out',key,frame.data.chartCipher));
+ }
+ // A caller can decrypt only an envelope the relay still supplies; no UI trust needed.
+ await db.prepare('UPDATE live_games SET chart_expires_at=? WHERE id=?').bind(Date.now()-1,id).run();
+ const expired=await read();assert.equal(expired.data.chartCipher,undefined);assert.deepEqual(expired.score.points,['9','7']);
+ assert.equal((await db.prepare('SELECT chart_cipher FROM live_games').first()).chart_cipher,null);
+ assert.equal((await api('/'+id,'PUT',owner,{revision:2,cipher:encrypted,...fields})).status,200);
+ assert.equal((await read()).data.chartCipher,chartCipher);
+ assert.equal((await api('/'+id,'PUT',owner,{revision:3,cipher:encrypted})).status,200);
+ for(const frame of await Promise.all([read(),read()])){assert.deepEqual(frame.score.points,['9','7']);assert.equal(frame.data.chartCipher,undefined);}
+ assert.equal((await db.prepare('SELECT chart_cipher FROM live_games').first()).chart_cipher,null);
+ assert.equal((await api('/'+id,'GET','z'.repeat(43))).status,401);
+ // Valid finished envelope never extends beyond existing final link TTL.
+ const completed=Date.now()-4000;
+ assert.equal((await api('/'+id,'PUT',owner,{revision:4,cipher:encrypted,completedAt:completed,...fields})).status,200);
+ const final=(await read()).data;assert.equal(final.chartExpiresAt,completed+600000);assert.equal(final.chartExpiresAt,final.expiresAt);
+ await db.prepare('UPDATE live_games SET expires_at=? WHERE id=?').bind(Date.now()-1,id).run();
+ assert.equal((await api('/'+id,'GET',viewer)).status,404);
+});
+
+test('additive chart migration preserves an existing legacy broadcast and old owner updates',async()=>{
+ const legacy=new Miniflare({modules:true,scriptPath:'web-test/live-entry.mjs',compatibilityDate:'2026-05-15',d1Databases:['DB']});
+ try{
+  const old=await legacy.getD1Database('DB'),files=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort();
+  for(const f of files.filter(f=>!f.startsWith('0009_')))for(const sql of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint'))if(sql.trim())await old.prepare(sql).run();
+  const sha=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');
+  const now=Date.now(),expiry=now+1800000;
+  await old.prepare('INSERT INTO live_games(id,owner_hash,viewer_hash,expires_at,active_expires_at,revision,cipher,updated_at) VALUES(?,?,?,?,?,7,?,?)').bind(id,await sha(owner),await sha(viewer),expiry,expiry,cipher,now).run();
+  for(const f of files.filter(f=>f.startsWith('0009_')))for(const sql of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint'))if(sql.trim())await old.prepare(sql).run();
+  const oldApi=(method,token,body)=>legacy.dispatchFetch('https://test.local/api/live/'+id,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},...(body?{body:JSON.stringify(body)}:{})});
+  const read=await (await oldApi('GET',viewer)).json();
+  assert.equal(read.cipher,cipher);assert.equal(read.revision,7);assert.equal(read.expiresAt,expiry);assert.equal(read.chartCipher,undefined);
+  assert.equal((await oldApi('PUT',owner,{revision:8,cipher})).status,200);
+  const updated=await (await oldApi('GET',viewer)).json();assert.equal(updated.revision,8);assert.equal(updated.chartCipher,undefined);assert.equal(updated.expiresAt,expiry);
+ }finally{await legacy.dispose();}
+});

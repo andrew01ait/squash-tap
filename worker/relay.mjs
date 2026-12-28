@@ -12,6 +12,14 @@ async function json(request){
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_BODY)throw new Error("Request is too large");chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
   const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
+async function bodyless(request){
+  const length=request.headers.get("Content-Length");
+  if(length!==null&&length!=="0")return false;
+  if(!request.body)return true;
+  const reader=request.body.getReader();
+  try{const first=await reader.read();return first.done===true;}
+  finally{await reader.cancel().catch(()=>{});}
+}
 function objectKey(session,direction){return "transfers/"+String(session.expires_at).padStart(13,"0")+"/"+session.id+"/"+direction;}
 export async function cleanup(env,now){
   // Access expires exactly at the deadline. Physical cleanup is bounded and runs on API traffic.
@@ -21,9 +29,12 @@ export async function cleanup(env,now){
 }
 export async function handleTransfer(request,env){
   if(!env.DB||!env.BUCKET)return response({error:"Transfer service unavailable"},503);
-  const url=new URL(request.url),origin=request.headers.get("Origin");
-  if(origin&&origin!==url.origin)return response({error:"Origin not allowed"},403);
-  const path=url.pathname.replace(/\/$/,"");if(!/^\/api\/transfer(?:\/[a-f0-9]{32}(?:\/(?:outgoing|incoming))?)?$/.test(path))return response({error:"Not found"},404);
+  const url=new URL(request.url),origin=request.headers.get("Origin"),path=url.pathname.replace(/\/$/,"");
+  // An opaque Origin caused by Referrer-Policy is permitted only for this
+  // bodyless relay confirmation with the browser's same-origin evidence.
+  const opaqueConfirmation=origin==="null"&&/^\/api\/transfer\/[a-f0-9]{32}\/opened$/.test(path)&&request.headers.get("Sec-Fetch-Site")==="same-origin";
+  if(origin&&origin!==url.origin&&!opaqueConfirmation)return response({error:"Origin not allowed"},403);
+  if(!/^\/api\/transfer(?:\/[a-f0-9]{32}(?:\/(?:outgoing|incoming|opened))?)?$/.test(path))return response({error:"Not found"},404);
   const now=Date.now();await cleanup(env,now);
   try{
     if(path==="/api/transfer"){
@@ -47,6 +58,20 @@ export async function handleTransfer(request,env){
     if(!session)return response({error:"Transfer expired or ended. Start a new transfer on the watch."},404);
     const token=request.headers.get("Authorization")?.match(/^Bearer ([-\w]{43})$/)?.[1];if(!token)return response({error:"Transfer not authorized"},401);
     const digest=await hash(token),owner=equal(digest,session.owner_hash),guest=equal(digest,session.guest_hash);if(!owner&&!guest)return response({error:"Transfer not authorized"},401);
+    if(action==="opened"){
+      const site=request.headers.get("Sec-Fetch-Site");
+      if(request.method!=="POST")return response({error:"Method not allowed"},405);
+      if(!guest||(!origin&&site!=="same-origin")||
+         (site&&site!=="same-origin")||
+         /bot|crawler|spider|preview|headless|curl|wget|lighthouse/i.test(request.headers.get("User-Agent")??"")||
+         /prefetch|prerender/i.test((request.headers.get("Sec-Purpose")??"")+" "+(request.headers.get("Purpose")??""))||!await bodyless(request))return response({error:"Confirmation not allowed"},403);
+      const confirmed=Date.now();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE transfers SET opened=1 WHERE id=? AND guest_hash=? AND expires_at>? AND opened=0").bind(id,digest,confirmed),
+        env.DB.prepare("INSERT INTO site_usage_phone_link_daily(day,n) SELECT ?,1 WHERE changes()=1 ON CONFLICT(day) DO UPDATE SET n=n+1").bind(new Date(confirmed).toISOString().slice(0,10)),
+      ]);
+      return new Response(null,{status:204,headers:baseHeaders});
+    }
     if(!action&&request.method==="DELETE"){
       if(!owner)return response({error:"Watch confirmation required"},403);
       await env.BUCKET.delete([objectKey(session,"out"),objectKey(session,"in")]);await env.DB.prepare("DELETE FROM transfers WHERE id=?").bind(id).run();return response({ended:true});

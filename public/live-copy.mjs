@@ -2,6 +2,7 @@ import {t} from './locale.mjs';
 import {rowRules} from './sports.mjs?v=0.16.3';
 
 export const liveCopy = {
+  "Optional intensity is a relative level only. If separately enabled by the scorer, this link can also show their numeric minute charts for this match. The charts are not raw sensor samples and expire with the broadcast.": ["Die optionale Intensität ist nur eine relative Stufe. Wenn die zählende Person es separat freigibt, kann dieser Link auch ihre numerischen Minuten-Charts für diese Partie zeigen. Keine Rohmessdaten; die Charts laufen mit der Übertragung ab.","L’intensité facultative est un niveau relatif. Si la personne qui compte l’autorise séparément, ce lien peut aussi afficher ses courbes chiffrées par minute du match. Pas de mesures brutes ; les courbes expirent avec la diffusion.","La intensidad opcional solo es un nivel relativo. Si quien puntúa lo permite por separado, este enlace también muestra sus gráficos numéricos por minuto del partido. No hay muestras brutas; los gráficos caducan con la retransmisión."],
   "Scorer effort · below usual": ["Belastung der zählenden Person · unter dem üblichen Niveau","Effort de la personne qui compte · sous le niveau habituel","Esfuerzo de quien puntúa · por debajo de lo habitual"],
   "Scorer effort · usual": ["Belastung der zählenden Person · im üblichen Bereich","Effort de la personne qui compte · niveau habituel","Esfuerzo de quien puntúa · en el rango habitual"],
   "Scorer effort · above usual": ["Belastung der zählenden Person · über dem üblichen Niveau","Effort de la personne qui compte · au-dessus du niveau habituel","Esfuerzo de quien puntúa · por encima de lo habitual"],
@@ -66,7 +67,7 @@ export const liveCopy = {
   "sets": ["Sätze","manches","sets"],
   "games": ["Sätze","jeux","juegos"],
   " · unfinished": [" · unvollständig"," · en cours à l’arrêt"," · sin terminar"],
-  "Last score update {0}. Updates arrive after a rally or match action.": ["Letzte Aktualisierung um {0}. Neue Stände kommen nach einem Ballwechsel oder einer Spielaktion.","Dernière mise à jour à {0}. Le score s’actualise après un échange ou une action dans le match.","Última actualización a las {0}. El marcador cambia después de una jugada o de una acción del partido."],
+  "Last broadcast update {0}. Scores update after a rally or match action; shared chart readings refresh separately.": ["Letzte Übertragung um {0}. Spielstände aktualisieren sich nach Spielaktionen; geteilte Charts unabhängig davon.","Dernière transmission à {0}. Le score s’actualise après une action; les courbes partagées indépendamment.","Última transmisión a las {0}. El marcador cambia tras una jugada; los gráficos compartidos de forma independiente."],
   "One previous meeting": ["Eine frühere Begegnung","Une rencontre précédente","Un encuentro anterior"],
   "{0} previous meetings": ["{0} frühere Begegnungen","{0} rencontres précédentes","{0} encuentros anteriores"],
   "same teams": ["gleiche Teams","mêmes équipes","mismos equipos"],

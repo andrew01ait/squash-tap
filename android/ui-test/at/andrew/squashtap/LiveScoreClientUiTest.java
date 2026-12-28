@@ -52,6 +52,22 @@ public class LiveScoreClientUiTest {
     client.offer(score("optin",5,"playing").put("vitalIntensity",intensity(now)));
     q.runAll();assertFalse(lastScore(session).has("vitalIntensity"));
  }
+ @Test public void activeIntensitySwitchDoesNotSendUntilFreshOfferAndRevokesWhileOffline()throws Exception{
+    long now=System.currentTimeMillis();
+    client.start(score("m",0,"playing"));
+    q.runAll();LiveScoreClient.Session s=client.session();int before=calls.size();
+    client.enableSharingIntensity();q.runAll();
+    assertTrue(s.sharesIntensity);assertEquals(before,calls.size());assertFalse(lastScore(s).has("vitalIntensity"));
+    client.offer(score("m",0,"playing").put("vitalIntensity",intensity(now)));q.runAll();
+    assertTrue(lastScore(s).has("vitalIntensity"));assertFalse(s.sharesCharts);
+    offline=true;client.stopSharingIntensity();q.runAll();
+    assertFalse(s.sharesIntensity);
+    offline=false;ConnectivityManager.NetworkCallback callback=ReflectionHelpers.getField(client,"reconnect");
+    assertNotNull(callback);callback.onAvailable(new Network(23));q.runAll();
+    assertFalse(lastScore(s).has("vitalIntensity"));
+    client.offer(score("m",11,"finished"));q.runAll();client.enableSharingIntensity();
+    assertFalse(s.sharesIntensity);
+ }
  @Test public void finalFrameEndsVitalsConsentEvenIfScoreIsReopened()throws Exception{
     long now=System.currentTimeMillis();
     client.start(score("optin",0,"playing").put("vitalIntensity",intensity(now)),true);
@@ -69,5 +85,27 @@ public class LiveScoreClientUiTest {
     client.offer(score("optin",1,"paused"));
     q.runAll();
     for(Call call:calls)if(call.body!=null)assertFalse(new JSONObject(TransferCrypto.open(s.id,"out",s.key,call.body.getString("cipher"))).has("vitalIntensity"));
+ }
+
+ @Test public void numericChartOptInIsIndependentAndIdleRevocationRemovesEncryptedFrame()throws Exception{
+    JSONObject timeline=new JSONObject("{\"schema\":1,\"minutes\":1,\"rows\":[[0,130,30,4.2]],\"ends\":[]}");
+    JSONObject shared=new JSONObject().put("observedMinute",System.currentTimeMillis()/60000).put("timeline",timeline).put("rawSamples",new org.json.JSONArray().put(200));
+    client.start(score("m",4,"playing").put("vitalChart",shared),true);
+    q.runAll(); LiveScoreClient.Session s=client.session();assertFalse(lastScore(s).has("vitalChart"));
+    client.enableSharingCharts();long consent=s.chartsConsentAt;assertTrue(consent>0);
+    client.offer(score("m",4,"playing").put("vitalChart",shared).put("rawSensor",new org.json.JSONArray().put(42)));
+    q.runAll();JSONObject allowed=lastScore(s);assertFalse(allowed.has("vitalChart"));assertFalse(allowed.has("rawSensor"));
+    JSONObject envelope=calls.get(calls.size()-1).body;assertTrue(envelope.has("chartCipher"));assertTrue(envelope.getLong("chartExpiresAt")<=System.currentTimeMillis()+180000);
+    JSONObject opened=new JSONObject(TransferCrypto.open(s.id,"chart",s.key,envelope.getString("chartCipher")));assertFalse(opened.has("rawSamples"));
+    try{TransferCrypto.open(s.id,"out",s.key,envelope.getString("chartCipher"));fail("chart envelope cannot substitute score");}catch(java.security.GeneralSecurityException expected){}
+    offline=true;client.stopSharingCharts();q.runAll();
+    assertTrue(s.chartsRemovalPending);assertFalse(s.sharesCharts);client.enableSharingCharts();assertFalse(s.sharesCharts);
+    offline=false;ConnectivityManager.NetworkCallback callback=ReflectionHelpers.getField(client,"reconnect");callback.onAvailable(new Network(47));q.runAll();
+    assertFalse(calls.get(calls.size()-1).body.has("chartCipher"));assertFalse(lastScore(s).has("vitalChart"));assertEquals(4,lastScore(s).getInt("points"));assertFalse(s.chartsRemovalPending);
+    client.enableSharingCharts();assertTrue(s.chartsConsentAt>=consent);
+    client.offer(score("m",11,"finished").put("vitalChart",shared));q.runAll();
+    assertTrue(calls.get(calls.size()-1).body.has("chartCipher"));assertFalse(lastScore(s).has("vitalChart"));
+    client.offer(score("m",10,"playing").put("vitalChart",shared));q.runAll();
+    assertFalse(lastScore(s).has("vitalChart"));assertFalse(calls.get(calls.size()-1).body.has("chartCipher"));assertFalse(s.sharesCharts);
  }
 }

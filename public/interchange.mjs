@@ -6,7 +6,7 @@ export const MAX_PLAIN=4*1024*1024,MAX_CSV=3*1024*1024,MAX_BACKUP_PLAIN=24*1024*
 export const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 export const unb64=value=>Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const bytes=value=>new TextEncoder().encode(value);
-const context=(id,direction,backup=false)=>{if(!/^[a-f0-9]{32}$/.test(id)||!['in','out'].includes(direction))throw Error('Invalid transfer context');return bytes('squashtap-transfer-v1|'+id+'|'+direction+(backup?'|backup-v1':''));};
+const context=(id,direction,backup=false)=>{if(!/^[a-f0-9]{32}$/.test(id)||!['in','out','chart'].includes(direction))throw Error('Invalid transfer context');return bytes('squashtap-transfer-v1|'+id+'|'+direction+(backup?'|backup-v1':''));};
 async function streamBytes(stream,limit){const reader=stream.getReader(),chunks=[];let size=0;try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw Error('Transfer is too large. Choose a smaller date range.');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}const out=new Uint8Array(size);let p=0;for(const c of chunks){out.set(c,p);p+=c.length;}return out;}
 export async function seal(id,direction,key,text,providedIv,backup=false){
  const plain=bytes(text);if(plain.length>(backup?MAX_BACKUP_PLAIN:MAX_PLAIN))throw Error('Transfer is too large');

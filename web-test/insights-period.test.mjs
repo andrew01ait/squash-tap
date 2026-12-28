@@ -55,7 +55,11 @@ test('period card renders two independent controls, changes counts and remembers
     assert.equal(card.dataset.statsShort,'Compare periods');
     assert.match(container.textContent,/A: 0% · B: 50%/);
     assert.match(container.textContent,/↓ −50 percentage points/);
-    assert.match(container.textContent,/These periods overlap/);
+    const help=container.querySelector('details.phone-period-help');
+    assert.equal(help.open,false);
+    assert.equal(help.querySelector('summary').attributes['aria-label'],'About this comparison');
+    assert.match(help.textContent,/These periods overlap/);
+    assert.match(help.textContent,/Saved dates:/);
     assert.match(container.textContent,/Only matches in this Phone Link are included/);
     const [a,b]=container.querySelectorAll('select');
     b.value='previous3';b.handlers.change();

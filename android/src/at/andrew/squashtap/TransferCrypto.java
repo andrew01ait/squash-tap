@@ -14,7 +14,7 @@ public final class TransferCrypto {
     private static final Base64.Encoder ENCODER=Base64.getUrlEncoder().withoutPadding();
     public static String random(int bytes){byte[] value=new byte[bytes];new SecureRandom().nextBytes(value);return ENCODER.encodeToString(value);}
     public static String fingerprint(String value){try{return ENCODER.encodeToString(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException(e);}}
-    private static byte[] aad(String id,String direction){if(!id.matches("[a-f0-9]{32}")||!(direction.equals("out")||direction.equals("in")))throw new IllegalArgumentException("Invalid transfer context");return ("squashtap-transfer-v1|"+id+"|"+direction).getBytes(StandardCharsets.UTF_8);}
+    private static byte[] aad(String id,String direction){if(!id.matches("[a-f0-9]{32}")||!(direction.equals("out")||direction.equals("in")||direction.equals("chart")))throw new IllegalArgumentException("Invalid transfer context");return ("squashtap-transfer-v1|"+id+"|"+direction).getBytes(StandardCharsets.UTF_8);}
     public static String seal(String id,String direction,String key,String text)throws Exception{
         return seal(id,direction,key,text,false);
     }

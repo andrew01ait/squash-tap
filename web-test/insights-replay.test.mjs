@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {replaysFromSnapshot} from '../public/insights-replay.mjs';
+import {replaysFromSnapshot,renderReplay,replayPointGaps} from '../public/insights-replay.mjs';
 import {traceRecordedGame} from '../public/referee-scoring.mjs';
 import {rowRules} from '../public/sports.mjs';
+import {InsightNode} from './insight-dom.mjs';
 
 function row(id, first, second, spec) {
   const r=Array(36).fill('');
@@ -58,4 +59,64 @@ test('replays genuine partial recorded retired games',()=>{
   assert.equal(replaysFromSnapshot(snapshot({t:[{rallies}]}),[tennis]).size,1);
   const trace=traceRecordedGame(rowRules(tennis),false,rallies,undefined,undefined,true);
   assert.deepEqual(trace.frames.at(-1).points,['15','30']);
+});
+
+test('point gap uses actual scored rallies rather than games or serve changes',()=>{
+  const pickle=row('p',[0,11],null,['pickleball','singles','pickleball,0,11,side-out,0','0,11,-1,-1,-1,-1']);
+  const tennis=row('t',[7,6],null,['tennis','singles','tennis,0,6,advantage,0','31,24,7,0,-1,-1']);
+  const pickleFrames=traceRecordedGame(rowRules(pickle),false,'R'.repeat(12),0,1,true).frames;
+  const tennisFrames=traceRecordedGame(rowRules(tennis),false,'BBBBRRRR'.repeat(6)+'B'.repeat(7),undefined,undefined,true).frames;
+  assert.deepEqual(replayPointGaps(pickleFrames).slice(0,4),[0,0,-1,-2]);
+  assert.equal(replayPointGaps(tennisFrames).at(-1),7);
+});
+
+test('phone replay supports play, pause, scoring chart, skipped games, and scrubbing',context=>{
+  context.mock.timers.enable({apis:['setTimeout']});
+  const first='BBBBRRRRBBBBBBB'; // 11–4
+  const last='RRBBBBBBBBBBB'; // 11–2
+  const data=row('m',[11,4],[4,11]);
+  [data[17],data[18]]=['11','2'];
+  const replay=replaysFromSnapshot(snapshot({m:[{rallies:first},null,{rallies:last}]}),[data]).get('m');
+  assert.ok(replay);
+  const doc={createElement:tag=>new InsightNode(tag),createElementNS:(_,tag)=>new InsightNode(tag)};
+  const container=new InsightNode('div');
+  container.ownerDocument=doc;
+  data[5]='Synthetic Rival';
+  renderReplay(container,data,replay);
+  const card=container.querySelector('details');
+  const el=selector=>card.querySelector(selector);
+  card.open=true;card.listeners.toggle();
+  const select=el('select'),slider=el('input'),play=el('button.replay-play');
+  assert.equal(select.children[1].disabled,true);
+  assert.equal(el('.replay-lead').textContent,'Level');
+  assert.equal(slider.max,String(first.length));
+  play.listeners.click();
+  context.mock.timers.tick(660);
+  assert.equal(slider.value,'1');
+  assert.equal(el('.replay-lead').textContent,'You +1');
+  assert.equal(el('.replay-chip').textContent,'●');
+  play.listeners.click();
+  context.mock.timers.tick(660);
+  assert.equal(slider.value,'1');
+  slider.value='8';slider.listeners.input();
+  assert.equal(el('.replay-lead').textContent,'Level');
+  assert.match(el('.replay-caption').textContent,/Synthetic Rival.*won the point/);
+  slider.value=slider.max;slider.listeners.input();
+  play.listeners.click();
+  context.mock.timers.tick(1050);
+  assert.equal(select.value,'2');
+  assert.equal(slider.value,'0');
+  context.mock.timers.tick(660);
+  assert.equal(el('.replay-lead').textContent,'Synthetic Rival +1');
+  assert.equal(el('.replay-lead').dataset.side,'b');
+  card.open=false;card.listeners.toggle();
+  context.mock.timers.tick(660);
+  assert.equal(slider.value,'1');
+  card.open=true;card.listeners.toggle();
+  slider.value=slider.max;slider.listeners.input();
+  assert.equal(play.attributes['aria-label'],'Replay');
+  play.listeners.click();
+  assert.equal(select.value,'0');
+  assert.equal(slider.value,'0');
+  card.open=false;card.listeners.toggle();
 });

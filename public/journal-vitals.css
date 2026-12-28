@@ -24,3 +24,27 @@
 .vitals-match span { color: var(--muted); font-size: .9rem; }
 .vitals-intensity { display: grid; gap: .55rem; margin-block: .55rem; }
 .vitals-match strong, .vitals-match span { overflow-wrap: anywhere; min-width: 0; }
+.vitals-slot h4 { margin: 0 0 .65rem; }
+.vitals-slot h5 { margin: 0; font-size: .94rem; }
+.vitals-compare { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .55rem; margin-block: .6rem; }
+.vitals-compare-metric, .vitals-rating { display: grid; align-content: start; gap: .4rem; border: 1px solid var(--line); border-radius: .65rem; padding: .65rem; min-width: 0; }
+.vitals-compare-row { display: grid; grid-template-columns: minmax(0,1fr) max-content; gap: .15rem .4rem; align-items: baseline; font-size: .85rem; }
+.vitals-compare-row > span, .vitals-note { color: var(--muted); font-size: .82rem; }
+.vitals-compare-row > strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+.vitals-compare-row > meter { grid-column: 1 / -1; width: 100%; }
+.vitals-rating-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .55rem; }
+.vitals-rating-title strong { color: var(--vitals-level-ink, var(--ink)); font-size: .9rem; }
+.vitals-rating[data-level="below"] { --vitals-level-ink: #9dcfff; --vitals-level-fill: #243d57; }
+.vitals-rating[data-level="typical"] { --vitals-level-ink: #a4eadb; --vitals-level-fill: #204541; }
+.vitals-rating[data-level="above"] { --vitals-level-ink: #ffce91; --vitals-level-fill: #4a3524; }
+.vitals-rating-scale { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .2rem; }
+.vitals-rating-scale span { text-align: center; padding: .28rem .14rem; font-size: .75rem; border-radius: .25rem; background: #172a3a; color: var(--muted); overflow-wrap: anywhere; }
+.vitals-rating-scale span[data-active="true"] { color: var(--vitals-level-ink); background: var(--vitals-level-fill); font-weight: 750; outline: 1px solid currentColor; outline-offset: -1px; }
+.vitals-rating p { margin: 0; }
+.vitals-help > summary, .vitals-recent > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .45rem; min-height: 44px; }
+.vitals-help { color: var(--muted); font-size: .86rem; }
+.vitals-help > summary::before, .vitals-recent > summary::before { content: ''; width: .43rem; height: .43rem; margin-inline: .14rem .16rem; flex: none; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.vitals-help[open] > summary::before, .vitals-recent[open] > summary::before { transform: rotate(45deg); }
+.vitals-help > p { margin: .25rem 0 .55rem; }
+.vitals-recent { border-top: 1px solid var(--line); margin-block-start: .65rem; padding-block-start: .2rem; }
+.vitals-recent > summary > small { color: var(--muted); }

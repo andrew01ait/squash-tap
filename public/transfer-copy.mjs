@@ -259,6 +259,7 @@ const messages = {
   'Month by month': ['Monatsverlauf','Mois par mois','Mes a mes'],
   'Metric': ['Kennzahl','Indicateur','Indicador'],
   'Recorded playing time': ['Gemessene Spielzeit','Temps de jeu mesuré','Tiempo de juego medido'],
+  'About time statistics': ['Über die Zeitstatistik','À propos des statistiques de durée','Acerca de las estadísticas de duración'],
   'Time statistics exclude unusually long durations and require both timestamps.': ['Für die Zeitstatistik zählen Partien mit Start und Ende. Zeitausreißer werden ausgelassen.','Les statistiques de durée exigent un début et une fin enregistrés. Les durées anormalement longues sont exclues.','Las estadísticas de duración requieren inicio y fin registrados. Se excluyen las duraciones anormalmente largas.'],
   '{0} won · {1} lost': ['{0} Siege · {1} Niederlagen','{0} victoires · {1} défaites','{0} victorias · {1} derrotas'],
   '1 match': ['1 Partie','1 match','1 partido'],

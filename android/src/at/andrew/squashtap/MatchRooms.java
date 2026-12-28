@@ -55,6 +55,11 @@ final class MatchRooms {
     boolean readOnly() { return blocked || joiningCode!=null || s != null && !"score".equals(s.role); }
     boolean hasRoom(){return s!=null;}
     boolean isHost() { return s != null && "host".equals(s.role); }
+    MatchState ownedSensorMatch(MatchState local) {
+        if(blocked || joiningCode!=null || (isHost()&&terminalError))return null;
+        return s==null?local:s.ownedSensorMatch(local);
+    }
+    boolean hostSensorStartReady(){return isHost()&&!blocked&&!terminalError&&s.ready&&time("startedAt")>0;}
     boolean finalScore() { return data != null && data.optBoolean("final"); }
     String widgetRevision() {
         return s==null||"score".equals(s.role)?"":s.id+"|"+s.role+"|"+s.seenRevision;
